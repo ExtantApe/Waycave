@@ -98,6 +98,11 @@ public final class CavePlan {
     public String rockfallAt(int x, int y, int z) {
         if (x == protectedFromX && y >= rockfallTop - 1) return null;
         if (y >= rockfallTop) return "minecraft:rooted_dirt";
+        // The same rock as the crevice wall beside it at this height, so the crevice seems simply to end.
+        for (int[] o : new int[][] {{0, -1}, {0, 1}, {0, -2}, {0, 2}, {1, 0}}) {
+            String b = get(x + o[0], y, z + o[1]);
+            if (!b.equals(VOID) && !Blocks.passable(b) && Blocks.top(b) == 1 && Blocks.glow(b) == 0) return b;
+        }
         long h = Noise.mix(seed * 0x5DEECE66DL + x * 0x9E3779B1L + y * 0x85EBCA77L + z * 0xC2B2AE3DL);
         return rockfallMix.get(Math.floorMod(h, 10L) < 7 || rockfallMix.size() < 2 ? 0 : 1);
     }
