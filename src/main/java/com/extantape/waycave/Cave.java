@@ -21,7 +21,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
  * can't be read it is never overwritten, since a new cave in its place would move every gate.
  */
 final class Cave {
-    /** Bump when the builder changes what it builds, so existing caves are built again. */
+    /**
+     * Bump when the builder changes what it builds, so existing caves are built again. 0.10.0's new vines and lights
+     * didn't bump it: a built cave changes only when an admin runs /gate clearview, or when it grows a chamber.
+     */
     static final int BUILD_VERSION = 1;
 
     private final WaycavePlugin plugin;
@@ -88,7 +91,7 @@ final class Cave {
 
     CaveShape shape() {
         if (plan == null) return null;
-        if (shape == null) shape = new CaveShape(plan);
+        if (shape == null) shape = new CaveShape(plan, plugin.settings().board.distance());
         return shape;
     }
 
@@ -164,6 +167,11 @@ final class Cave {
     /** What the world should look like for this plan and this builder: changes whenever either does. */
     private String marker() {
         return BUILD_VERSION + ":" + originX() + "," + originY() + "," + originZ() + ":" + Integer.toHexString(CaveLayout.toMap(plan).toString().hashCode());
+    }
+
+    /** Which build of the cave stands in the world now. */
+    String built() {
+        return built;
     }
 
     boolean needsBuild() {

@@ -57,6 +57,10 @@ final class Station implements Listener {
         this.plugin = plugin;
     }
 
+    boolean generating() {
+        return generating;
+    }
+
     /**
      * The station has a flat world of its own, made through Multiverse like any other. It's only made
      * once, and only if it doesn't exist, so a real world of that name is never touched.
@@ -64,13 +68,13 @@ final class Station implements Listener {
     void ensureWorld() {
         Settings s = plugin.settings();
         if (!plugin.worlds().managesWorlds()) {
-            plugin.getLogger().info("Multiverse-Core isn't installed, so there's no station and no automatic waygates. "
+            plugin.getLogger().info("Multiverse-Core isn't installed, so there's no cave and no automatic waygates. "
                 + "Fargates, gates made with /gate create and the return command still work.");
             return;
         }
         if (!known(s.stationWorld)) {
             if (!s.stationAutoCreate) {
-                plugin.getLogger().warning("The station's world doesn't exist, and station.auto-create is off: " + s.stationWorld);
+                plugin.getLogger().warning("The cave's world doesn't exist, and cave.auto-create is off: " + s.stationWorld);
                 return;
             }
             plugin.worlds().createStationWorld(s.stationWorld, s.stationY, () -> {});
@@ -85,7 +89,7 @@ final class Station implements Listener {
         world.getWorldBorder().setSize(s.stationBorder);
         loadGroups();
         if (!worldToGroup.containsKey(s.stationWorld) && new File(plugin.getDataFolder().getParentFile(), "Multiverse-Inventories/groups.yml").exists()) {
-            plugin.getLogger().warning("The station's world isn't in a Multiverse-Inventories group. Add it to your lobby's group "
+            plugin.getLogger().warning("The cave's world isn't in a Multiverse-Inventories group. Add it to your lobby's group "
                 + "so inventories and arrival spots behave: see setup/README in the source.");
         }
     }

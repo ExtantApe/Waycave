@@ -172,6 +172,9 @@ final class Arrival implements Listener {
         Long last = p.getPersistentDataContainer().get(seen, PersistentDataType.LONG);
         p.getPersistentDataContainer().set(seen, PersistentDataType.LONG, now);
         if (!s.arrival.welcome() || !due(last, now, s.arrival.welcomeAfterDays())) return;
+        if (!s.arrival.welcomeText().isEmpty()) {
+            greeted.put(p.getUniqueId(), new Greeting(plain(MiniMessage.miniMessage().deserialize(s.arrival.welcomeText().getFirst())), now));
+        }
         // A tick later, so it isn't lost among the messages of arriving.
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!p.isOnline() || !p.getWorld().getName().equals(s.stationWorld)) return;
@@ -182,6 +185,20 @@ final class Arrival implements Listener {
                     Placeholder.unparsed("groups", count(reach[1], "chamber"))));
             }
         });
+    }
+
+    private record Greeting(String line, long at) {}
+
+    private final java.util.Map<java.util.UUID, Greeting> greeted = new java.util.HashMap<>();
+
+    /** Whether the welcome that just went to this player opened with this very line, color aside. */
+    boolean justSaid(java.util.UUID id, net.kyori.adventure.text.Component line) {
+        Greeting g = greeted.get(id);
+        return g != null && System.currentTimeMillis() - g.at() < 10_000 && g.line().equals(plain(line));
+    }
+
+    private static String plain(net.kyori.adventure.text.Component c) {
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c);
     }
 
     static boolean due(Long last, long now, int afterDays) {

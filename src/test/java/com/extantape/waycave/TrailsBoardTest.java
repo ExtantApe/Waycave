@@ -12,13 +12,14 @@ import org.junit.jupiter.api.Test;
 class TrailsBoardTest {
     @Test void headingsAndWorldsInOrder() {
         String text = TrailsBoard.render("<gold>Trails", List.of(
-            new TrailsBoard.Line(true, "Survival Line"),
+            new TrailsBoard.Line(true, "Survival Trail"),
             new TrailsBoard.Line(false, "<green>Meadow"),
-            new TrailsBoard.Line(true, "Creative Line"),
-            new TrailsBoard.Line(false, "<aqua>Flatlands <gray>(for sale: click the board)")), "none");
+            new TrailsBoard.Line(true, "Creative Trail"),
+            new TrailsBoard.Line(false, "<aqua>Flatlands <gray>(for sale)")), "none");
         assertTrue(text.startsWith("<gold>Trails"));
-        assertTrue(text.indexOf("Survival Line") < text.indexOf("Meadow") && text.indexOf("Meadow") < text.indexOf("Creative Line"));
-        assertTrue(text.contains("(for sale: click the board)"), "a locked world says how to open it, in words");
+        assertTrue(text.indexOf("Survival Trail") < text.indexOf("Meadow") && text.indexOf("Meadow") < text.indexOf("Creative Trail"));
+        assertTrue(text.contains("(for sale)") && text.endsWith(TrailsBoard.HOW_TO_BUY), "a locked world says so, and the board says once how to open it");
+        assertFalse(TrailsBoard.render("t", java.util.List.of(new TrailsBoard.Line(false, "Meadow")), "none").contains(TrailsBoard.HOW_TO_BUY));
     }
 
     @Test void anEmptyBoardSaysSoInWords() {

@@ -181,6 +181,7 @@ final class Travel implements Listener {
             return;
         }
         World world = Bukkit.getWorld(gate.destination);
+        plugin.arrivalNotice().expect(player, gate.destination);
         // The gate they walk through in the cave is where their next arrival is, at the end of that trail.
         if (gate.world.equals(plugin.settings().stationWorld) && gate.id.startsWith("station-")) plugin.data().setLastTrail(id, gate.id);
         leavingFrom.put(id, outside.clone());
@@ -193,6 +194,7 @@ final class Travel implements Listener {
                 Bukkit.getScheduler().runTaskLater(plugin, () -> leavingFrom.remove(id), 60L);
             } else {
                 leavingFrom.remove(id);
+                plugin.arrivalNotice().forget(id);
                 plugin.getLogger().warning("Nothing took " + player.getName() + " into " + gate.destination
                     + ": worlds." + gate.destination + ".hand-over is on, but no plugin handled it.");
                 tell(player, "destination-closed");
@@ -321,6 +323,7 @@ final class Travel implements Listener {
         if (station == null || inFlight.contains(id)) return;
         player.leaveVehicle();
         Gate gate = plugin.store().get("station-" + fromWorld);
+        plugin.arrivalNotice().expect(player, station.getName());
         Location spawn = plugin.spawnOf(station);
         if (gate == null) {
             go(player, spawn, null);
@@ -385,6 +388,7 @@ final class Travel implements Listener {
                         inFlight.remove(id);
                         leavingFrom.remove(id);
                         readyAt.put(id, System.currentTimeMillis() + plugin.settings().travelCooldownTicks * 50L);
+                        plugin.arrivalNotice().check(player); // for a gate within one world, which changes none
                     }),
                     reason -> onMain(() -> {
                         if (fallback != null && player.isOnline()) {
@@ -393,6 +397,7 @@ final class Travel implements Listener {
                         }
                         inFlight.remove(id);
                         leavingFrom.remove(id);
+                        plugin.arrivalNotice().forget(id);
                         player.sendMessage(plugin.settings().message("travel-failed", "reason", reason));
                     }));
             }));
@@ -448,7 +453,11 @@ final class Travel implements Listener {
         Location back = plugin.data().takeFargateReturn(player.getUniqueId());
         if (back != null && back.getWorld().equals(player.getWorld())) {
             Bukkit.getScheduler().runTask(plugin, () -> {
-                if (player.isOnline()) player.teleportAsync(back);
+                if (!player.isOnline()) return;
+                plugin.arrivalNotice().expect(player, back.getWorld().getName()); // stepping back out of the fargate
+                player.teleportAsync(back).thenAccept(moved -> {
+                    if (moved) plugin.arrivalNotice().check(player);
+                });
             });
         }
     }

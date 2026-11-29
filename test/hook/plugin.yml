@@ -11,3 +11,5 @@ commands:
   hookforcerespawn: {}
   hookkill: {}
   hookstep: {}
+  hookspawn: {}
+  hookfind: {}

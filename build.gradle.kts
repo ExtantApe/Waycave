@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.extantape"
-version = "0.9.1"
+version = "0.10.0-SNAPSHOT"
 
 java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))

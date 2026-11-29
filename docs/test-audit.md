@@ -2,6 +2,24 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
+## 2026-11-29: quick fixes (0.10.0, not released)
+
+| Promise | Proved by |
+| --- | --- |
+| No "station" or "line" in shipped text players read | unit `noShippedTextPlayersReadSaysStationOrLine` (config.yml values) |
+| Old default wording is rewritten once with backups; custom text is untouched | unit `WordingTest`; `quickfix`, upgrading a server 0.9.1 built |
+| An upgrade never rebuilds the cave | `quickfix` (no build line, cave.yml unchanged); unit `anExistingPlanIsUnchangedSoAnUpgradeNeverRebuildsTheCave` |
+| Stepping out of a gate shows one title and one chat line; no trip, no message | `quickfix`, with a refused player and a command teleport as controls |
+| No vine in any clear zone | unit over 60 seeds; `quickfix` reads the blocks the player's game holds, new cave and cleared old cave, with the old cave as control |
+| Light 9 or more on every walkable block | unit (model); `quickfix` reads the server's own light, new cave and after clearview |
+| A dry run changes nothing; undo restores | `quickfix`; unit `ClearViewTest` for the plan and record |
+| The mob guard blocks what it should and never removes or blocks anything protected | unit `MobGuardTest`; `quickfix`: real spawns announced by the test hook with each reason, one real spawner block, `/execute ... tp` arrivals, a wait of over a minute, and the same spawns outside the cave as the control |
+
+Gaps, and why: arrivals through a portal aren't staged (same rule as teleports, unit tested only); real egg, dispenser and
+breeding actions aren't performed (the test hook asks the server to spawn with that reason); Citizens, MobSquad and other
+real plugins aren't installed (their marks are imitated); the arrival title at a hand-over gate, an island post and a
+return from a fargate has no check of its own; leashed mobs through a gate aren't tested; no real client.
+
 ## 2026-11-28: review fixes to surface gates (0.9.1)
 
 All in the `surface` bot suite, on made-up terrain, with real GriefPrevention claims made by a bot, unless said otherwise.

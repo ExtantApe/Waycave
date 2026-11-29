@@ -12,8 +12,8 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * Copies a {@link CaveShape} into a world: the carved air, a closed shell of stone round it, a moss floor, glowing berry
- * vines for light and the odd plant. It's the only place this plugin sets blocks, apart from a chamber's own decoration
+ * Copies a {@link CaveShape} into a world: the carved air, a closed shell of stone round it, a moss floor, vines and berries,
+ * invisible light blocks where those aren't enough, and the odd plant. It's the only place this plugin sets blocks, apart from a chamber's own decoration
  * being part of the same job. It works a slice of columns every tick so a big cave never stalls the server, holds the
  * chunks it needs with plugin tickets while it works, and sets blocks without physics so nothing floods or pops off.
  *
@@ -87,7 +87,9 @@ final class CaveBuilder {
         WATER = Material.WATER.createBlockData(), SPORE = Material.SPORE_BLOSSOM.createBlockData(),
         AZALEA = Material.AZALEA.createBlockData(), FLOWERING = Material.FLOWERING_AZALEA.createBlockData(),
         DRIPLEAF = Bukkit.createBlockData("minecraft:big_dripleaf[facing=north]"),
-        VINE_TIP = Bukkit.createBlockData("minecraft:cave_vines[age=25,berries=true]"), VINE = Bukkit.createBlockData("minecraft:cave_vines_plant[berries=true]"),
+        VINE_TIP = Bukkit.createBlockData("minecraft:cave_vines[age=25,berries=false]"), VINE = Bukkit.createBlockData("minecraft:cave_vines_plant[berries=false]"),
+        BERRY_TIP = Bukkit.createBlockData("minecraft:cave_vines[age=25,berries=true]"), BERRY = Bukkit.createBlockData("minecraft:cave_vines_plant[berries=true]"),
+        LIGHT = Bukkit.createBlockData("minecraft:light[level=" + LightField.FILL_LEVEL + "]"),
         FERN = Material.FERN.createBlockData(), GRASS = Material.SHORT_GRASS.createBlockData();
     /** Glow lichen growing on the east, west, south and north wall. */
     private static final BlockData[] LICHEN = {Bukkit.createBlockData("minecraft:glow_lichen[east=true]"), Bukkit.createBlockData("minecraft:glow_lichen[west=true]"),
@@ -134,9 +136,10 @@ final class CaveBuilder {
                 if (r < 5) set(world, wx, oy + f, wz, FERN);
                 else if (r < 11) set(world, wx, oy + f, wz, GRASS);
             }
+            int light = shape.fillLightAt(x, z);
             if (vine >= 0) {
-                for (int y = top; y > vine; y--) set(world, wx, oy + y, wz, VINE);
-                set(world, wx, oy + vine, wz, VINE_TIP);
+                for (int y = top; y > vine; y--) set(world, wx, oy + y, wz, shape.berryAt(x, y, z) ? BERRY : VINE);
+                set(world, wx, oy + vine, wz, shape.berryAt(x, vine, z) ? BERRY_TIP : VINE_TIP);
             } else if (kind != CaveShape.POOL && hash(salt, x, 5, z) % 100 < 3) {
                 set(world, wx, oy + top, wz, SPORE);
             }
@@ -147,6 +150,7 @@ final class CaveBuilder {
                     if (hash(salt, x * 4 + side[2], y, z) % 100 < 6) set(world, wx, oy + y, wz, LICHEN[side[2]]);
                 }
             }
+            if (light >= 0) set(world, wx, oy + light, wz, LIGHT);
             // The ceiling.
             for (int y = top + 1; y <= top + 3; y++) set(world, wx, oy + y, wz, wall(salt, x, y, z));
             return;

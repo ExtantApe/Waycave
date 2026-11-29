@@ -83,8 +83,8 @@ final class Protection implements Listener {
         int x0 = (int) Math.floor(border.getCenter().getX() - half) >> 4, x1 = (int) Math.floor(border.getCenter().getX() + half) >> 4;
         int z0 = (int) Math.floor(border.getCenter().getZ() - half) >> 4, z1 = (int) Math.floor(border.getCenter().getZ() + half) >> 4;
         // A border left at the default (60 million blocks) would list the whole world; the station sets its own, so cap it.
-        if ((long) (x1 - x0 + 1) * (z1 - z0 + 1) > 65_536) throw new IllegalStateException("the station's world border is too large to report to Rewild");
-        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) out.add(new RewildKeeps.Chunk(x, z, "the station"));
+        if ((long) (x1 - x0 + 1) * (z1 - z0 + 1) > 65_536) throw new IllegalStateException("the cave's world border is too large to report to Rewild");
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) out.add(new RewildKeeps.Chunk(x, z, "the Waycave"));
         return out;
     }
 

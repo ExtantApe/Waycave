@@ -85,7 +85,7 @@ check('No goes back to the list, still nothing charged', /Buy a trail/.test(plai
 await click(dora, slotsOf(back).findIndex(i => i && /Legacy/.test(nameOf(i)))); await nextWindow(dora)
 dora.chat_log.length = 0
 await click(dora, 11); await sleep(3500)
-check('positive control: the second click, on Yes, buys it', has(dora, /The line to legacy is open for you/), dora.chat_log.slice(-3).join(' | '))
+check('positive control: the second click, on Yes, buys it', has(dora, /The trail to legacy is open for you/), dora.chat_log.slice(-3).join(' | '))
 check('charged exactly $40, once', await balance('dora') === 60)
 check('and the access was granted', await granted('dora', 'legacy'))
 

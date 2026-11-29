@@ -63,7 +63,7 @@ export function smallServer(name, { port, from, plugins = [], transfers = false 
 }
 
 // The suites run on this: the default config with the worlds and groups they expect filled in.
-const TEST_SETTINGS = [
+export const TEST_SETTINGS = [
   ['worlds: {}', `worlds:
   lobby:            {enabled: true, label: "<white>Lobby"}
   oneblock:         {enabled: true, label: "<aqua>OneBlock", enter-command: "ob join"}
@@ -78,15 +78,15 @@ const TEST_SETTINGS = [
   friends_flatlands: {enabled: true, label: "<red>Friends Flatlands"}`],
   ['  platforms: {}', `  platforms:
     Lobby:           {label: "Lobby"}
-    Survival:        {label: "Survival Line"}
-    Creative:        {label: "Creative Line"}
-    Legacy:          {label: "Legacy Line"}
-    Kids_Survival:   {label: "Kids Survival Line",  design: toy, theme: toybox, frame-blocks: theme}
-    Kids_Creative:   {label: "Kids Creative Line",  design: toy, theme: candy,  frame-blocks: theme}
-    Friends_Survival: {label: "Friends Survival Line"}
-    Friends_Creative: {label: "Friends Creative Line"}
-    Quiet_Survival:  {label: "Quiet Line"}
-    Quiet_Creative:  {label: "Quiet Creative Line"}`],
+    Survival:        {label: "Survival Trail"}
+    Creative:        {label: "Creative Trail"}
+    Legacy:          {label: "Legacy Trail"}
+    Kids_Survival:   {label: "Kids Survival Trail",  design: toy, theme: toybox, frame-blocks: theme}
+    Kids_Creative:   {label: "Kids Creative Trail",  design: toy, theme: candy,  frame-blocks: theme}
+    Friends_Survival: {label: "Friends Survival Trail"}
+    Friends_Creative: {label: "Friends Creative Trail"}
+    Quiet_Survival:  {label: "Quiet Trail"}
+    Quiet_Creative:  {label: "Quiet Creative Trail"}`],
   ['hide-groups: []', 'hide-groups: [Quiet_Survival, Quiet_Creative]'],
   ['gentle-worlds: []', 'gentle-worlds: [kids_survival]'],
   ['allowed-worlds: []', 'allowed-worlds: [meadow, survival, kids_survival, friends_survival, quiet_survival] #'],
