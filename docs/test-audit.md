@@ -2,6 +2,24 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
+## 2026-11-29: the preview's art pass (0.10.0, not released)
+
+| Promise | Covered by |
+| --- | --- |
+| Exactly two palettes, Waywillow and Waymaple, both valid | `theShippedPalettesAreWaywillowAndWaymaple` |
+| An unsafe plant, hanging block or unknown signature refuses the palette whole | `anUnsafePlantOrFeatureIsRefusedWhole` |
+| The palettes share no block, light sources included | `thePalettesShareNoBlocksAndNoLightSources` (three seeds) |
+| Each palette's visible color balance is within 10 points of its targets, nothing over 55 percent | `eachPaletteShowsItsColorBalance` |
+| Walkway light within one level, light from visible sources within 1.5 and at least 6, visible glow within a quarter | `bothPalettesAreLitAndGlowAlike` |
+| Lights sit in the rock: under 10 percent with three or more open faces | `lightsSitInTheRockNotOnIt` |
+| Hanging growth in uneven curtains | `hangingGrowthFallsInUnevenCurtains` |
+| Each palette grows its signature, at a seeded place and size | `eachPaletteGrowsItsSignatureFeatureAtASeededPlaceAndSize` |
+| Safety with the new growth, features, scoops, seep pools and seams: walking, drops, traps, light 9, clear zones, nothing low, the dead end | the existing tests, now over both palettes and six seeds; `test/preview.mjs` on 26.3 |
+
+Gaps: the look itself (renders only, no real client yet); 26.1.2 and 26.2 weren't rerun for this pass; the census
+measures faces next to open space, not what a player sees from a spot. Skipped as overkill: per-block family lookups
+(the balance test covers them).
+
 ## 2026-11-29: the cave preview (0.10.0, not released)
 
 | Promise | Test |

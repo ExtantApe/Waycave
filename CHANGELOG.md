@@ -13,6 +13,21 @@
   ambient sounds and particles (bots can't hear or see them), how the tab list shows a hidden player, and an access
   check that throws (the code treats it as no; not provoked in a test).
 
+- **The preview's art pass: two palettes, Waywillow and Waymaple.** The six trial palettes are gone (their data is in
+  git history). Waywillow is cool and lush: grey rock in flowing layers, moss, silver hanging moss, ferns, azaleas, glow
+  lichen along cracks, froglights and sea lanterns set back in hollows, seep pools with sea pickles, small willows and a
+  great glowing willow. Waymaple is warm: fine sandstone and terracotta layers with sage and teal lenses, glowing cracks
+  in walls and floor, shelf fungi, a forest of glowing mushrooms, fallen leaves and an ember maple whose tiers glow from
+  underneath. The two share no block at all. Light sits in the rock or in growth, never as a cube on a wall; hanging
+  growth comes in uneven curtains; layers and patches are broad, so the cavern reads calm at a distance; passage walls
+  are scalloped and pocketed; the crevice's niche bulges and the rockfall is a heap two or three high against a wall.
+  Places nobody can reach are the most overgrown. Gates now differ in crown (arch, peak, lintel) and some carry accent
+  bands. Tested: 20 preview unit tests (7 new) over six seeds, including the color balance of what you see against each
+  palette's targets, walkway light within one level between the palettes (both evened to 11), visible glow within a
+  quarter of each other, light from visible sources at 6 or more on average, lights set in rock, uneven strands, no
+  shared blocks, and each signature at a seeded place and size; `test/preview.mjs` on 26.3. Not tested: how either looks
+  in a real client (renders only), and 26.1.2 and 26.2 for this pass.
+
 - **Wording.** No "station" or "line" in anything players read. Return gates read **Into the Waycave**, the cave's sign
   reads **Welcome to Waycave, traveler!**, and each waygate keeps its world's name. Old default text still stored in
   `config.yml`, `gates.yml` or the cave's BlueMap file is rewritten once, with a backup and a console line. Custom text

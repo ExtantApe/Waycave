@@ -46,6 +46,8 @@ public final class GateDesign {
         {"smooth_basalt", "chiseled_tuff"}, {"dripstone_block", "chiseled_tuff_bricks"},
     };
     static final String[] DETAILS = {"lantern", "soul_lantern"};
+    /** Crown shapes, each with or without accent bands across the pillars, so gates differ in outline as well as stone. */
+    static final String[] SHAPES = {"arch", "peak", "lintel", "arch-banded", "peak-banded", "lintel-banded"};
     static final String[] GLASS = {"lime", "light_blue", "cyan", "orange", "yellow", "pink", "white", "green", "red", "blue"};
 
     /**
@@ -63,7 +65,7 @@ public final class GateDesign {
         int i = 0;
         for (String world : worlds) {
             int[] p = pairs.get(i++ % pairs.size());
-            out.put(world, new Signature(world, "arch", FAMILIES[p[0]][0], ACCENTS[p[1]][0], ACCENTS[p[1]][1],
+            out.put(world, new Signature(world, SHAPES[r.nextInt(SHAPES.length)], FAMILIES[p[0]][0], ACCENTS[p[1]][0], ACCENTS[p[1]][1],
                 DETAILS[r.nextInt(DETAILS.length)], GLASS[r.nextInt(GLASS.length)]));
         }
         return out;
@@ -104,9 +106,22 @@ public final class GateDesign {
         }
         p.add(new Part(0, 6, 0, key));
         p.add(new Part(0, 7, 0, key));
-        p.add(new Part(-1, 7, 0, slab + "[type=bottom,waterlogged=false]"));
-        p.add(new Part(1, 7, 0, slab + "[type=bottom,waterlogged=false]"));
-        p.add(new Part(0, 8, 0, mc(s.detail) + "[hanging=false,waterlogged=false]"));
+        String crown = s.shape.replace("-banded", "");
+        if (crown.equals("peak")) {
+            // A pointed crown: the shoulders rise to a keystone spire.
+            p.add(new Part(-1, 7, 0, stairs + "[facing=east,half=bottom,shape=straight,waterlogged=false]"));
+            p.add(new Part(1, 7, 0, stairs + "[facing=west,half=bottom,shape=straight,waterlogged=false]"));
+            p.add(new Part(0, 8, 0, key));
+        } else if (crown.equals("lintel")) {
+            // A flat crown: a full lintel with the light standing on it.
+            p.add(new Part(-1, 7, 0, full));
+            p.add(new Part(1, 7, 0, full));
+            p.add(new Part(0, 8, 0, mc(s.detail) + "[hanging=false,waterlogged=false]"));
+        } else {
+            p.add(new Part(-1, 7, 0, slab + "[type=bottom,waterlogged=false]"));
+            p.add(new Part(1, 7, 0, slab + "[type=bottom,waterlogged=false]"));
+            p.add(new Part(0, 8, 0, mc(s.detail) + "[hanging=false,waterlogged=false]"));
+        }
         // Threshold: two slabs deep, so the step in is half a block.
         for (int a = -1; a <= 1; a++) {
             p.add(new Part(a, 0, 0, slab + "[type=bottom,waterlogged=false]"));
@@ -121,7 +136,14 @@ public final class GateDesign {
             p.add(new Part(3 * side, 4, 1, mc("iron_chain") + "[axis=y,waterlogged=false]"));
             p.add(new Part(3 * side, 3, 1, mc(s.detail) + "[hanging=true,waterlogged=false]"));
         }
-        for (int a = -2; a <= 2; a++) p.add(new Part(a, 6, 1, slab + "[type=bottom,waterlogged=false]"));
+        int reach = crown.equals("lintel") ? 3 : 2;
+        for (int a = -reach; a <= reach; a++) p.add(new Part(a, 6, 1, slab + "[type=bottom,waterlogged=false]"));
+        if (s.shape.endsWith("-banded")) {
+            // Accent bands across the main pillars, low and high, as the world's mark.
+            List<Part> banded = new ArrayList<>();
+            for (Part q : p) banded.add(q.d() == 0 && Math.abs(q.a()) == 2 && (q.v() == 1 || q.v() == 4) ? new Part(q.a(), q.v(), q.d(), acc) : q);
+            p = banded;
+        }
         // A hidden light in the opening at head height, part of the design so both ends stay identical.
         p.add(new Part(0, 2, 0, mc("light") + "[level=14,waterlogged=false]"));
         return new Blueprint(s, List.copyOf(p), new Glass(-1.5, 0.5, 1.5, 5.0, 0.08, mc(s.glass + "_stained_glass")));

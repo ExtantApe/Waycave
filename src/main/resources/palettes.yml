@@ -1,108 +1,91 @@
 # Waycave cave palettes. Only the cave preview (/cavepreview) reads this file for now.
-# Each palette names blocks without the minecraft: prefix. Every block must be on Waycave's safe list (nothing that
-# falls, burns, flows, hurts, spawns, opens a menu, teleports or is worth taking). A palette with any other block is
-# refused as a whole and the console says why. Add your own under palettes: with a new id.
+# Each palette names blocks without the minecraft: prefix. Every block must be on Waycave's safe lists (nothing that
+# falls, burns forever, flows, hurts, spawns, opens a menu, teleports or is worth taking). A palette with any other
+# block is refused as a whole and the console says why. Add your own under palettes: with a new id.
 #
-#   strata:    rock bands, bottom to top, repeated up the walls. Band thickness comes from the cave's seed.
-#   floor:     floor blocks with weights.
-#   speckle:   single blocks scattered through the rock, with a chance each (0.05 is one block in twenty).
-#   rare:      seams of special blocks, kept sparse, with a chance each.
-#   column / landmark: what columns and the big landmark are made of.
-#   lip:       the wall that rims every drop. Must be a wall block.
-#   pool-bed:  the bottom of the shallow pool.
-#   glow:      what gives the visible light, with a density each. Hidden light blocks make up the rest.
-#   dripstone: true hangs pointed dripstone from the ceiling (never on floors).
-#   veins:     a glowing block that runs in thin veins through the rock.
-#   fungus:    glowing mushroom shapes standing off the paths: cap block and the light under it.
-#   ambient:   particles and sounds played softly near players (names from Waycave's safe lists).
+#   strata:      rock layers, bottom to top, repeated up the walls in thick flowing bands. The seed sets their widths.
+#   layer-width: how thick the layers are (1 is broad, lower is finer).   patch-size: the same for patches.
+#   depths:      rock in the lowest, shadowed parts.          ribbon: a thin pale band high up.
+#   patches:     rock that appears in broad patches across the layers, with a share each.
+#   rare:        small seams, kept sparse.
+#   floor:       floor blocks with weights. carpet and carpet-cover: what lies on the floor and how much of it.
+#   column / landmark: what columns and the big landmark are made of.   lip: the wall that rims every drop.
+#   water:       shape (pool or stream), bed, glints in the bed, a glow in the water and a plant for its edge.
+#   plants / plant-cover: small plants you walk through on reachable floors.
+#   overgrowth:  dense growth on ledges and shelves nobody can reach (azaleas only go there; they're solid).
+#   hang / hang-cover: what hangs from the ceiling, in uneven curtains.
+#   wall-glow:   a glowing sheet that follows cracks in the walls; wall-glow-width sets how much.   wall-moss: a block that creeps over ledges and rims.
+#   nests:       light blocks set back in hollows in the rock, with nest-trim growing round them; nest-density 0..1.
+#   cracks:      a light block deep in thin cracks that run through the walls; crack-width sets how many.
+#   brackets:    shelf growths on walls, a cap with a light under it.
+#   grove:       standing glowing growths in many sizes: stem, caps, the light under them, and strands from the rim.
+#   dripstone:   true hangs pointed dripstone from the ceiling (never on floors).
+#   signature:   the cavern's one organic centerpiece: willow or maple.
+#   colors:      the color balance the palette aims for, in percent of what you see (checked by the tests).
+#   ambient:     particles and sounds played softly near players (names from Waycave's safe lists).
 #
 # ambient-particles / ambient-sounds switch all ambient life off for every palette.
 ambient-particles: true
 ambient-sounds: true
 palettes:
-  limestone:
-    label: Limestone Hollow
-    strata: [calcite, dripstone_block, tuff, calcite, stone, dripstone_block]
-    floor: {moss_block: 3, rooted_dirt: 1, stone: 2, calcite: 1}
-    speckle: {diorite: 0.04, andesite: 0.03}
-    rare: {amethyst_block: 0.004}
-    column: [dripstone_block, calcite]
-    landmark: [calcite, dripstone_block]
-    lip: tuff_wall
-    pool-bed: clay
-    glow: {cave_vines: 1.0, glow_lichen: 0.6, sea_pickle: 0.5, spore_blossom: 0.2, hanging_roots: 0.12}
-    dripstone: true
-    veins: ochre_froglight
-    ambient: {particles: [falling_dripstone_water, spore_blossom_air], sounds: [drip, trickle]}
-  deep:
-    label: Deep Halls
-    strata: [deepslate, cobbled_deepslate, tuff, smooth_basalt, deepslate]
-    floor: {tuff: 3, deepslate: 2, moss_block: 1}
-    speckle: {polished_deepslate: 0.03, sculk: 0.03}
-    rare: {bedrock: 0.006, crying_obsidian: 0.002}
-    column: [deepslate, tuff]
-    landmark: [bone_block, deepslate]
-    lip: cobbled_deepslate_wall
-    pool-bed: tuff
-    glow: {glow_lichen: 1.0, cave_vines: 0.5, ochre_froglight: 0.15, hanging_roots: 0.3}
-    dripstone: true
-    veins: crying_obsidian
-    fungus: {cap: warped_wart_block, light: shroomlight}
-    ambient: {particles: [white_ash, falling_obsidian_tear], sounds: [drip, hum]}
-  geode:
-    label: Crystal Geode
-    strata: [smooth_basalt, calcite, calcite, amethyst_block, tuff]
-    floor: {calcite: 3, tuff: 2, smooth_basalt: 1}
-    speckle: {amethyst_block: 0.03}
-    rare: {crying_obsidian: 0.003}
-    column: [amethyst_block, calcite]
-    landmark: [amethyst_block, smooth_basalt]
-    lip: polished_tuff_wall
-    pool-bed: calcite
-    glow: {amethyst_cluster: 1.0, glow_lichen: 0.5, pearlescent_froglight: 0.1}
-    dripstone: false
-    veins: pearlescent_froglight
-    ambient: {particles: [end_rod, glow], sounds: [chime, glimmer]}
-  canyon:
-    label: Ochre Canyon
-    strata: [orange_terracotta, terracotta, red_terracotta, yellow_terracotta, brown_terracotta, white_terracotta, granite]
-    floor: {packed_mud: 2, coarse_dirt: 2, granite: 1}
-    speckle: {red_sandstone: 0.03}
-    rare: {smooth_red_sandstone: 0.01}
-    column: [granite, red_terracotta]
-    landmark: [smooth_red_sandstone, orange_terracotta]
-    lip: red_sandstone_wall
-    pool-bed: packed_mud
-    glow: {glow_lichen: 0.8, shroomlight: 0.25, hanging_roots: 0.5}
-    dripstone: true
-    fungus: {cap: nether_wart_block, light: shroomlight}
-    ambient: {particles: [crimson_spore, falling_dripstone_water], sounds: [drip, rustle]}
-  between:
-    label: Between Worlds
-    strata: [obsidian, end_stone, deepslate, dark_prismarine, end_stone, bedrock]
-    floor: {end_stone: 3, warped_nylium: 1, smooth_basalt: 1}
-    speckle: {crying_obsidian: 0.02, prismarine: 0.03}
-    rare: {bedrock: 0.01, purpur_block: 0.004}
-    column: [obsidian, end_stone]
-    landmark: [purpur_block, obsidian, bedrock]
-    lip: end_stone_brick_wall
-    pool-bed: dark_prismarine
-    glow: {end_rod: 0.5, pearlescent_froglight: 0.3, glow_lichen: 0.5, weeping_vines: 0.3}
-    dripstone: false
-    veins: sea_lantern
-    fungus: {cap: warped_wart_block, light: pearlescent_froglight}
-    ambient: {particles: [reverse_portal, end_rod, warped_spore], sounds: [hum, chime]}
-  verdant:
-    label: Verdant Grotto
-    strata: [moss_block, stone, clay, mossy_cobblestone, stone]
-    floor: {moss_block: 4, grass_block: 1, rooted_dirt: 1, clay: 1}
-    speckle: {andesite: 0.03, cobblestone: 0.04}
-    rare: {verdant_froglight: 0.003}
-    column: [mossy_cobblestone, moss_block]
-    landmark: [stone, moss_block]
+  waywillow:
+    label: Waywillow
+    strata: [stone, andesite, stone, tuff, stone, andesite, tuff]
+    depths: [deepslate, cobbled_deepslate]
+    ribbon: calcite
+    patches: {mossy_cobblestone: 0.09, cobblestone: 0.04}
+    floor: {moss_block: 5, stone: 4, pale_moss_block: 1}
+    carpet: {moss_carpet: 4, pale_moss_carpet: 1}
+    carpet-cover: 0.45
+    column: [mossy_cobblestone, andesite, tuff]
+    landmark: [andesite, tuff, stone, calcite]
     lip: mossy_cobblestone_wall
-    pool-bed: clay
-    glow: {cave_vines: 1.2, spore_blossom: 0.5, glow_lichen: 0.4, sea_pickle: 0.6}
+    water: {shape: pool, bed: tuff, glints: {prismarine: 0.35}, glow: sea_pickle, edge: small_dripleaf}
+    plants: {fern: 4, short_grass: 3, firefly_bush: 1}
+    plant-cover: 0.22
+    overgrowth: {azalea: 3, flowering_azalea: 2, fern: 3, moss_carpet: 2, firefly_bush: 1}
+    hang: {pale_hanging_moss: 3, cave_vines: 2, spore_blossom: 0.3}
+    hang-cover: 0.55
+    wall-glow: glow_lichen
+    wall-glow-width: 0.1
+    wall-moss: moss_block
+    grove: {stem: pale_oak_wood, caps: [azalea_leaves, moss_block], light: verdant_froglight, strands: pale_hanging_moss}
+    nests: {verdant_froglight: 3, pearlescent_froglight: 1, sea_lantern: 1}
+    nest-trim: {pale_hanging_moss: 2, moss_carpet: 1}
+    nest-density: 0.08
+    dripstone: false
+    signature: willow
+    colors: {grey: 45, green: 40, pale: 12, lavender: 3}
+    ambient: {particles: [spore_blossom_air, falling_water, dripping_water], sounds: [trickle, drip, rustle]}
+  waymaple:
+    label: Waymaple
+    layer-width: 0.55
+    patch-size: 0.45
+    strata: [sandstone, orange_terracotta, smooth_sandstone, sandstone, white_terracotta, red_terracotta, sandstone, yellow_terracotta, smooth_sandstone, white_terracotta, granite]
+    depths: [brown_terracotta, packed_mud]
+    ribbon: smooth_sandstone
+    patches: {green_terracotta: 0.14, red_sandstone: 0.05}
+    rare: {bone_block: 0.01}
+    floor: {red_sandstone: 2, sandstone: 3, packed_mud: 2}
+    carpet: {leaf_litter: 1}
+    carpet-cover: 0.35
+    column: [granite, red_terracotta, orange_terracotta]
+    landmark: [smooth_sandstone, orange_terracotta, white_terracotta, red_terracotta]
+    lip: red_sandstone_wall
+    water: {shape: stream, bed: cyan_terracotta, glints: {dark_prismarine: 0.35}}
+    plants: {crimson_roots: 4, red_mushroom: 1, brown_mushroom: 1, open_eyeblossom: 1}
+    plant-cover: 0.2
+    overgrowth: {crimson_roots: 3, red_mushroom: 2, brown_mushroom: 2, leaf_litter: 2}
+    hang: {hanging_roots: 4, weeping_vines: 1}
+    hang-cover: 0.5
+    nests: {glowstone: 1, ochre_froglight: 2}
+    nest-trim: {hanging_roots: 2}
+    nest-density: 0.08
+    cracks: ochre_froglight
+    crack-width: 0.08
+    brackets: {cap: red_mushroom_block, light: shroomlight}
+    grove: {stem: mushroom_stem, caps: [red_mushroom_block, brown_mushroom_block], light: shroomlight}
     dripstone: true
-    veins: verdant_froglight
-    ambient: {particles: [spore_blossom_air, falling_water, mycelium], sounds: [trickle, drip, rustle]}
+    signature: maple
+    colors: {tan: 40, rust: 30, brown: 18, accent: 12}
+    ambient: {particles: [crimson_spore, falling_dripstone_water], sounds: [drip, rustle]}

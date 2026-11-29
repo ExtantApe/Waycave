@@ -7,40 +7,60 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A named set of blocks for a cave: rock bands, floor, scattered blocks, rare seams, what glows, and the lip on drops.
- * Palettes are data (palettes.yml), so a server can add its own. Every block must be on the safe list below; a palette
- * naming anything else is refused as a whole, so a typo or an unsafe block can never reach the cave.
+ * A named look for a cave: its rock layers, floor and growth, the plants that hang and the ones that stand, its light
+ * sources and how they sit in the rock, its water, its signature feature and the color balance it aims for. Palettes
+ * are data (palettes.yml), so a server can add its own. Every block must be on a safe list below; a palette naming
+ * anything else is refused as a whole, so a typo or an unsafe block can never reach the cave.
+ *
+ * Weight maps pick a block by weight. Densities are 0..1. Missing optional parts are simply not drawn.
  */
-public record Palette(String id, String label, List<String> strata, Map<String, Double> floor, Map<String, Double> speckle,
-                      Map<String, Double> rare, List<String> column, List<String> landmark, String lip, String poolBed,
-                      Map<String, Double> glow, boolean dripstone, String veins, String fungusCap, String fungusLight,
+public record Palette(String id, String label,
+                      List<String> strata, double layerWidth, List<String> depths, String ribbon, Map<String, Double> patches, double patchSize,
+                      Map<String, Double> rare, Map<String, Double> floor, Map<String, Double> carpet, double carpetCover,
+                      List<String> column, List<String> landmark, String lip,
+                      String water, String poolBed, Map<String, Double> poolGlints, String poolGlow, String poolEdge,
+                      Map<String, Double> plants, double plantCover, Map<String, Double> overgrowth,
+                      Map<String, Double> hang, double hangCover, String wallGlow, double wallGlowWidth, String wallMoss,
+                      Map<String, Double> nests, Map<String, Double> nestTrim, double nestDensity, String cracks, double crackWidth,
+                      String bracketCap, String bracketLight, String groveStem, List<String> groveCaps, String groveLight, String groveStrands,
+                      boolean dripstone, String signature, Map<String, Double> colors,
                       List<String> particles, List<String> sounds) {
 
     /**
-     * Blocks a palette may use: found underground or in other dimensions, and none of them falls, burns, flows, hurts,
-     * spawns anything, opens a menu, teleports or is worth taking. Gravel, sand and powder fall; netherrack burns
-     * forever; magma, ice and soul sand hurt or slide; ores and metal blocks are valuables; budding amethyst grows.
+     * Rock and solid blocks a palette may use: none of them falls, burns forever, flows, hurts, spawns anything, opens a
+     * menu, teleports or is valuable. Gravel, sand and powder fall; netherrack burns forever; magma, ice and soul sand
+     * hurt or slide; ores and metal blocks are valuables; budding amethyst grows.
      */
     public static final Set<String> SAFE_SOLID = Set.of(
         "stone", "cobblestone", "mossy_cobblestone", "andesite", "diorite", "granite", "polished_andesite", "polished_diorite",
         "polished_granite", "tuff", "polished_tuff", "calcite", "dripstone_block", "deepslate", "cobbled_deepslate",
         "polished_deepslate", "smooth_basalt", "basalt", "polished_basalt", "blackstone", "polished_blackstone", "moss_block",
-        "rooted_dirt", "clay", "packed_mud", "coarse_dirt", "dirt", "grass_block", "sculk", "amethyst_block", "bedrock",
-        "obsidian", "crying_obsidian", "end_stone", "purpur_block", "prismarine", "dark_prismarine", "prismarine_bricks",
-        "warped_nylium", "crimson_nylium", "soul_soil", "shroomlight", "glowstone", "sea_lantern", "ochre_froglight",
-        "verdant_froglight", "pearlescent_froglight", "terracotta", "white_terracotta", "orange_terracotta", "red_terracotta",
-        "yellow_terracotta", "brown_terracotta", "light_gray_terracotta", "sandstone", "smooth_sandstone", "red_sandstone",
-        "smooth_red_sandstone", "snow_block", "mud_bricks", "bone_block", "nether_wart_block", "warped_wart_block",
-        "mycelium", "podzol", "quartz_block");
+        "pale_moss_block", "rooted_dirt", "clay", "packed_mud", "coarse_dirt", "dirt", "grass_block", "sculk", "amethyst_block",
+        "bedrock", "obsidian", "crying_obsidian", "end_stone", "purpur_block", "prismarine", "dark_prismarine",
+        "prismarine_bricks", "warped_nylium", "crimson_nylium", "soul_soil", "shroomlight", "glowstone", "sea_lantern",
+        "ochre_froglight", "verdant_froglight", "pearlescent_froglight", "terracotta", "white_terracotta", "orange_terracotta",
+        "red_terracotta", "yellow_terracotta", "brown_terracotta", "light_gray_terracotta", "green_terracotta",
+        "cyan_terracotta", "sandstone", "smooth_sandstone", "red_sandstone", "smooth_red_sandstone", "snow_block",
+        "mud_bricks", "bone_block", "nether_wart_block", "warped_wart_block", "mycelium", "podzol", "quartz_block",
+        "red_mushroom_block", "brown_mushroom_block", "mushroom_stem", "crimson_hyphae", "stripped_crimson_hyphae",
+        "pale_oak_wood", "azalea_leaves", "flowering_azalea_leaves");
     /** Lips: walls are 1.5 blocks high, so nobody jumps over one. */
     public static final Set<String> SAFE_LIP = Set.of("cobblestone_wall", "mossy_cobblestone_wall", "tuff_wall",
         "cobbled_deepslate_wall", "blackstone_wall", "andesite_wall", "diorite_wall", "granite_wall", "end_stone_brick_wall",
         "prismarine_wall", "red_sandstone_wall", "sandstone_wall", "mud_brick_wall", "polished_tuff_wall",
         "polished_deepslate_wall", "polished_blackstone_wall");
-    /** What may glow or hang: decorations with no menu, damage or growth (random ticks are off in the preview). */
-    public static final Set<String> SAFE_GLOW = Set.of("glow_lichen", "cave_vines", "sea_pickle", "amethyst_cluster",
-        "spore_blossom", "hanging_roots", "end_rod", "shroomlight", "glowstone", "sea_lantern", "ochre_froglight",
-        "verdant_froglight", "pearlescent_froglight", "crying_obsidian", "weeping_vines");
+    /**
+     * Plants and small decorations: no menu, damage or growth (random ticks are off in the preview). Bushes, carpets and
+     * small plants are walked through or over; azaleas are solid, so they only go where nobody can reach.
+     */
+    public static final Set<String> SAFE_DECOR = Set.of("glow_lichen", "cave_vines", "sea_pickle", "amethyst_cluster",
+        "spore_blossom", "hanging_roots", "weeping_vines", "pale_hanging_moss", "moss_carpet", "pale_moss_carpet", "fern",
+        "short_grass", "small_dripleaf", "azalea", "flowering_azalea", "firefly_bush", "crimson_roots", "red_mushroom",
+        "brown_mushroom", "open_eyeblossom", "leaf_litter", "end_rod");
+    /** Signature features a palette may name. */
+    public static final Set<String> FEATURES = Set.of("willow", "maple");
+    /** Color families the census knows; see {@link Census#family}. */
+    public static final Set<String> FAMILIES = Set.of("grey", "green", "pale", "lavender", "tan", "rust", "brown", "accent");
 
     /** Ambient particles a palette may name: soft, slow and few. Nothing that flashes. */
     public static final Set<String> SAFE_PARTICLES = Set.of("falling_water", "dripping_water", "falling_dripstone_water",
@@ -52,39 +72,64 @@ public record Palette(String id, String label, List<String> strata, Map<String, 
         "hum", "block.beacon.ambient", "bubble", "block.bubble_column.upwards_ambient", "rustle", "block.azalea_leaves.step",
         "glimmer", "block.amethyst_cluster.step");
 
+    /** Every solid block the palette names, for the safe-list check. */
+    public List<String> solids() {
+        List<String> s = new ArrayList<>(strata);
+        s.addAll(depths); s.addAll(patches.keySet()); s.addAll(rare.keySet()); s.addAll(floor.keySet()); s.addAll(column);
+        s.addAll(landmark); s.add(poolBed); s.addAll(poolGlints.keySet()); s.addAll(nests.keySet()); s.addAll(groveCaps);
+        for (String b : java.util.Arrays.asList(ribbon, wallMoss, cracks, bracketCap, bracketLight, groveStem, groveLight))
+            if (b != null) s.add(b);
+        return s;
+    }
+
+    public List<String> decor() {
+        List<String> s = new ArrayList<>(carpet.keySet());
+        s.addAll(plants.keySet()); s.addAll(overgrowth.keySet()); s.addAll(hang.keySet()); s.addAll(nestTrim.keySet());
+        for (String b : java.util.Arrays.asList(wallGlow, poolGlow, poolEdge, groveStrands)) if (b != null) s.add(b);
+        return s;
+    }
+
     public static List<String> problems(Palette p) {
         List<String> out = new ArrayList<>();
         if (p.strata.isEmpty()) out.add(p.id + ": strata is empty");
         if (p.floor.isEmpty()) out.add(p.id + ": floor is empty");
-        List<String> solids = new ArrayList<>(p.strata);
-        solids.addAll(p.floor.keySet()); solids.addAll(p.speckle.keySet()); solids.addAll(p.rare.keySet());
-        solids.addAll(p.column); solids.addAll(p.landmark); solids.add(p.poolBed);
-        for (String s : solids) if (!SAFE_SOLID.contains(s)) out.add(p.id + ": " + s + " isn't on the safe block list");
-        if (!SAFE_LIP.contains(p.lip)) out.add(p.id + ": lip " + p.lip + " must be a wall from the safe list");
-        for (String g : p.glow.keySet()) if (!SAFE_GLOW.contains(g)) out.add(p.id + ": glow " + g + " isn't on the safe list");
         if (p.column.isEmpty() || p.landmark.isEmpty()) out.add(p.id + ": column and landmark need at least one block");
-        for (String b : java.util.Arrays.asList(p.veins, p.fungusCap, p.fungusLight))
-            if (b != null && !SAFE_SOLID.contains(b)) out.add(p.id + ": " + b + " isn't on the safe block list");
-        if ((p.fungusCap == null) != (p.fungusLight == null)) out.add(p.id + ": fungus needs both cap and light");
+        for (String s : p.solids()) if (!SAFE_SOLID.contains(s)) out.add(p.id + ": " + s + " isn't on the safe block list");
+        for (String s : p.decor()) if (!SAFE_DECOR.contains(s)) out.add(p.id + ": " + s + " isn't on the safe plant list");
+        if (!SAFE_LIP.contains(p.lip)) out.add(p.id + ": lip " + p.lip + " must be a wall from the safe list");
+        if (!p.water.equals("pool") && !p.water.equals("stream")) out.add(p.id + ": water is pool or stream");
+        if ((p.bracketCap == null) != (p.bracketLight == null)) out.add(p.id + ": brackets need both cap and light");
+        if ((p.groveStem == null) != p.groveCaps.isEmpty() || (p.groveStem == null) != (p.groveLight == null))
+            out.add(p.id + ": grove needs stem, caps and light");
+        if (p.signature != null && !FEATURES.contains(p.signature)) out.add(p.id + ": no signature feature called " + p.signature);
+        for (String f : p.colors.keySet()) if (!FAMILIES.contains(f)) out.add(p.id + ": no color family called " + f);
         for (String x : p.particles) if (!SAFE_PARTICLES.contains(x)) out.add(p.id + ": particle " + x + " isn't on the safe list");
         for (String x : p.sounds) if (!SAFE_SOUNDS.containsKey(x)) out.add(p.id + ": sound " + x + " isn't on the safe list");
         return out;
     }
 
-    /** Reads one palette from its YAML map. Missing optional parts default to empty or plain stone. */
-    @SuppressWarnings("unchecked")
+    /** Reads one palette from its YAML map. */
     public static Palette read(String id, Map<String, Object> m) {
-        return new Palette(id, String.valueOf(m.getOrDefault("label", id)), strings(m.get("strata")), weights(m.get("floor")),
-            weights(m.get("speckle")), weights(m.get("rare")), strings(m.get("column")), strings(m.get("landmark")),
-            String.valueOf(m.getOrDefault("lip", "cobblestone_wall")), String.valueOf(m.getOrDefault("pool-bed", "clay")),
-            weights(m.get("glow")), Boolean.TRUE.equals(m.getOrDefault("dripstone", Boolean.TRUE)), opt(m.get("veins")),
-            m.get("fungus") instanceof Map<?, ?> f ? opt(f.get("cap")) : null, m.get("fungus") instanceof Map<?, ?> f2 ? opt(f2.get("light")) : null,
-            m.get("ambient") instanceof Map<?, ?> a ? strings(a.get("particles")) : List.of(),
-            m.get("ambient") instanceof Map<?, ?> a2 ? strings(a2.get("sounds")) : List.of());
+        Map<?, ?> pool = sub(m, "water"), grove = sub(m, "grove"), brackets = sub(m, "brackets"), amb = sub(m, "ambient");
+        return new Palette(id, String.valueOf(m.getOrDefault("label", id)),
+            strings(m.get("strata")), num(m.get("layer-width"), 1), strings(m.get("depths")), opt(m.get("ribbon")), weights(m.get("patches")), num(m.get("patch-size"), 1),
+            weights(m.get("rare")), weights(m.get("floor")), weights(m.get("carpet")), num(m.get("carpet-cover"), 0),
+            strings(m.get("column")), strings(m.get("landmark")), String.valueOf(m.getOrDefault("lip", "cobblestone_wall")),
+            pool.get("shape") == null ? "pool" : bare(pool.get("shape")), pool.get("bed") == null ? "clay" : bare(pool.get("bed")),
+            weights(pool.get("glints")), opt(pool.get("glow")), opt(pool.get("edge")),
+            weights(m.get("plants")), num(m.get("plant-cover"), 0), weights(m.get("overgrowth")),
+            weights(m.get("hang")), num(m.get("hang-cover"), 0.5), opt(m.get("wall-glow")), num(m.get("wall-glow-width"), 0.05), opt(m.get("wall-moss")),
+            weights(m.get("nests")), weights(m.get("nest-trim")), num(m.get("nest-density"), 0.03), opt(m.get("cracks")), num(m.get("crack-width"), 0.03),
+            opt(brackets.get("cap")), opt(brackets.get("light")), opt(grove.get("stem")), strings(grove.get("caps")), opt(grove.get("light")), opt(grove.get("strands")),
+            Boolean.TRUE.equals(m.getOrDefault("dripstone", Boolean.FALSE)), opt(m.get("signature")), weights(m.get("colors")),
+            strings(amb.get("particles")), strings(amb.get("sounds")));
     }
 
-    private static String opt(Object o) { return o == null ? null : bare(o);
-    }
+    private static Map<?, ?> sub(Map<String, Object> m, String k) { return m.get(k) instanceof Map<?, ?> s ? s : Map.of(); }
+
+    private static double num(Object o, double dflt) { return o instanceof Number n ? n.doubleValue() : dflt; }
+
+    private static String opt(Object o) { return o == null ? null : bare(o); }
 
     /** Reads every palette; ones with problems are left out and their problems added to the list. */
     @SuppressWarnings("unchecked")
@@ -123,7 +168,7 @@ public record Palette(String id, String label, List<String> strata, Map<String, 
         return s.startsWith("minecraft:") ? s.substring(10) : s;
     }
 
-    /** Picks from a weight map with a number in 0..1. */
+    /** Picks from a weight map with a number in 0..1. Null for an empty map. */
     static String pick(Map<String, Double> w, double t) {
         double total = 0;
         for (double v : w.values()) total += v;

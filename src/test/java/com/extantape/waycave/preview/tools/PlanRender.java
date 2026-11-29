@@ -48,27 +48,37 @@ public final class PlanRender {
         long seed = args.length > 3 ? Long.parseLong(args[3]) : 20261129L;
         PlanRender r = new PlanRender(new File(args[1]));
         List<String[]> sheet = new ArrayList<>();
-        Palette first = pals.values().iterator().next();
-        CavePlan plan = CaveGen.generate(seed, first);
-        Views v = new Views(plan);
-        sheet.add(r.save(r.render(plan, v.ledge(), false, false), out, "1-cavern-from-a-ledge-" + first.id(), "The tall cavern from a ledge, looking up (" + first.label() + ")"));
-        BufferedImage cave = r.render(plan, v.gate(), false, false);
-        CavePlan meadow = meadow(plan);
-        BufferedImage world = r.render(meadow, new Views(meadow).gate(), true, false);
-        String[] pair = r.save(sideBySide(cave, world), out, "2-gate-pair", "The gate pair: cave end and world end, one signature");
-        text(new File(pair[0]), 20, 31, 18, true, "ffffff", "In the cave");
-        text(new File(pair[0]), W / 2 + 20, 31, 18, true, "ffffff", "In the world (a made-up meadow)");
-        sheet.add(pair);
-        sheet.add(r.save(r.render(plan, v.passage(), false, false), out, "3-winding-passage", "The hidden passage, past the rockfall, toward the first bend"));
-        sheet.add(r.save(r.render(plan, v.deadEnd(), false, true), out, "4-crevice-dead-end", "The side crevice as a player without access sees it: a short niche and fallen rock"));
-        int i = 5;
+        Map<String, List<String[]>> rows = new LinkedHashMap<>();
+        CavePlan first = null;
         for (Palette p : pals.values()) {
-            if (p == first) continue;
-            CavePlan other = CaveGen.generate(seed, p);
-            sheet.add(r.save(r.render(other, new Views(other).ledge(), false, false), out, (i++) + "-cavern-" + p.id(), "Same seed and viewpoint, palette " + p.label()));
+            CavePlan plan = CaveGen.generate(seed, p);
+            if (first == null) first = plan;
+            Views v = new Views(plan);
+            String id = p.id(), name = p.label();
+            List<String[]> row = new ArrayList<>();
+            row.add(r.save(r.render(plan, v.ledge(), false, false), out, id + "-1-ledge", name + ": the cavern from a high ledge"));
+            row.add(r.save(r.render(plan, v.floor(), false, false), out, id + "-2-floor", name + ": on the floor among the growth"));
+            row.add(r.save(r.render(plan, v.passage(), false, false), out, id + "-3-passage", name + ": the hidden passage past the rockfall"));
+            row.add(r.save(r.render(plan, v.deadEnd(), false, true), out, id + "-4-dead-end", name + ": the crevice as a player without access sees it"));
+            BufferedImage cave = r.render(plan, v.gate(), false, false);
+            CavePlan meadow = meadow(plan);
+            BufferedImage world = r.render(meadow, new Views(meadow).gate(), true, false);
+            String[] pair = r.save(sideBySide(cave, world), out, id + "-5-gate-pair", name + ": the gate pair, cave end and world end");
+            text(new File(pair[0]), 20, 31, 18, true, "ffffff", "In the cave (" + name + ")");
+            text(new File(pair[0]), W / 2 + 20, 31, 18, true, "ffffff", "In the world (a made-up meadow)");
+            row.add(pair);
+            row.add(r.save(r.render(plan, v.signature(), false, false), out, id + "-6-signature",
+                name + ": its signature, the " + ("willow".equals(p.signature()) ? "glowing willow" : "ember maple")));
+            rows.put(id, row);
         }
+        // Side by side: each row one view, each column one palette.
+        int n = rows.values().iterator().next().size();
+        for (int k = 0; k < n; k++) for (List<String[]> row : rows.values()) sheet.add(row.get(k));
+        OVERLAYS.add("columns\t" + rows.size());
+        // Three worlds' gates, as each would stand in the cave: the same layers, different stone, crown and bands.
+        r.gates(seed, out);
         for (String[] item : sheet) OVERLAYS.add(String.join("\t", "contact", new File(item[0]).getName(), item[1]));
-        maps(plan, out);
+        maps(first, out);
         r.swatches(pals, out);
         java.nio.file.Files.write(new File(out, "overlays.tsv").toPath(), OVERLAYS);
         System.out.println("Wrote renders to " + out);
@@ -150,6 +160,58 @@ public final class PlanRender {
             return look(g[0] + 2.2, g[1] + 1.62, g[2] + 9.5, g[0] + 0.5, g[1] + 4.2, g[2] + 0.5, 70);
         }
 
+        Cam signature() {
+            String[] c = String.valueOf(p.facts.getOrDefault("signature center", p.facts.get("landmark at") + ",30")).split(",");
+            double sx = Double.parseDouble(c[0]) + 0.5, sy = Double.parseDouble(c[1]), sz = Double.parseDouble(c[2]) + 0.5;
+            Checks.Result r = Checks.reach(Checks.of(p), p.spawn, false, 1, p.h - 2);
+            Checks.Stand best = null;
+            double bestScore = -1e9;
+            for (Checks.Stand s : r.reached().values()) {
+                double d = Math.hypot(s.x() - sx, s.z() - sz);
+                if (d < 15 || d > 30 || s.x() >= p.protectedFromX - 8) continue;
+                double score = s.sh() * 0.6 - Math.abs(d - 21) + clearLine(s.x() + 0.5, s.sh() + 1.62, s.z() + 0.5, sx, sy, sz) * 30;
+                if (score > bestScore) { bestScore = score; best = s; }
+            }
+            if (best == null) best = new Checks.Stand(p.spawn[0], p.spawn[2], p.spawn[1]);
+            return look(best.x() + 0.5, best.sh() + 1.62, best.z() + 0.5, sx, sy + 2, sz, 80);
+        }
+
+        /** Share of a sight line that passes through open space. */
+        double clearLine(double x0, double y0, double z0, double x1, double y1, double z1) {
+            int steps = 40, open = 0;
+            for (int i = 1; i <= steps; i++) {
+                double t = i / (double) steps * 0.7;
+                String b = p.get((int) Math.floor(x0 + (x1 - x0) * t), (int) Math.floor(y0 + (y1 - y0) * t), (int) Math.floor(z0 + (z1 - z0) * t));
+                if (Blocks.passable(b)) open++;
+            }
+            return open / (double) steps;
+        }
+
+        Cam floor() {
+            Checks.Result r = Checks.reach(Checks.of(p), p.spawn, false, 1, p.h - 2);
+            Checks.Stand best = null;
+            double bestScore = -1;
+            for (Checks.Stand s : r.reached().values()) {
+                if (s.x() >= p.protectedFromX - 8 || (s.x() + s.z()) % 3 != 0) continue;
+                // Out in the open, with a clear view toward the cavern's middle.
+                boolean open = true;
+                for (int dx = -3; dx <= 3 && open; dx++) for (int dz = -3; dz <= 3 && open; dz++)
+                    if (!Blocks.passable(p.get(s.x() + dx, s.fy() + 2, s.z() + dz))) open = false;
+                if (!open) continue;
+                int plants = 0;
+                for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) for (int dy = -1; dy <= 8; dy++) {
+                    String b = p.get(s.x() + dx, s.fy() + dy, s.z() + dz);
+                    if (Blocks.passable(b) && !b.equals(Blocks.AIR) && !Blocks.name(b).equals("light")) plants++;
+                    else if (Blocks.glow(b) > 0 && !Blocks.name(b).equals("light")) plants += 3;
+                }
+                if (plants > bestScore) { bestScore = plants; best = s; }
+            }
+            if (best == null) best = new Checks.Stand(p.spawn[0], p.spawn[2], p.spawn[1]);
+            String[] c = String.valueOf(p.facts.getOrDefault("signature center", p.facts.get("landmark at") + ",20")).split(",");
+            double tx = Double.parseDouble(c[0]) + 0.5, tz = Double.parseDouble(c[2]) + 0.5;
+            return look(best.x() + 0.5, best.sh() + 1.62, best.z() + 0.5, tx, best.sh() + 4.5, tz, 82);
+        }
+
         Cam passage() {
             int[] n = p.niche.get(0);
             double y = p.targets.get("passage mouth")[1] + 1.62;
@@ -178,6 +240,34 @@ public final class PlanRender {
         m.gate = new int[] {20, 5, 15};
         m.spawn = new int[] {20, 5, 20};
         return m;
+    }
+
+    /** The gates three worlds would get in this cave, in a row on a made-up meadow in daylight. */
+    void gates(long seed, File out) throws Exception {
+        List<String> worlds = List.of("meadow", "dunes", "tundra");
+        Map<String, GateDesign.Signature> sig = GateDesign.deal(seed, worlds);
+        CavePlan m = new CavePlan(60, 30, 40, seed, "gates");
+        for (int x = 0; x < 60; x++) for (int z = 0; z < 40; z++) {
+            for (int y = 0; y < 4; y++) m.set(x, y, z, "minecraft:dirt");
+            m.set(x, 4, z, "minecraft:grass_block");
+            for (int y = 5; y < 30; y++) m.set(x, y, z, Blocks.AIR);
+        }
+        int i = 0;
+        for (String w : worlds) {
+            GateDesign.Blueprint bp = GateDesign.build(sig.get(w));
+            for (GateDesign.Part p : bp.parts()) m.set(44 - i * 14 + p.a(), 5 + p.v(), 15 + p.d(), p.data()); // the camera looks north, so the first is on the left
+            i++;
+        }
+        m.gate = new int[] {30, 5, 15};
+        m.spawn = new int[] {30, 5, 30};
+        Cam c = new Views(m).look(30.5, 9.5, 36.5, 30.5, 8.5, 15.5, 62);
+        String[] saved = save(render(m, c, true, false), out, "gates-three-worlds", "Three worlds' gates: same layers, each its own stone, crown and bands");
+        int k = 0;
+        for (String w : worlds) {
+            GateDesign.Signature g = sig.get(w);
+            text(new File(saved[0]), 70 + k * 400, 40, 16, true, "ffffff", w + ": " + g.shape().replace("-", ", ") + ", " + g.main().replace('_', ' '));
+            k++;
+        }
     }
 
     /** The middle halves of two views side by side. Their titles are added with the caption. */
@@ -336,6 +426,7 @@ public final class PlanRender {
             else boxes.add(new double[] {0, y0, 0, .5, y1, 1});
         } else if (n.endsWith("lantern")) boxes.add(data.contains("hanging=true") ? new double[] {.3125, .0625, .3125, .6875, .5625, .6875} : new double[] {.3125, 0, .3125, .6875, .5, .6875});
         else if (n.equals("water")) boxes.add(new double[] {0, 0, 0, 1, .875, 1});
+        else if (n.endsWith("_carpet") || n.equals("leaf_litter")) boxes.add(new double[] {0, 0, 0, 1, .0625, 1});
         else boxes.add(new double[] {0, 0, 0, 1, 1, 1});
         Hit best = null;
         for (double[] bx : boxes) {
@@ -370,7 +461,9 @@ public final class PlanRender {
     static double frac(double v) { return v - Math.floor(v); }
 
     static boolean cross(String n) {
-        return n.startsWith("cave_vines") || n.startsWith("weeping_vines") || n.equals("hanging_roots") || n.equals("pointed_dripstone")
+        return n.equals("pale_hanging_moss") || n.equals("fern") || n.equals("short_grass") || n.equals("firefly_bush")
+            || n.equals("crimson_roots") || n.equals("red_mushroom") || n.equals("brown_mushroom") || n.equals("open_eyeblossom")
+            || n.equals("small_dripleaf") || n.startsWith("cave_vines") || n.startsWith("weeping_vines") || n.equals("hanging_roots") || n.equals("pointed_dripstone")
             || n.equals("sea_pickle") || n.equals("amethyst_cluster") || n.equals("iron_chain") || n.equals("end_rod") || n.equals("spore_blossom");
     }
 
@@ -426,6 +519,8 @@ public final class PlanRender {
         String n = Blocks.name(data);
         if (n.equals("grass_block") && h.face == 0) { r *= 0.47f; g *= 0.75f; b *= 0.33f; }
         if (n.equals("water")) { r = r * 0.25f; g = g * 0.45f; b = b * 0.9f; a = 1; }
+        if (n.equals("fern") || n.equals("short_grass")) { r *= 0.47f; g *= 0.75f; b *= 0.33f; }
+        if (n.equals("leaf_litter")) { r *= 0.78f; g *= 0.5f; b *= 0.26f; }
         return new float[] {r, g, b, a};
     }
 
@@ -439,6 +534,12 @@ public final class PlanRender {
             return "pointed_dripstone_down_" + th;
         }
         if (n.equals("water")) return "water_still";
+        if (n.equals("pale_hanging_moss")) return data.contains("tip=true") ? "pale_hanging_moss_tip" : "pale_hanging_moss";
+        if (n.equals("moss_carpet")) return "moss_block";
+        if (n.equals("small_dripleaf")) return data.contains("half=upper") ? "small_dripleaf_top" : "small_dripleaf_stem_bottom";
+        if (n.equals("azalea") || n.equals("flowering_azalea")) return face == 0 ? n + "_top" : n + "_side";
+        if (n.endsWith("_wood")) return n.replace("_wood", "_log");
+        if (n.endsWith("_hyphae")) return n.replace("_hyphae", "_stem");
         if (n.equals("grass_block")) return face == 0 ? "grass_block_top" : face == 1 ? "dirt" : "grass_block_side";
         String base = n.replaceAll("_(wall|stairs|slab)$", "");
         if (!base.equals(n) && base.endsWith("_brick")) base = base + "s";
@@ -557,13 +658,8 @@ public final class PlanRender {
         Map<String, List<String>> rows = new LinkedHashMap<>();
         for (Palette p : pals.values()) {
             List<String> b = new ArrayList<>();
-            for (String s : p.strata()) if (!b.contains(s)) b.add(s);
-            for (String s : p.floor().keySet()) if (!b.contains(s)) b.add(s);
-            for (String s : p.speckle().keySet()) if (!b.contains(s)) b.add(s);
-            for (String s : p.rare().keySet()) if (!b.contains(s)) b.add(s);
-            for (String s : p.glow().keySet()) if (!b.contains(s)) b.add(s);
-            if (p.veins() != null && !b.contains(p.veins())) b.add(p.veins());
-            if (p.fungusCap() != null) { b.add(p.fungusCap()); b.add(p.fungusLight()); }
+            for (String s : p.solids()) if (!b.contains(s)) b.add(s);
+            for (String s : p.decor()) if (!b.contains(s)) b.add(s);
             b.add(p.lip());
             rows.put(p.label() + " (" + p.id() + ")", b);
             cols = Math.max(cols, b.size());

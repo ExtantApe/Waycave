@@ -29,11 +29,131 @@ class CavePreviewTest {
     static CavePlan plan(long seed, Palette p) { return CACHE.computeIfAbsent(seed + "/" + p.id(), k -> CaveGen.generate(seed, p)); }
 
     @Test
-    void theShippedPalettesAreAllValidAndThereAreAtLeastFive() {
+    void theShippedPalettesAreWaywillowAndWaymaple() {
         List<String> problems = new ArrayList<>();
         Map<String, Palette> all = palettes(problems);
         assertEquals(List.of(), problems);
-        assertTrue(all.size() >= 5, "palettes: " + all.keySet());
+        assertEquals(List.of("waywillow", "waymaple"), List.copyOf(all.keySet()));
+        assertEquals("Waywillow", all.get("waywillow").label());
+        assertEquals("Waymaple", all.get("waymaple").label());
+    }
+
+    @Test
+    void anUnsafePlantOrFeatureIsRefusedWhole() {
+        for (String[] bad : new String[][] {{"plants", "sweet_berry_bush"}, {"overgrowth", "big_dripleaf"}, {"hang", "cactus"}, {"signature", "volcano"}}) {
+            Map<String, Object> body = new HashMap<>(Map.of("strata", List.of("stone"), "floor", Map.of("stone", 1),
+                "column", List.of("stone"), "landmark", List.of("stone"), "lip", "tuff_wall"));
+            body.put(bad[0], bad[0].equals("signature") ? bad[1] : Map.of(bad[1], 1));
+            List<String> problems = new ArrayList<>();
+            assertTrue(Palette.readAll(Map.of("palettes", Map.of("bad", body)), problems).isEmpty(), bad[1] + " was let through");
+            assertTrue(problems.stream().anyMatch(s -> s.contains(bad[1])), problems.toString());
+        }
+    }
+
+    static final long[] ART_SEEDS = {1, 42, 20261129};
+
+    @Test
+    void thePalettesShareNoBlocksAndNoLightSources() {
+        var all = new ArrayList<>(palettes(new ArrayList<>()).values());
+        for (long seed : ART_SEEDS) {
+            Set<String> a = Census.of(plan(seed, all.get(0))).blocks(), b = Census.of(plan(seed, all.get(1))).blocks();
+            Set<String> both = new java.util.TreeSet<>(a);
+            both.retainAll(b);
+            assertEquals(Set.of(), both, seed + ": both palettes use these");
+        }
+    }
+
+    @Test
+    void eachPaletteShowsItsColorBalance() {
+        for (Palette p : palettes(new ArrayList<>()).values()) for (long seed : ART_SEEDS) {
+            Census.Report r = Census.of(plan(seed, p));
+            System.out.println(seed + "/" + p.id() + ": " + r.summary());
+            for (var t : p.colors().entrySet()) {
+                double got = 100 * r.shares().getOrDefault(t.getKey(), 0.0);
+                assertTrue(Math.abs(got - t.getValue()) <= 10, seed + "/" + p.id() + ": " + t.getKey() + " is " + Math.round(got) + "%, aiming for " + t.getValue() + "%. " + r.summary());
+            }
+            for (var e : r.shares().entrySet()) assertTrue(e.getValue() <= 0.55, seed + "/" + p.id() + ": " + e.getKey() + " is over half of what you see");
+        }
+    }
+
+    @Test
+    void bothPalettesAreLitAndGlowAlike() {
+        var all = new ArrayList<>(palettes(new ArrayList<>()).values());
+        for (long seed : ART_SEEDS) {
+            Census.Report a = Census.of(plan(seed, all.get(0))), b = Census.of(plan(seed, all.get(1)));
+            assertTrue(Math.abs(a.walkMean() - b.walkMean()) <= 1.0, seed + ": walkway light " + a.walkMean() + " and " + b.walkMean());
+            assertTrue(Math.abs(a.visibleWalkMean() - b.visibleWalkMean()) <= 1.5, seed + ": light from what you see " + a.visibleWalkMean() + " and " + b.visibleWalkMean());
+            double ratio = a.glowPerMille() / b.glowPerMille();
+            assertTrue(ratio >= 0.8 && ratio <= 1.25, seed + ": visible glow " + a.glowPerMille() + " and " + b.glowPerMille());
+            for (Census.Report r : List.of(a, b)) {
+                assertTrue(r.glowPerMille() >= 25, seed + ": too little visible glow, " + r.summary());
+                assertTrue(r.visibleWalkMean() >= 6, seed + ": walkways lit mostly by hidden light, " + r.summary());
+            }
+        }
+    }
+
+    @Test
+    void lightsSitInTheRockNotOnIt() {
+        for (Palette p : palettes(new ArrayList<>()).values()) for (long seed : ART_SEEDS) {
+            CavePlan plan = plan(seed, p);
+            Set<String> set = new java.util.HashSet<>(p.nests().keySet());
+            if (p.cracks() != null) set.add(p.cracks());
+            int total = 0, bare = 0;
+            for (int x = 1; x < plan.w - 1; x++) for (int y = 1; y < plan.h - 1; y++) for (int z = 1; z < plan.d - 1; z++) {
+                if (!set.contains(Blocks.name(plan.get(x, y, z)))) continue;
+                int open = 0;
+                for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}})
+                    if (Blocks.passable(plan.get(x + d[0], y + d[1], z + d[2]))) open++;
+                if (open == 0) continue;
+                total++;
+                if (open >= 3) bare++;
+            }
+            assertTrue(total >= 20, seed + "/" + p.id() + ": only " + total + " visible lights set in rock");
+            assertTrue(bare <= total * 0.1, seed + "/" + p.id() + ": " + bare + " of " + total + " lights stick out of the rock");
+        }
+    }
+
+    @Test
+    void hangingGrowthFallsInUnevenCurtains() {
+        for (Palette p : palettes(new ArrayList<>()).values()) for (long seed : ART_SEEDS) {
+            CavePlan plan = plan(seed, p);
+            List<Integer> lens = new ArrayList<>();
+            int sameAsNeighbour = 0;
+            Map<Long, Integer> at = new HashMap<>();
+            for (int x = 1; x < plan.w - 1; x++) for (int z = 1; z < plan.d - 1; z++) for (int y = plan.h - 2; y > 1; y--) {
+                if (!Blocks.hanging(plan.get(x, y, z)) || Blocks.hanging(plan.get(x, y + 1, z)) || Blocks.name(plan.get(x, y, z)).equals("glow_lichen")) continue;
+                int len = 0;
+                while (Blocks.hanging(plan.get(x, y - len, z)) && !Blocks.name(plan.get(x, y - len, z)).equals("glow_lichen")) len++;
+                if (len < 2) continue;
+                lens.add(len);
+                at.put(Checks.key(x, 0, z), len);
+            }
+            for (var e : at.entrySet()) {
+                int x = (int) (e.getKey() & 0xFFFFF), z = (int) ((e.getKey() >> 20) & 0xFFFFF);
+                Integer right = at.get(Checks.key(x + 1, 0, z));
+                if (right != null && right.equals(e.getValue())) sameAsNeighbour++;
+            }
+            double mean = lens.stream().mapToInt(i -> i).average().orElse(0);
+            double sd = Math.sqrt(lens.stream().mapToDouble(i -> (i - mean) * (i - mean)).average().orElse(0));
+            assertTrue(lens.size() >= 150, seed + "/" + p.id() + ": only " + lens.size() + " strands");
+            assertTrue(sd / mean >= 0.4, seed + "/" + p.id() + ": strand lengths too even, mean " + mean + " sd " + sd);
+            assertTrue(sameAsNeighbour <= at.size() * 0.25, seed + "/" + p.id() + ": " + sameAsNeighbour + " strands match their neighbour");
+        }
+    }
+
+    @Test
+    void eachPaletteGrowsItsSignatureFeatureAtASeededPlaceAndSize() {
+        for (Palette p : palettes(new ArrayList<>()).values()) {
+            Set<Object> where = new java.util.HashSet<>(), size = new java.util.HashSet<>();
+            for (long seed : SEEDS) {
+                CavePlan plan = plan(seed, p);
+                assertEquals(p.signature(), plan.facts.get("signature"), seed + "/" + p.id() + ": " + plan.facts);
+                where.add(plan.facts.get("signature at"));
+                size.add(plan.facts.get("signature size"));
+            }
+            assertTrue(where.size() >= SEEDS.length - 1, p.id() + ": places " + where);
+            assertTrue(size.size() >= SEEDS.length - 1, p.id() + ": sizes " + size);
+        }
     }
 
     @Test

@@ -14,18 +14,27 @@ public final class Blocks {
     public static final String AIR = "minecraft:air";
     public static final String WATER = "minecraft:water";
 
-    private static final Set<String> PASS = Set.of("air", "light", "cave_vines", "cave_vines_plant", "glow_lichen",
-        "hanging_roots", "spore_blossom", "weeping_vines", "weeping_vines_plant");
-    private static final Set<String> SEE_THROUGH = Set.of("air", "light", "water", "cave_vines", "cave_vines_plant",
-        "glow_lichen", "hanging_roots", "spore_blossom", "weeping_vines", "weeping_vines_plant", "pointed_dripstone",
-        "lantern", "soul_lantern", "chain", "iron_chain", "sea_pickle", "amethyst_cluster", "end_rod");
+    /** Plants a player walks through or over. Carpets count too: they are a sixteenth of a block, stepped over unseen. */
+    static final Set<String> PLANTS = Set.of("cave_vines", "cave_vines_plant", "glow_lichen", "hanging_roots", "spore_blossom",
+        "weeping_vines", "weeping_vines_plant", "pale_hanging_moss", "moss_carpet", "pale_moss_carpet", "fern", "short_grass",
+        "small_dripleaf", "firefly_bush", "crimson_roots", "red_mushroom", "brown_mushroom", "open_eyeblossom", "leaf_litter");
+    private static final Set<String> PASS = union(Set.of("air", "light"), PLANTS);
+    private static final Set<String> SEE_THROUGH = union(Set.of("air", "light", "water", "pointed_dripstone",
+        "lantern", "soul_lantern", "chain", "iron_chain", "sea_pickle", "amethyst_cluster", "end_rod"), PLANTS);
     /** Hanging or poking decoration that must stay out of gate and label zones. */
     private static final Set<String> HANGING = Set.of("cave_vines", "cave_vines_plant", "hanging_roots", "pointed_dripstone",
-        "spore_blossom", "weeping_vines", "weeping_vines_plant", "end_rod", "amethyst_cluster", "glow_lichen");
+        "spore_blossom", "weeping_vines", "weeping_vines_plant", "end_rod", "amethyst_cluster", "glow_lichen", "pale_hanging_moss");
     private static final Map<String, Integer> GLOW = Map.ofEntries(Map.entry("lantern", 15), Map.entry("soul_lantern", 10),
         Map.entry("glow_lichen", 7), Map.entry("amethyst_cluster", 5), Map.entry("end_rod", 14), Map.entry("shroomlight", 15),
         Map.entry("glowstone", 15), Map.entry("sea_lantern", 15), Map.entry("ochre_froglight", 15),
-        Map.entry("verdant_froglight", 15), Map.entry("pearlescent_froglight", 15), Map.entry("crying_obsidian", 10));
+        Map.entry("verdant_froglight", 15), Map.entry("pearlescent_froglight", 15), Map.entry("crying_obsidian", 10),
+        Map.entry("firefly_bush", 2), Map.entry("brown_mushroom", 1));
+
+    private static Set<String> union(Set<String> a, Set<String> b) {
+        Set<String> s = new java.util.HashSet<>(a);
+        s.addAll(b);
+        return Set.copyOf(s);
+    }
 
     /** The bare name: "minecraft:tuff_wall[up=true]" gives "tuff_wall". */
     public static String name(String data) {

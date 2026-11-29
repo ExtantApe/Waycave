@@ -88,16 +88,19 @@ public final class CavePlan {
 
     /** Blocks the rockfall is drawn from, for a player without access. Top row is roots. */
     public final List<String> rockfallMix = new ArrayList<>();
+    /** What tops the rockfall heap: the palette's own floor growth. */
+    public String rockfallCap = "minecraft:rooted_dirt";
     public int rockfallTop = -1;
 
     /**
      * The block a player without access is shown at a rockfall cell, the same for everyone: a heap of the wall's own rock,
-     * mostly one kind with some of the next, rooted dirt at the very top, and the front's top two rows left open so it
+     * mostly one kind with some of the next, the palette's floor block at the very top, and its front only two or three high so it
      * reads as rock that fell, not a wall. Null means that cell stays as it is.
      */
     public String rockfallAt(int x, int y, int z) {
-        if (x == protectedFromX && y >= rockfallTop - 1) return null;
-        if (y >= rockfallTop) return "minecraft:rooted_dirt";
+        // The front of the heap is lower, two or three blocks, so it reads as rock that slid down against the wall behind.
+        if (x == protectedFromX && y >= rockfallTop - 3 + Math.floorMod(z, 2)) return null;
+        if (y >= rockfallTop) return rockfallCap;
         // The same rock as the crevice wall beside it at this height, so the crevice seems simply to end.
         for (int[] o : new int[][] {{0, -1}, {0, 1}, {0, -2}, {0, 2}, {1, 0}}) {
             String b = get(x + o[0], y, z + o[1]);

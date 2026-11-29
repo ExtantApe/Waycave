@@ -102,11 +102,35 @@ Dates are when the decision was made. Those marked "by" were made while the firs
   blocks. Bedrock, obsidian, end stone, froglights, prismarine and the like may be used where they read as natural and
   multiversal. Never anything that falls, burns, flows, hurts, spawns, opens a menu, teleports or is worth taking. This is
   enforced by a safe-block list in code: a palette that names any other block is refused whole and the console says why.
-- **Palettes are data (owner, 2026-11-29).** Six named palettes ship in `palettes.yml` (Limestone Hollow, Deep Halls,
+- **Palettes are data (owner, 2026-11-29).** Six named palettes shipped at first (replaced by two, below) in `palettes.yml` (Limestone Hollow, Deep Halls,
   Crystal Geode, Ochre Canyon, Between Worlds, Verdant Grotto), and a server can add its own. The preview has a walkable
   palette gallery and rebuilds in any palette and seed.
 - **Admin palette choice like seed blocks: design note only (owner, 2026-11-29).** Written in `docs/waycave-palettes.md`.
   Nothing is built for it yet.
+- **Two palettes, Waywillow and Waymaple (owner, 2026-11-29).** This replaces the six trial palettes above. The owner
+  approved two concepts ("Approve (Recommended)" for each) and then named them: the cool, lush one is **Waywillow** and
+  the warm canyon one is **Waymaple**, one word each. His words on the look: "lots of greens and grays and cooler lights"
+  for one, "warm and browns and tans and reds and has warm lights" for the other, "both should be lit equivalently and feel
+  magical", and "As long as they all feel different but have equal light levels. They should all glow". Applied and
+  enforced by tests: each palette is held to its color balance (Waywillow greys 45, greens 40, pale 12, lavender 3;
+  Waymaple tans 40, rust and reds 30, browns 18, sage and teal 12; each within 10 points, nothing over 55 percent of what
+  you see); walkway light is evened to the same average in both (within one level); visible glow is held to the same
+  amount (trimmed to a shared cap by unlighting berries or closing the highest cracks); and the two share no block, so no
+  texture or light source repeats. Places players can't reach are overgrown with the palette's focus.
+- **One signature feature per palette (owner direction, 2026-11-29).** Waywillow grows a glowing willow (pale trunk,
+  umbrella crown of leaves and moss, long curtains of silver moss and glow berries, cool light inside the crown); Waymaple
+  grows an ember maple (a dark red trunk that twists as it rises, tiers of fiery leaf clusters that glow from underneath,
+  the Ember Bloom idea kept inside it). Each is grown from the cave's seed at a seeded place and size, off every route,
+  gate, label and clear zone, with a trunk straight for seven blocks over any floor near it and everything that spreads
+  nine or more up. Their blocks are fixed in code (`Features`), not in `palettes.yml`; a palette names which one it grows.
+- **Art rules for every palette (technical artist, 2026-11-29, from the head's art review).** Light sources sit set back
+  in hollows, cracks or growth, never as a bare cube on a wall; hanging growth falls in uneven curtains with bare stretches;
+  rock layers and patches are broad and calm at a distance, with detail gathered in clusters; walls are scalloped and
+  pocketed. Tests hold the first two (lights with three or more open faces under 10 percent, strand lengths varied and
+  rarely matching a neighbour).
+- **Gate identity (technical artist, 2026-11-29).** A world's gate signature also deals a crown (arch, peak or lintel) and
+  sometimes accent bands across the pillars, so gates differ in outline as well as stone. Both ends still match block for
+  block.
 - **Choices made while building, for the owner to confirm.** The hidden passage is a niche two blocks deep, then two blocks
   of rockfall shown only to players without access. A player with access is hidden from a player without it once on the
   far side of the rockfall, or in the niche when there is no line of sight between them; seen again on the way back. The

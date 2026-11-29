@@ -5,11 +5,13 @@ note only. Nothing below the "Choosing a palette" heading is built.
 
 ## What a palette is
 
-A palette is a named set of blocks in `plugins/Waycave/palettes.yml`: rock bands, floor, scattered blocks, rare seams,
-what glows, glowing veins and fungi, the lip on drops, the pool bed, and the ambient particles and sounds. Six ship with
-Waycave. A server adds its own by adding a section.
+A palette is a named look in `plugins/Waycave/palettes.yml`: rock layers, floor and carpets, plants where people walk
+and overgrowth where they can't, hanging curtains, light set in hollows and cracks, shelf growths and groves, the water,
+the signature feature, the color balance it aims for, and the ambient particles and sounds. Two ship with Waycave,
+Waywillow (cool, lush) and Waymaple (warm canyon). A server adds its own by adding a section; the comments at the top of
+the file explain every key.
 
-Every block must be on Waycave's safe list (`Palette.SAFE_SOLID`, `SAFE_LIP`, `SAFE_GLOW`, with particles and sounds on
+Every block must be on Waycave's safe list (`Palette.SAFE_SOLID`, `SAFE_LIP`, `SAFE_DECOR`, with particles and sounds on
 their own lists). Nothing that falls, burns, flows, hurts, spawns, opens a menu, teleports or is worth taking. A palette
 naming anything else is refused whole, and the console says which block and why. If every palette is refused, the
 preview doesn't build at all.
@@ -23,7 +25,7 @@ Modelled on how TARDIS lets a player pick a console by placing a seed block. Her
 shared by everyone on the server.
 
 1. **Where:** a pedestal in the preview gallery, one per palette, each topped with that palette's signature block (for
-   example calcite for Limestone Hollow, bedrock for Between Worlds).
+   example moss for Waywillow, a red mushroom block for Waymaple).
 2. **How:** an admin with `waycave.admin.palette` right-clicks a pedestal, or holds that palette's seed block and uses
    `/gate palette <id>`. A menu shows the palette's name, its blocks and two choices: preview it (rebuild only the preview
    cavern) or use it for the next cave build.

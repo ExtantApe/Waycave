@@ -47,7 +47,7 @@ public final class Gallery {
                 if (Blocks.passable(p.get(x0 + 1 + dx, y, 16 + dz))) p.set(x0 + 1 + dx, y, 16 + dz, CaveGen.mc(pal.column().get((y / 3) % pal.column().size())));
             for (int x = x0 + 5; x <= x0 + 6; x++) for (int z = 14; z <= 15; z++) {
                 p.set(x, FLOOR - 1, z, CaveGen.mc(pal.poolBed()));
-                p.set(x, FLOOR, z, pal.glow().containsKey("sea_pickle") && x == x0 + 5 && z == 14 ? "minecraft:sea_pickle[pickles=4,waterlogged=true]" : Blocks.WATER);
+                p.set(x, FLOOR, z, pal.poolGlow() != null && x == x0 + 5 && z == 14 ? "minecraft:" + pal.poolGlow() + "[pickles=4,waterlogged=true]" : Blocks.WATER);
             }
             // Glow: hanging things from the bay's ceiling, lichen and embedded light on its walls.
             for (int x = x0; x < x0 + BAY - 2; x++) for (int z = 12; z <= 22; z++) {
@@ -55,20 +55,17 @@ public final class Gallery {
                 for (int y = h - 2; y > FLOOR; y--) if (Blocks.passable(p.get(x, y, z)) && !Blocks.passable(p.get(x, y + 1, z)) && !p.isVoid(x, y + 1, z)) { top = y; break; }
                 if (top < 0) continue;
                 double r = hash(seed, x, top, z, 1);
-                double vines = pal.glow().getOrDefault("cave_vines", 0.0), weep = pal.glow().getOrDefault("weeping_vines", 0.0);
-                if (r < 0.10 * (vines + weep)) {
-                    int len = 2 + (int) (hash(seed, x, top, z, 2) * 6);
+                if (!pal.hang().isEmpty() && r < 0.10 + 0.15 * pal.hangCover()) {
+                    int len = 2 + (int) (Math.pow(hash(seed, x, top, z, 2), 1.5) * 7);
+                    String kind = Palette.pick(pal.hang(), hash(seed, x, top, z, 6));
                     for (int k = 0; k < len; k++) {
-                        boolean tip = k == len - 1, berry = hash(seed, x, top - k, z, 3) < 1 / 3.0;
-                        p.set(x, top - k, z, vines >= weep ? (tip ? "minecraft:cave_vines[age=25,berries=" + berry + "]" : "minecraft:cave_vines_plant[berries=" + berry + "]")
-                            : (tip ? "minecraft:weeping_vines[age=25]" : "minecraft:weeping_vines_plant"));
+                        if (!p.get(x, top - k, z).equals(Blocks.AIR)) break;
+                        p.set(x, top - k, z, CaveDress.strandCell(kind, k == len - 1, hash(seed, x, top - k, z, 3) < 0.4));
                     }
-                } else if (pal.dripstone() && r < 0.10 * (vines + weep) + 0.08) {
+                } else if (pal.dripstone() && r < 0.30) {
                     p.set(x, top + 1, z, "minecraft:dripstone_block");
                     p.set(x, top, z, CaveGen.drip(2, 0)); p.set(x, top - 1, z, CaveGen.drip(2, 1));
-                } else if (pal.glow().containsKey("end_rod") && r < 0.25) p.set(x, top, z, "minecraft:end_rod[facing=down]");
-                else if (pal.glow().containsKey("spore_blossom") && r < 0.21) p.set(x, top, z, "minecraft:spore_blossom");
-                else if (pal.glow().containsKey("hanging_roots") && r < 0.3) { p.set(x, top + 1, z, "minecraft:rooted_dirt"); p.set(x, top, z, "minecraft:hanging_roots[waterlogged=false]"); }
+                }
             }
             for (int y = FLOOR + 4; y < FLOOR + 14; y++) for (int z = 12; z <= 22; z++) for (int x = x0; x < x0 + BAY - 2; x++) {
                 if (!Blocks.passable(p.get(x, y, z)) || !p.get(x, y, z).equals(Blocks.AIR)) continue;
@@ -77,15 +74,13 @@ public final class Gallery {
                 if (faces.isEmpty()) continue;
                 double r = hash(seed, x, y, z, 4);
                 String face = faces.substring(0, faces.indexOf('='));
-                if (pal.glow().containsKey("glow_lichen") && r < 0.12) p.set(x, y, z, "minecraft:glow_lichen[" + faces + "waterlogged=false]");
-                else if (pal.glow().containsKey("amethyst_cluster") && r < 0.2) p.set(x, y, z, "minecraft:amethyst_cluster[facing=" + CaveGen.opposite(face) + ",waterlogged=false]");
-                else if (r < 0.24) {
-                    for (String g : pal.glow().keySet()) if (Palette.SAFE_SOLID.contains(g)) {
-                        int[] o = CaveGen.offset(face);
-                        if (solid(p, x + o[0], y, z + o[2])) p.set(x + o[0], y, z + o[2], CaveGen.mc(g));
-                        break;
-                    }
-                }
+                int[] o = CaveGen.offset(face);
+                if (pal.wallGlow() != null && r < 0.12) p.set(x, y, z, "minecraft:" + pal.wallGlow() + "[" + faces + "waterlogged=false]");
+                else if (r < 0.05 && !pal.nests().isEmpty() && solid(p, x + o[0], y, z + o[2]) && solid(p, x + 2 * o[0], y, z + 2 * o[2])) {
+                    // A light set back in a hollow, as in the cave.
+                    p.set(x + o[0], y, z + o[2], Blocks.AIR);
+                    p.set(x + 2 * o[0], y, z + 2 * o[2], CaveGen.mc(Palette.pick(pal.nests(), hash(seed, x, y, z, 7))));
+                } else if (r < 0.07 && pal.cracks() != null && solid(p, x + o[0], y, z + o[2])) p.set(x + o[0], y, z + o[2], CaveGen.mc(pal.cracks()));
             }
             p.labels.add(new CavePlan.Label(x0 + 4.5, FLOOR + 3.0, 9.5, "<white>" + pal.label() + "\n<gray>palette: " + pal.id()));
             p.clearZones.add(new int[] {x0, FLOOR + 1, 7, x0 + BAY - 3, FLOOR + 6, 11});
@@ -112,7 +107,7 @@ public final class Gallery {
     static String rock(Palette pal, Noise n, long seed, int x, int y, int z) {
         int band = Math.floorMod((int) Math.floor((y + 1.2 * n.get(x / 6.0, z / 6.0)) / 2.5), pal.strata().size());
         double r = hash(seed, x, y, z, 5), acc = 0;
-        for (var e : pal.speckle().entrySet()) { acc += e.getValue() * 2; if (r < acc) return e.getKey(); }
+        for (var e : pal.patches().entrySet()) { acc += e.getValue() * 0.5; if (r < acc) return e.getKey(); }
         for (var e : pal.rare().entrySet()) { acc += e.getValue() * 6; if (r < acc) return e.getKey(); }
         return pal.strata().get(band);
     }

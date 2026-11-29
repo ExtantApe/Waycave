@@ -31,6 +31,9 @@ public final class CaveGen {
     final int[] bandEdges;
 
     double cx, cz, radiusBase, veinScale;
+    int depthLine = -99, ribbonFrom = 999;
+    /** The crevice's mouth: walls round it stay unpocketed, so the rockfall meets plain rock. */
+    int creviceX = -99, creviceZ = -99;
     double[] lobeA, lobeW, lobeR;
     double[][] domes; // x, z, height, sigma
 
@@ -41,8 +44,8 @@ public final class CaveGen {
         rng = new Random(Noise.mix(seed));
         n1 = new Noise(seed); n2 = new Noise(seed * 31 + 7); n3 = new Noise(seed * 131 + 11); n4 = new Noise(seed * 977 + 3);
         bandEdges = new int[64];
-        int at = 0;
-        for (int i = 0; i < bandEdges.length; i++) { at += 2 + rng.nextInt(5); bandEdges[i] = at; }
+        double width = 0;
+        for (int i = 0; i < bandEdges.length; i++) { width += (3 + rng.nextInt(7)) * pal.layerWidth(); bandEdges[i] = (int) Math.round(width); } // broad layers, calm at a distance
     }
 
     public static CavePlan generate(long seed, Palette pal) {
@@ -143,6 +146,8 @@ public final class CaveGen {
         plan.facts.put("radius", Math.round(R));
         plan.facts.put("peak above lowest floor", highest - lowest);
         plan.facts.put("lowest floor", lowest);
+        depthLine = lowest + 3;
+        ribbonFrom = lowest + 20;
 
         // Connector, crevice and the second chamber.
         int bx = passage(mouth, fM);
@@ -153,7 +158,9 @@ public final class CaveGen {
         pool(pool, fP);
         placeGate(gate, fG);
         markers(spawn, fS, gate, fG, mouth, fM);
-        decorate();
+        Features.grow(this);
+        new CaveDress(this).run();
+        breathers();
         Light.fill(plan, plan.targets.get("spawn"), this::lightSpot);
         plan.breathe.removeIf(b -> !plan.get(b[0], b[1], b[2]).equals(Blocks.AIR));
         plan.facts.put("passage bend x", bx);
@@ -267,6 +274,7 @@ public final class CaveGen {
         for (int x = 0; x < W; x++) for (int z = 0; z < D; z++) if (kind[x][z] != 0) maxX = Math.max(maxX, x);
         int bx = Math.max(mouth[0] + 12, maxX + 7);
         int zA = mouth[1];
+        creviceX = bx + 4; creviceZ = zA - 9;
         tube(new double[][] {{mouth[0], zA}, {bx, zA}}, 1.5, fM, fM);
         tube(new double[][] {{bx, zA}, {bx, zA - 12}}, 1.5, fM, fM);
         int zc = zA - 9;
@@ -281,8 +289,22 @@ public final class CaveGen {
         plan.rockfallTop = fM + HEAD;
         for (String r : pal.strata().subList(0, Math.min(3, pal.strata().size()))) plan.rockfallMix.add(mc(r));
         plan.rockfallMix.add(mc(pal.floor().keySet().iterator().next()));
-        // Roots hang into the niche from its roof, so the dead end reads as old and natural.
-        for (int z = zc; z <= zc + 1; z++) plan.set(bx + 3, fM + HEAD, z, "minecraft:hanging_roots[waterlogged=false]");
+        plan.rockfallCap = mc(pal.floor().keySet().iterator().next());
+        // The palette's hanging growth reaches into the niche from its roof, so the dead end reads as old and natural.
+        String roots = pal.hang().isEmpty() ? null : pal.hang().keySet().iterator().next();
+        if (roots != null) for (int z = zc; z <= zc + 1; z++) plan.set(bx + 3, fM + HEAD, z, CaveDress.strandCell(roots, true, false));
+        // The niche's sides bulge: one cell widens it on one side, full height, so it reads as a cleft and not a slot.
+        int bx2 = bx + 2 + (hash(bx, fM, zc, 52) < 0.5 ? 0 : 1), side2 = hash(bx, fM, zc, 53) < 0.5 ? zc - 1 : zc + 2;
+        for (int y = fM + 1; y <= fM + HEAD; y++) plan.set(bx2, y, side2, Blocks.AIR);
+        kind[bx2][side2] = 3; floor[bx2][side2] = fM; ceil[bx2][side2] = fM + HEAD;
+        plan.niche.add(new int[] {bx2, side2});
+        // Beyond the rockfall the crevice wanders: it widens in places and its walls are pocketed, so it isn't a slot.
+        for (int x = bx + 6; x <= bx + 9; x++) {
+            int side = hash(x, fM, zc, 50) < 0.5 ? zc - 1 : zc + 2;
+            if (hash(x, fM, zc, 51) < 0.6) for (int y = fM + 1; y <= fM + HEAD; y++) if (plan.isVoid(x, y, side) || isRock(x, y, side)) {
+                plan.set(x, y, side, Blocks.AIR); kind[x][side] = 3; floor[x][side] = fM; ceil[x][side] = Math.max(ceil[x][side], fM + HEAD);
+            }
+        }
         int f2 = fM + rng.nextInt(5) - 1;
         double c2x = bx + 27, c2z = zc - 3 + rng.nextInt(5) - 2;
         double r2 = 9 + rng.nextDouble() * 3;
@@ -327,27 +349,43 @@ public final class CaveGen {
         }
         for (int i = 0; i <= n; i++) {
             double[] p = pts.get(i);
-            double rr = r + 0.35 * n4.get(p[0] / 3.0, p[1] / 3.0);
+            // The width wanders: bays open on one side or the other, so the walls never run straight for long.
+            double rr = r + 0.15 + 0.55 * Math.max(0, n4.get(p[0] / 4.0, p[1] / 4.0)) + 0.25 * n2.get(p[0] / 2.0, p[1] / 2.0);
             for (int x = (int) Math.floor(p[0] - rr - 1); x <= p[0] + rr + 1; x++) for (int z = (int) Math.floor(p[1] - rr - 1); z <= p[1] + rr + 1; z++) {
                 if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1 || Math.hypot(x - p[0], z - p[1]) > Math.max(1.1, rr)) continue;
                 if (kind[x][z] == 1 || kind[x][z] == 2) continue; // the cavern side keeps its own floor
                 if (kind[x][z] == 3 && floor[x][z] != hs[i]) continue;
+                // Past the base width only where no other stretch of tunnel at another height is beside it.
+                if (Math.hypot(x - p[0], z - p[1]) > r && !widenable(x, z, hs[i])) continue;
                 // An arched roof: full width up to six over the floor, then narrowing to a ridge two to four higher.
                 double dd = Math.hypot(x - p[0], z - p[1]) / Math.max(1.1, rr);
                 int ridge = hs[i] + HEAD + 2 + (int) Math.round(1 + n3.get(x / 4.0, z / 4.0));
                 int top = hs[i] + HEAD + (int) Math.floor((ridge - hs[i] - HEAD) * Math.sqrt(Math.max(0, 1 - dd * dd)));
                 kind[x][z] = 3; floor[x][z] = hs[i]; ceil[x][z] = Math.max(ceil[x][z], top);
                 for (int y = hs[i] + 1; y <= ceil[x][z]; y++) plan.set(x, y, z, Blocks.AIR);
-                // Pockets in the walls above head height, so the sides aren't flat.
-                for (int y = hs[i] + HEAD + 1; y <= ridge; y++) {
-                    if (n1.get(x / 3.0, y / 2.5, z / 3.0) < 0.25) continue;
+                // Scallops and pockets in the walls from four blocks up, one or two deep, so the sides are worn and
+                // uneven. Four up is out of reach even where the floor beside has climbed one; above head height they run freely.
+                for (int y = hs[i] + 4; y <= ridge; y++) {
+                    double v = n1.get(x / 3.0, y / 2.5, z / 3.0);
+                    if (v < (y > hs[i] + HEAD ? 0.15 : 0.32)) continue;
                     for (int[] o : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                        int ox = x + o[0], oz = z + o[1];
-                        if (ox > 0 && oz > 0 && ox < W - 1 && oz < D - 1 && kind[ox][oz] == 0 && plan.isVoid(ox, y, oz)) plan.set(ox, y, oz, Blocks.AIR);
+                        for (int depth = 1; depth <= (v > 0.5 ? 2 : 1); depth++) {
+                            int ox = x + o[0] * depth, oz = z + o[1] * depth;
+                            if (Math.abs(ox - creviceX) <= 3 && Math.abs(oz - creviceZ) <= 3) continue;
+                            if (ox > 0 && oz > 0 && ox < W - 1 && oz < D - 1 && kind[ox][oz] == 0 && plan.isVoid(ox, y, oz)) plan.set(ox, y, oz, Blocks.AIR);
+                        }
                     }
                 }
             }
         }
+    }
+
+    boolean widenable(int x, int z, int h) {
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            int xx = x + dx, zz = z + dz;
+            if (xx >= 0 && zz >= 0 && xx < W && zz < D && kind[xx][zz] != 0 && Math.abs(floor[xx][zz] - h) >= 1) return false;
+        }
+        return true;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -447,8 +485,8 @@ public final class CaveGen {
         // Floors: the top block under every open column takes the palette's floor.
         for (int x = 0; x < w; x++) for (int z = 0; z < d; z++) for (int y = 1; y < h; y++)
             if (plan.get(x, y, z).equals(Blocks.AIR) && isRock(x, y - 1, z)) {
-                double t = 0.5 + 0.5 * n2.get(x / 5.0, y / 5.0, z / 5.0);
-                plan.set(x, y - 1, z, mc(Palette.pick(pal.floor(), clamp(t + 0.15 * (hash(x, y, z, 1) - 0.5), 0, 0.999))));
+                double t = 0.5 + 0.5 * n2.get(x / 9.0, y / 6.0, z / 9.0);
+                plan.set(x, y - 1, z, mc(Palette.pick(pal.floor(), clamp(t + 0.06 * (hash(x, y, z, 1) - 0.5), 0, 0.999))));
             }
     }
 
@@ -457,21 +495,44 @@ public final class CaveGen {
         return !s.equals(CavePlan.VOID) && !Blocks.passable(s) && !s.contains("_wall");
     }
 
+    /**
+     * Rock in broad flowing layers: each band bends with the walls and swells and thins, so from across the cavern the
+     * strata read as a few coherent sweeps. Variety comes in large patches and small seams, with calm rock between.
+     */
     String rockAt(int x, int y, int z) {
-        double yy = y + 4 * n3.fbm(x / 22.0, z / 22.0, 2) + 1.5 * n1.get(x / 7.0, y / 7.0, z / 7.0) + 20;
+        double warp = 7 * n3.fbm(x / 36.0, z / 36.0, 2) + 2.2 * n1.get(x / 14.0, y / 10.0, z / 14.0);
+        double yy = y + warp + 20;
+        if (!pal.depths().isEmpty() && y + 2.5 * n2.get(x / 9.0, z / 9.0) < depthLine && norm(x, z) < 1.05)
+            return pal.depths().get(n4.get(x / 6.0, y / 4.0, z / 6.0) > 0.1 && pal.depths().size() > 1 ? 1 : 0);
+        if (pal.ribbon() != null && y > ribbonFrom && Math.abs(yy / 13.0 - Math.floor(yy / 13.0) - 0.5) < 0.045) return pal.ribbon();
         int band = 0;
         while (band < bandEdges.length - 1 && bandEdges[band] < yy) band++;
         String s = pal.strata().get(band % pal.strata().size());
-        if (pal.veins() != null && Math.abs(n2.get(x / veinScale, y / (veinScale * 0.8), z / veinScale)) < 0.016) return pal.veins();
-        double hsh = hash(x, y, z, 2);
-        double acc = 0;
-        for (var e : pal.speckle().entrySet()) { acc += e.getValue(); if (hsh < acc) return e.getKey(); }
+        int k = 0;
+        for (var e : pal.patches().entrySet()) {
+            double ps = pal.patchSize();
+            double v = n4.fbm(x / (13.0 * ps) + k * 101, y / (9.0 * ps), z / (13.0 * ps) + k * 57, 2);
+            if (v > 0.42 - e.getValue() * 1.6) return e.getKey();
+            k++;
+        }
         if (Math.abs(n4.get(x / 6.0, y / 2.5, z / 6.0)) < 0.025) {
-            double hr = hash(x, y, z, 3);
-            acc = 0;
+            double hr = hash(x, y, z, 3), acc = 0;
             for (var e : pal.rare().entrySet()) { acc += e.getValue() * 25; if (hr < acc) return e.getKey(); }
         }
         return s;
+    }
+
+    boolean paletteRockOrFloor(String data) {
+        if (paletteRock(data)) return true;
+        for (String f : pal.floor().keySet()) if (data.equals(mc(f))) return true;
+        return false;
+    }
+
+    /** True for rock the palette made (layers, patches, columns), which growth may cover. Never gate or feature blocks. */
+    boolean paletteRock(String data) {
+        String n = Blocks.name(data);
+        return !data.contains("[") && (pal.strata().contains(n) || pal.depths().contains(n) || pal.patches().containsKey(n)
+            || n.equals(pal.ribbon()) || pal.column().contains(n) || pal.landmark().contains(n));
     }
 
     String banded(List<String> blocks, int x, int y, int z) {
@@ -519,28 +580,54 @@ public final class CaveGen {
 
     private String side(boolean[][] lip, int x, int z) { return x >= 0 && z >= 0 && x < W && z < D && lip[x][z] ? "low" : "none"; }
 
-    /** A pool one block deep, set into a level plaza so water can't run anywhere. */
+    int[] poolZone;
+
+    /**
+     * Water one block deep, set into a level plaza so it can't run anywhere: a rounded pool or a thin winding stream,
+     * as the palette says, with glints in its bed and the palette's glow in the water.
+     */
     void pool(int[] p, int f) {
-        double r = 2.6 + rng.nextDouble() * 1.2;
-        boolean pickles = pal.glow().containsKey("sea_pickle");
-        int cells = 0;
+        boolean stream = pal.water().equals("stream");
+        double r = 2.6 + rng.nextDouble() * 1.2, ang = rng.nextDouble() * Math.PI, phase = rng.nextDouble() * 6;
+        java.util.Set<Long> in = new java.util.HashSet<>();
         for (int x = p[0] - 5; x <= p[0] + 5; x++) for (int z = p[1] - 5; z <= p[1] + 5; z++) {
-            double rr = r * (1 + 0.2 * n4.get(x / 2.0, z / 2.0));
-            if (Math.hypot(x - p[0], z - p[1]) > rr) continue;
-            boolean held = true;
-            for (int[] dd : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                int nx = x + dd[0], nz = z + dd[1];
-                if (Math.hypot(nx - p[0], nz - p[1]) > rr && (floor[nx][nz] < f || Blocks.passable(plan.get(nx, f, nz)))) held = false;
+            boolean wet;
+            if (stream) {
+                double u = (x - p[0]) * Math.cos(ang) + (z - p[1]) * Math.sin(ang), v = -(x - p[0]) * Math.sin(ang) + (z - p[1]) * Math.cos(ang);
+                double w = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(u * 1.3 + phase));
+                wet = Math.abs(u) <= 5 && Math.abs(v - 1.6 * Math.sin(u * 0.75 + phase)) <= w;
+            } else wet = Math.hypot(x - p[0], z - p[1]) <= r * (1 + 0.2 * n4.get(x / 2.0, z / 2.0));
+            if (wet && floor[x][z] == f && plan.get(x, f + 1, z).equals(Blocks.AIR)) in.add(key(x, z));
+        }
+        // Every wet cell's dry neighbours must be level floor, so water never runs.
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (Long k : new java.util.ArrayList<>(in)) {
+                int x = (int) (k >> 16), z = (int) (k & 0xFFFF);
+                for (int[] dd : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int nx = x + dd[0], nz = z + dd[1];
+                    if (!in.contains(key(nx, nz)) && (floor[nx][nz] < f || Blocks.passable(plan.get(nx, f, nz)))) { in.remove(k); changed = true; break; }
+                }
             }
-            if (!held || floor[x][z] != f || !plan.get(x, f + 1, z).equals(Blocks.AIR)) continue;
-            plan.set(x, f - 1, z, mc(pal.poolBed()));
-            boolean pk = pickles && hash(x, f, z, 9) < 0.12 * pal.glow().get("sea_pickle");
-            plan.set(x, f, z, pk ? "minecraft:sea_pickle[pickles=4,waterlogged=true]" : Blocks.WATER);
+        }
+        int cells = 0;
+        for (Long k : in) {
+            int x = (int) (k >> 16), z = (int) (k & 0xFFFF);
+            String bed = pal.poolBed();
+            double h = hash(x, f, z, 9), acc = 0;
+            for (var e : pal.poolGlints().entrySet()) { acc += e.getValue(); if (h < acc) { bed = e.getKey(); break; } }
+            plan.set(x, f - 1, z, mc(bed));
+            boolean glow = pal.poolGlow() != null && hash(x, f, z, 19) < 0.14;
+            plan.set(x, f, z, glow ? "minecraft:" + pal.poolGlow() + "[pickles=" + (1 + (int) (hash(x, f, z, 29) * 4)) + ",waterlogged=true]" : Blocks.WATER);
             cells++;
         }
-        plan.facts.put("pool cells", cells);
-        plan.clearZones.add(new int[] {p[0] - 5, f + 1, p[1] - 5, p[0] + 5, f + 3, p[1] + 5});
+        plan.facts.put("water cells", cells);
+        poolZone = new int[] {p[0] - 5, f + 1, p[1] - 5, p[0] + 5, f + 3, p[1] + 5};
+        plan.clearZones.add(poolZone);
     }
+
+    static long key(int x, int z) { return ((long) x << 16) | z; }
 
     void placeGate(int[] gate, int f) {
         // Every world's gate gets its signature from the cave's seed; the preview's made-up world is called meadow.
@@ -572,101 +659,6 @@ public final class CaveGen {
     // ---------------------------------------------------------------------------------------------------------------
     // Decoration
 
-    void decorate() {
-        double vines = pal.glow().getOrDefault("cave_vines", 0.0), weeping = pal.glow().getOrDefault("weeping_vines", 0.0);
-        double lichen = pal.glow().getOrDefault("glow_lichen", 0.0), roots = pal.glow().getOrDefault("hanging_roots", 0.0);
-        double spore = pal.glow().getOrDefault("spore_blossom", 0.0), rod = pal.glow().getOrDefault("end_rod", 0.0);
-        double cluster = pal.glow().getOrDefault("amethyst_cluster", 0.0);
-        List<String> glowBlocks = new ArrayList<>();
-        for (String g : pal.glow().keySet()) if (Palette.SAFE_SOLID.contains(g)) glowBlocks.add(g);
-        int vineCols = 0, drips = 0;
-        for (int x = 1; x < plan.w - 1; x++) for (int z = 1; z < plan.d - 1; z++) {
-            if (kind[x][z] == 0) continue;
-            int f = floor[x][z];
-            for (int y = plan.h - 2; y > f + 1; y--) {
-                if (!plan.get(x, y, z).equals(Blocks.AIR) || !isRock(x, y + 1, z) || inZone(x, y, z)) continue;
-                int room = y - (f + 6); // dripstone tips stay six blocks over the floor; vines, walked through, may hang two lower
-                double cl = n2.get(x / 9.0, z / 9.0), hs = hash(x, y, z, 4);
-                if (pal.dripstone() && n1.get(x / 4.0, z / 4.0) > 0.35 && hs < 0.22 && room >= 1) {
-                    int len = Math.min(room, 1 + (int) (hash(x, y, z, 5) * 4));
-                    plan.set(x, y + 1, z, "minecraft:dripstone_block");
-                    for (int i = 0; i < len; i++) plan.set(x, y - i, z, drip(len, i));
-                    drips++;
-                } else if ((vines > 0 || weeping > 0) && cl > 0.12 && hs < 0.16 * Math.max(vines, weeping) && room >= 0) {
-                    int len = Math.min(room + 2, 2 + (int) (12 * (0.5 + 0.5 * n3.get(x / 5.0, z / 5.0)) * (0.4 + 0.6 * hash(x, y, z, 6))));
-                    boolean cave = vines >= weeping ? hash(x, y, z, 7) < 0.85 || weeping == 0 : hash(x, y, z, 7) < 0.15 && vines > 0;
-                    for (int i = 0; i < len; i++) {
-                        boolean tip = i == len - 1;
-                        boolean berry = hash(x, y - i, z, 8) < 1 / 3.0;
-                        String data = cave ? (tip ? "minecraft:cave_vines[age=25,berries=" + berry + "]" : "minecraft:cave_vines_plant[berries=" + berry + "]")
-                            : (tip ? "minecraft:weeping_vines[age=25]" : "minecraft:weeping_vines_plant");
-                        plan.set(x, y - i, z, data);
-                    }
-                    vineCols++;
-                } else if (roots > 0 && cl < -0.3 && hs < 0.12 * roots && room >= 1) {
-                    plan.set(x, y + 1, z, "minecraft:rooted_dirt");
-                    plan.set(x, y, z, "minecraft:hanging_roots[waterlogged=false]");
-                } else if (spore > 0 && hs < 0.004 * spore) {
-                    plan.set(x, y, z, "minecraft:spore_blossom");
-                } else if (rod > 0 && hs < 0.01 * rod && room >= 1) {
-                    plan.set(x, y, z, "minecraft:end_rod[facing=down]");
-                }
-                break;
-            }
-        }
-        // Walls: glowing lichen in patches, crystals on the walls above head height, and embedded glowing blocks.
-        for (int y = 1; y < plan.h - 1; y++) for (int z = 1; z < plan.d - 1; z++) for (int x = 1; x < plan.w - 1; x++) {
-            if (kind[x][z] == 0 || !plan.get(x, y, z).equals(Blocks.AIR) || inZone(x, y, z)) continue;
-            String faces = faces(x, y, z);
-            if (faces.isEmpty()) continue;
-            double patch = n1.get(x / 6.0, y / 6.0, z / 6.0), hs = hash(x, y, z, 10);
-            boolean overHead = y >= floor[x][z] + 7; // crystals stick out: keep them over the six clear blocks
-            if (lichen > 0 && patch > 0.4 && hs < 0.55 * lichen) plan.set(x, y, z, "minecraft:glow_lichen[" + faces + "waterlogged=false]");
-            else if (cluster > 0 && overHead && patch < -0.35 && hs < 0.2 * cluster) {
-                String face = faces.substring(0, faces.indexOf('='));
-                plan.set(x, y, z, "minecraft:amethyst_cluster[facing=" + opposite(face) + ",waterlogged=false]");
-            } else if (!glowBlocks.isEmpty() && patch < -0.5 && hs < 0.04) {
-                String face = faces.substring(0, faces.indexOf('='));
-                int[] o = offset(face);
-                String g = glowBlocks.get((int) (hash(x, y, z, 11) * glowBlocks.size()));
-                if (hash(x, y, z, 12) < pal.glow().get(g) && isRock(x + o[0], y, z + o[2])) plan.set(x + o[0], y, z + o[2], mc(g));
-            }
-        }
-        fungi();
-        breathers();
-        plan.facts.put("vine columns", vineCols);
-        plan.facts.put("stalactites", drips);
-    }
-
-    /** Glowing mushroom shapes on open floor, off every route, too tall and thin to climb. */
-    void fungi() {
-        if (pal.fungusCap() == null) return;
-        int want = 3 + rng.nextInt(6), made = 0;
-        for (int tries = 0; tries < 400 && made < want; tries++) {
-            int x = 2 + rng.nextInt(W - 4), z = 2 + rng.nextInt(D - 4);
-            if (kind[x][z] != 1 || nearRoute(x, z, 4) || inZone(x, floor[x][z] + 1, z)) continue;
-            int f = floor[x][z], stem = 7 + rng.nextInt(4); // the glowing underside stays six clear over the floor
-            if (ceil[x][z] < f + stem + 4) continue;
-            boolean ok = true;
-            for (int dx = -4; dx <= 4 && ok; dx++) for (int dz = -4; dz <= 4 && ok; dz++) {
-                int nx = x + dx, nz = z + dz;
-                if (kind[nx][nz] == 0 || floor[nx][nz] > f + 1 || floor[nx][nz] < f - 1) ok = false;
-                for (int y = f + 1; y <= f + stem + 2 && ok; y++) if (!plan.get(nx, y, nz).equals(Blocks.AIR)) ok = false;
-            }
-            if (!ok) continue;
-            for (int y = f + 1; y <= f + stem; y++) plan.set(x, y, z, mc(pal.column().get(0)));
-            int r = 1 + rng.nextInt(2);
-            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
-                if (dx * dx + dz * dz > r * r + 1) continue;
-                plan.set(x + dx, f + stem + 1, z + dz, mc(pal.fungusCap()));
-                if ((dx != 0 || dz != 0) && hash(x + dx, f, z + dz, 13) < 0.5) plan.set(x + dx, f + stem, z + dz, mc(pal.fungusLight()));
-            }
-            plan.set(x, f + stem + 2, z, mc(pal.fungusCap()));
-            made++;
-        }
-        plan.facts.put("glowing fungi", made);
-    }
-
     /**
      * Spots for glows that swell and fade slowly, beside the glowing features. The plan leaves them as plain air: the
      * server breathes a light block there, over and above the hidden light that already keeps everything at 9.
@@ -683,6 +675,12 @@ public final class CaveGen {
                 if (Blocks.glow(plan.get(x + dx, y + dy, z + dz)) > 0 && !plan.get(x + dx, y + dy, z + dz).contains("light[")) nearGlow = true;
             if (nearGlow) plan.breathe.add(new int[] {x, y, z});
         }
+    }
+
+    /** In a clear zone other than the pool's (the pool's only keeps hanging things away; plants may grow at its edge). */
+    boolean inZoneButPool(int x, int y, int z) {
+        for (int[] b : plan.clearZones) if (b != poolZone && x >= b[0] && x <= b[3] && z >= b[2] && z <= b[5] && y >= b[1] - 1) return true;
+        return false;
     }
 
     boolean inZone(int x, int y, int z) {
@@ -721,7 +719,8 @@ public final class CaveGen {
         int[][] tries = {{0, 2, 0}, {0, 3, 0}, {0, 1, 0}, {0, 4, 0}, {1, 2, 0}, {-1, 2, 0}, {0, 2, 1}, {0, 2, -1}, {0, 0, 0}};
         for (int[] t : tries) {
             int xx = x + t[0], yy = y + t[1], zz = z + t[2];
-            if (plan.get(xx, yy, zz).equals(Blocks.AIR) && !inGateBox(xx, yy, zz)) return new int[] {xx, yy, zz};
+            // Never in the rockfall's cells: they stay plain air for a player with access and plain rock for one without.
+            if (plan.get(xx, yy, zz).equals(Blocks.AIR) && !inGateBox(xx, yy, zz) && !plan.inRockfall(xx, yy, zz)) return new int[] {xx, yy, zz};
         }
         return null;
     }

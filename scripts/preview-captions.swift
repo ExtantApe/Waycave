@@ -38,7 +38,8 @@ for (file, items) in byFile {
 
 let contact = lines.filter { $0.first == "contact" }
 if !contact.isEmpty {
-    let cols = 3, tw = 600, th = 338, pad = 12, cap = 26
+    // A "columns" line sets how many pictures sit side by side (default three).
+    let cols = Int(lines.first(where: { $0.first == "columns" })?[1] ?? "3") ?? 3, tw = 600, th = 338, pad = 12, cap = 26
     let rows = (contact.count + cols - 1) / cols
     let w = cols * (tw + pad) + pad, h = rows * (th + cap + pad) + pad + 50
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!

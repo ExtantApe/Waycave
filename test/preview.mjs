@@ -102,11 +102,11 @@ function checksPass(c, label) {
 }
 
 try {
-  start('20261129:limestone')
+  start('20261129:waywillow')
   await waitFor(/Done \(\d/, 240000)
   await waitFor(/Cave preview built in/, 300000)
   console.log('  ' + log.find(l => /Cave preview built in/.test(l)).replace(/.*Cave preview/, 'Cave preview').slice(0, 160))
-  checksPass(json(await ask('cavepreview check', /PREVIEW-CHECK/, 120000)), 'limestone 20261129')
+  checksPass(json(await ask('cavepreview check', /PREVIEW-CHECK/, 120000)), 'waywillow 20261129')
   const w = json(await ask('cavepreview where', /PREVIEW-WHERE/))
   const [nx, nz] = w.niche, f = w.mouth[1], bx = w.protectedFromX - 4
 
@@ -175,9 +175,9 @@ try {
   await sleep(1000)
   // A rebuild in another palette and seed.
   const from = log.length
-  send('cavepreview build 7 between')
+  send('cavepreview build 7 waymaple')
   await waitFor(/Cave preview built in/, 300000, from)
-  checksPass(json(await ask('cavepreview check', /PREVIEW-CHECK/, 120000)), 'between 7')
+  checksPass(json(await ask('cavepreview check', /PREVIEW-CHECK/, 120000)), 'waymaple 7')
   const errors = log.filter(l => /Waycave|preview/i.test(l) && /(ERROR|Exception|SEVERE)/.test(l))
   check('no errors from Waycave in the log', errors.length === 0, errors.slice(0, 2).join(' | '))
 } catch (e) {
