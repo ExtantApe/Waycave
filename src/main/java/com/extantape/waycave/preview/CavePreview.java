@@ -472,7 +472,9 @@ public final class CavePreview implements Listener, BasicCommand {
         World w = cave();
         for (int[] c : plan.rockfall) for (int y = plan.rockfallTop - CaveGen.HEAD + 1; y <= plan.rockfallTop; y++) {
             Location l = new Location(w, OX + c[0], OY + y, OZ + c[1]);
-            p.sendBlockChange(l, rock ? Bukkit.createBlockData(plan.rockfallAt(c[0], y, c[1])) : l.getBlock().getBlockData());
+            String shown = plan.rockfallAt(c[0], y, c[1]);
+            if (shown == null) continue;
+            p.sendBlockChange(l, rock ? Bukkit.createBlockData(shown) : l.getBlock().getBlockData());
         }
     }
 
@@ -722,7 +724,10 @@ public final class CavePreview implements Listener, BasicCommand {
         List<String> dark = Checks.dark(world, jump, c -> w.getBlockAt(OX + c[0], OY + c[1], OZ + c[2]).getLightFromBlocks(), Light.MIN);
         List<String> hazards = Checks.hazards(world, 0, 1, 0, plan.w - 1, plan.h - 2, plan.d - 1);
         List<String> zones = Checks.zoneProblems(world, plan.clearZones);
-        Checks.Grid noAccess = (x, y, z) -> plan.inRockfall(x, y, z) && Blocks.passable(world.get(x, y, z)) ? plan.rockfallAt(x, y, z) : world.get(x, y, z);
+        Checks.Grid noAccess = (x, y, z) -> {
+            String r = plan.inRockfall(x, y, z) && Blocks.passable(world.get(x, y, z)) ? plan.rockfallAt(x, y, z) : null;
+            return r != null ? r : world.get(x, y, z);
+        };
         Checks.Result closed = Checks.reach(noAccess, plan.spawn, true, 1, plan.h - 2);
         int leaks = 0;
         for (Checks.Stand st : closed.reached().values()) if (plan.isProtected(st.x(), st.fy(), st.z())) leaks++;

@@ -160,7 +160,8 @@ public final class PlanRender {
             int[] n = p.niche.get(0);
             double y = p.targets.get("passage mouth")[1] + 1.62;
             int bx = p.protectedFromX - 4;
-            return look(bx + 0.4, y, n[1] + 3.6, bx + 4.6, y - 0.9, n[1] + 0.9, 74);
+            // From the shared bend, looking straight into the crevice: two blocks of niche, then the fallen rock.
+            return look(bx - 0.7, y, n[1] + 1.0, bx + 5.0, y - 0.5, n[1] + 1.0, 74);
         }
     }
 

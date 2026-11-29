@@ -124,7 +124,10 @@ public final class Checks {
 
     /** The plan with one change: a set of columns shown as solid rock, as a player without access sees the rockfall. */
     public static Grid withRockfall(CavePlan p) {
-        return (x, y, z) -> p.inRockfall(x, y, z) && Blocks.passable(p.get(x, y, z)) ? p.rockfallAt(x, y, z) : p.solidOrSelf(x, y, z);
+        return (x, y, z) -> {
+            String r = p.inRockfall(x, y, z) && Blocks.passable(p.get(x, y, z)) ? p.rockfallAt(x, y, z) : null;
+            return r != null ? r : p.solidOrSelf(x, y, z);
+        };
     }
 
     public static Grid of(CavePlan p) { return p::solidOrSelf; }

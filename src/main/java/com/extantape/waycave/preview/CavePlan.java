@@ -90,11 +90,16 @@ public final class CavePlan {
     public final List<String> rockfallMix = new ArrayList<>();
     public int rockfallTop = -1;
 
-    /** The block a player without access is shown at a rockfall cell: the same for everyone, from the seed. */
+    /**
+     * The block a player without access is shown at a rockfall cell, the same for everyone: a heap of the wall's own rock,
+     * mostly one kind with some of the next, rooted dirt at the very top, and the front's top two rows left open so it
+     * reads as rock that fell, not a wall. Null means that cell stays as it is.
+     */
     public String rockfallAt(int x, int y, int z) {
+        if (x == protectedFromX && y >= rockfallTop - 1) return null;
         if (y >= rockfallTop) return "minecraft:rooted_dirt";
         long h = Noise.mix(seed * 0x5DEECE66DL + x * 0x9E3779B1L + y * 0x85EBCA77L + z * 0xC2B2AE3DL);
-        return rockfallMix.get((int) Math.floorMod(h, (long) rockfallMix.size()));
+        return rockfallMix.get(Math.floorMod(h, 10L) < 7 || rockfallMix.size() < 2 ? 0 : 1);
     }
 
     public boolean isProtected(int x, int y, int z) { return protectedFromX >= 0 && x >= protectedFromX; }
