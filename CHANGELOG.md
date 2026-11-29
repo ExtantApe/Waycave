@@ -2,6 +2,17 @@
 
 ## 0.10.0 (not released)
 
+- **New: the cave preview, `/cavepreview`** (admins with `waycave.preview`). A first section of the new cave, built in
+  worlds of its own so the real cave is never touched: one tall cavern (peaks of 44 to 60 blocks over its lowest floor),
+  a winding passage with a hidden side crevice to a second chamber, and a matched gate pair with a made-up world. Six
+  palettes in `palettes.yml`, a walkable palette gallery, and rebuilds in any palette and seed. Ambient drips, motes, slow
+  glows and soft sounds near players, with switches. Renders from the plan: `./gradlew previewRenders`. Tested: 13 new
+  unit tests over six seeds and every palette (walking, drops, water, light, clear zones, nothing low, the dead end
+  without access, seeds differ and rebuild the same, gate ends match), and `test/preview.mjs` 37/37 on 26.1.2, 36/36 on
+  26.2 and 26.3 (walking into the gate only on 26.1.2). Not tested: how it looks and feels in a real client, the
+  ambient sounds and particles (bots can't hear or see them), how the tab list shows a hidden player, and an access
+  check that throws (the code treats it as no; not provoked in a test).
+
 - **Wording.** No "station" or "line" in anything players read. Return gates read **Into the Waycave**, the cave's sign
   reads **Welcome to Waycave, traveler!**, and each waygate keeps its world's name. Old default text still stored in
   `config.yml`, `gates.yml` or the cave's BlueMap file is rewritten once, with a backup and a console line. Custom text

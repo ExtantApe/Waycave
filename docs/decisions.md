@@ -82,3 +82,34 @@ Dates are when the decision was made. Those marked "by" were made while the firs
 - **Moving a covered gate: `/gate resurface`.** It finds the new spot before changing anything and keeps the old gate if
   there's none. The earlier advice, `/gate remove` then `/gate addworld`, could leave a world with no way back.
   `/gate addworld` no longer writes `enabled: true` over an admin's `enabled: false`: it refuses and changes nothing.
+
+## 2026-11-29
+
+- **Cave preview first, before more is built (owner, design review, 2026-11-28 and 2026-11-29).** The new cave's first
+  section is built as a separate preview: its own command (`/cavepreview`), its own worlds (`waycave_preview` and
+  `waycave_preview_meadow`) and its own `palettes.yml` and `preview.yml`. It never reads or changes the real cave world,
+  `cave.yml` or `gates.yml`, and does nothing on a server until asked. The owner walks it in a real client before the full
+  generator, wings or migration are built.
+- **Look and feel (owner, 2026-11-29):** lots of variation, nothing low, otherworldly but natural, and alive with no
+  creatures. Applied: walk areas and passages have at least six open blocks overhead and caverns at least nine; caverns
+  peak at 44 to 60 blocks; light sources and glowing features differ by palette and seed; drips, motes, slow glows and
+  soft sounds play near players only, with switches for particles and sounds; nothing flashes, nothing frightening, no
+  cave mood sounds.
+- **Every cave is different, from its own seed (owner, 2026-11-29).** Shape, features and the material mix come from the
+  cave's own seed, saved once and independent of the world seed, so a changed world seed changes nothing. The same seed
+  rebuilds the same cave; tests prove two seeds differ clearly.
+- **Special blocks allowed, sparingly (owner, 2026-11-29).** This replaces the design's limit to ordinary underground
+  blocks. Bedrock, obsidian, end stone, froglights, prismarine and the like may be used where they read as natural and
+  multiversal. Never anything that falls, burns, flows, hurts, spawns, opens a menu, teleports or is worth taking. This is
+  enforced by a safe-block list in code: a palette that names any other block is refused whole and the console says why.
+- **Palettes are data (owner, 2026-11-29).** Six named palettes ship in `palettes.yml` (Limestone Hollow, Deep Halls,
+  Crystal Geode, Ochre Canyon, Between Worlds, Verdant Grotto), and a server can add its own. The preview has a walkable
+  palette gallery and rebuilds in any palette and seed.
+- **Admin palette choice like seed blocks: design note only (owner, 2026-11-29).** Written in `docs/waycave-palettes.md`.
+  Nothing is built for it yet.
+- **Choices made while building, for the owner to confirm.** The hidden passage is a niche two blocks deep, then two blocks
+  of rockfall shown only to players without access. A player with access is hidden from a player without it once on the
+  far side of the rockfall, or in the niche when there is no line of sight between them; seen again on the way back. The
+  rockfall is client-side only, so the server also moves anyone without access found past it back to the start, refuses
+  teleports there, and treats an access check that errors as no. Drops of two or more get a wall lip (1.5 high, too high to
+  jump), two high where a neighbour stands a step above.

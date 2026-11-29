@@ -80,3 +80,15 @@ tasks.register<Jar>("hookJar") {
     from(hook.output)
     from("test/hook/plugin.yml")
 }
+
+// Pictures of the cave preview made from its block plan, for review without the game. Textures come from a game
+// client's block folder given at run time; nothing from it is copied into the repo.
+//   ./gradlew previewRenders -Ptextures=<.../assets/minecraft/textures/block> -Pout=<folder> [-Pseed=<n>]
+tasks.register<JavaExec>("previewRenders") {
+    description = "Renders the cave preview from its block plan."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.extantape.waycave.preview.tools.PlanRender")
+    jvmArgs("-Xmx3g", "-Djava.awt.headless=true")
+    args(listOf("src/main/resources/palettes.yml", (findProperty("textures") ?: "missing").toString(),
+        (findProperty("out") ?: "build/preview-renders").toString()) + listOfNotNull(findProperty("seed")?.toString()))
+}
