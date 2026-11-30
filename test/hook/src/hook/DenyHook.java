@@ -67,6 +67,32 @@ public final class DenyHook extends JavaPlugin implements Listener {
             getLogger().info("HOOK step " + a[0] + " done");
             return true;
         });
+        // hookspawn <world> <x> <y> <z> <entity type> <spawn reason> <plain|tame|named|plugin|npc>: a real spawn through the
+        // server, announced with that reason, the way an egg, a spawner, breeding or another plugin would.
+        getCommand("hookspawn").setExecutor((sender, c, l, a) -> {
+            World w = Bukkit.getWorld(a[0]);
+            Location at = new Location(w, Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));
+            at.getChunk().load();
+            org.bukkit.entity.Entity e = w.spawnEntity(at, org.bukkit.entity.EntityType.valueOf(a[4]),
+                org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.valueOf(a[5]), made -> {
+                    made.setGravity(false);
+                    if (made instanceof org.bukkit.entity.LivingEntity living) { living.setAI(false); living.setRemoveWhenFarAway(false); }
+                    if (a[6].equals("tame") && made instanceof org.bukkit.entity.Tameable t) {
+                        t.setOwner(getServer().getOfflinePlayer(UUID.fromString("00000000-0000-0000-0000-000000000001")));
+                    }
+                    if (a[6].equals("named")) made.customName(net.kyori.adventure.text.Component.text("Biscuit"));
+                    if (a[6].equals("plugin")) made.getPersistentDataContainer().set(new org.bukkit.NamespacedKey(this, "mine"),
+                        org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+                    if (a[6].equals("npc")) made.setMetadata("NPC", new org.bukkit.metadata.FixedMetadataValue(this, true));
+                });
+            getLogger().info("HOOK spawned " + e.getUniqueId() + " valid " + e.isValid());
+            return true;
+        });
+        getCommand("hookfind").setExecutor((sender, c, l, a) -> {
+            org.bukkit.entity.Entity e = Bukkit.getEntity(UUID.fromString(a[0]));
+            getLogger().info("HOOK find " + a[0] + " " + (e == null || !e.isValid() ? "gone" : e.getWorld().getName()));
+            return true;
+        });
         getCommand("hooklanding").setExecutor((sender, c, l, a) -> {
             LandingService service = Bukkit.getServicesManager().load(LandingService.class);
             if (service == null) { getLogger().info("LANDING " + a[0] + " no-service"); return true; }

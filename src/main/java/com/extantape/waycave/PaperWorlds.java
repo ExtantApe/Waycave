@@ -44,7 +44,7 @@ final class PaperWorlds implements Worlds {
 
     @Override
     public void createStationWorld(String name, int y, Runnable done) {
-        throw new IllegalStateException("The station needs Multiverse-Core");
+        throw new IllegalStateException("The cave needs Multiverse-Core");
     }
 
     @Override

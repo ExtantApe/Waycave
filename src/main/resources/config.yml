@@ -67,8 +67,8 @@ cave:
   world: waycave
   auto-create: true      # make it through Multiverse if it doesn't exist
   border: 300            # world border size, so nobody wanders off
-  return-label: "<gold>Waycave"   # "" for no label out in the worlds
-  station-label: "<white><bold>Waycave</bold>"   # floats over the start chamber's monument
+  return-label: "<gold>Into the Waycave"   # "" for no label out in the worlds
+  station-label: "<white><bold>Welcome to Waycave,\ntraveler!</bold>"   # floats over the start chamber's monument
   dead-label: "<white><name></white> <gray>(trail closed)"   # <name> is the world's name
   dead-frame: cracked_deepslate_bricks
   # The seed decides the gates' designs and themes, so no two servers match. 0 picks one at random the first time,
@@ -82,8 +82,8 @@ cave:
   # frame-blocks: "theme" builds frames from the theme, not from blocks found in the world beyond.
   platforms: {}
   # platforms:
-  #   Survival: {label: "Survival Line"}
-  #   Kids:     {label: "Kids Line", design: toy, theme: toybox, frame-blocks: theme}
+  #   Survival: {label: "Survival"}
+  #   Kids:     {label: "Kids", design: toy, theme: toybox, frame-blocks: theme}
   # Accents come from these, a block at random for each piece.
   themes:
     toybox:   [red_wool, yellow_wool, blue_wool, lime_wool, orange_wool]
@@ -190,7 +190,7 @@ arrival:
   welcome: true
   welcome-after-days: 30
   welcome-text:
-    - "<gold><bold>Welcome to the Waycave.</bold>"
+    - "<gold><bold>Welcome to Waycave, traveler!</bold>"
     - "<gray>From here you can reach <white><worlds></white> on <white><groups></white>."
     - "<gray>Follow a glowing trail to a gate, and walk through it to travel."
 
@@ -267,6 +267,15 @@ return:
   check-timeout-ms: 3000
 
 messages:
+  # Stepping out of a gate: a big title in the middle of the screen, a smaller line under it, and one chat line.
+  # <world> is the world's friendly name (worlds.<name>.label, or its name tidied up). "" leaves that part out.
+  arrive-title: "<world>"
+  arrive-subtitle: ""
+  arrive-chat: "<gray>You're now in <white><world></white>."
+  # The same, stepping out into the cave itself.
+  arrive-cave-title: "<gold>Waycave"
+  arrive-cave-subtitle: ""
+  arrive-cave-chat: "<gold>Welcome to Waycave, traveler!"
   no-vehicle: "<yellow>Hop off your ride to use a waygate."
   travel-failed: "<red>The waygate fizzled: <reason>. Nothing happened to you or your things."
   destination-closed: "<red>That world isn't open right now."
@@ -291,13 +300,13 @@ messages:
   move-announce: "<light_purple>The waygate has moved. Nobody is saying where."
   station-blocked: "<gold>Waycave:</gold> <red>no room for <white><gates></white>.</red> <gray>Its chamber has no free place. Move a gate by hand with <white>/gate move</white>, or remove one that isn't used.</gray>"
   island-post-confirm: "<gold>Click the post again to go to the Waycave."
-  gate-locked: "<yellow>This line costs <white><cost></white>. You can buy it at the Trails board in the start chamber. Click the board."
+  gate-locked: "<yellow>This trail costs <white><cost></white>. You can buy it at the Trails board in the start chamber. Click the board."
   buy-none: "<gray>There's nothing for sale right now."
   buy-list: "<gray>For sale: <white><list></white>"
   buy-not-for-sale: "<red><world> isn't for sale."
   buy-owned: "<yellow>You already have <world>."
   buy-cost: "<red><world> costs <cost>, and you don't have enough. Nothing was charged."
-  buy-done: "<green>The line to <world> is open for you. Spent: <white><cost></white>."
+  buy-done: "<green>The trail to <world> is open for you. Spent: <white><cost></white>."
   # The buying menu: click the Trails board, click a gate, then click Yes. The chat lines are the same menu in words.
   buy-menu-title: "Buy a trail"
   buy-menu-confirm-title: "Buy <world>?"
@@ -318,7 +327,7 @@ messages:
   buy-menu-item-ok: "<green>You have enough"
   buy-menu-item-short: "<gray>You don't have enough yet"
   buy-failed: "<red>That didn't work, so you've been paid back. Please tell an admin."
-  gate-dead: "<gray>This line has closed. The world it led to is gone."
+  gate-dead: "<gray>This trail has closed. The world it led to is gone."
   protected: "<red>Nothing can be changed here."
   escape-cooldown: "<yellow>You can do that again in <seconds>s."
   escape-off: "<yellow>That is turned off on this server. Walk through a waygate, or ask an admin."

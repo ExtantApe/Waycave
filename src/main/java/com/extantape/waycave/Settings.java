@@ -169,7 +169,7 @@ final class Settings {
         wallMap = readWallMap(c);
         sealed = new Sealed(c.getBoolean("sealed-gates.enabled", false), Set.copyOf(c.getStringList("sealed-gates.hidden-groups")));
         stationWorld = c.getString("cave.world", "waycave");
-        returnLabel = c.getString("cave.return-label", "<gold>Waycave");
+        returnLabel = c.getString("cave.return-label", WordingUpdate.RETURN_LABEL);
         stationLabel = c.getString("cave.station-label", "");
         deadLabel = c.getString("cave.dead-label", "<white><name></white> <gray>(trail closed)");
         deadFrame = Bukkit.createBlockData(c.getString("cave.dead-frame", "cracked_deepslate_bricks"));
@@ -239,7 +239,7 @@ final class Settings {
         stationSeed = c.getLong("cave.seed", 0);
         islandPosts = c.getBoolean("island-posts.enabled", true);
         labelBacking = Math.max(0, Math.min(100, c.getInt("label-backing", Labels.DEFAULT_BACKING)));
-        islandPostLabel = c.getString("island-posts.label", "<gold>To the station");
+        islandPostLabel = c.getString("island-posts.label", "<gold>To the Waycave");
         gentleWorlds = Set.copyOf(c.getStringList("move.gentle-worlds"));
         hiddenMarkerGroups = Set.copyOf(c.getStringList("bluemap.hide-groups"));
         moveSearchChunks = Math.max(0, c.getInt("move.search-chunks", 2));

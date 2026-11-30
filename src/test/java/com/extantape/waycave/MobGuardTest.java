@@ -1,0 +1,58 @@
+package com.extantape.waycave;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.extantape.waycave.MobGuard.Facts;
+import com.extantape.waycave.MobGuard.Verdict;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
+
+class MobGuardTest {
+    static final Facts HOSTILE = new Facts(true, false, false, false), STRAY = new Facts(false, false, false, false),
+        PET = new Facts(false, true, false, false), NAMED = new Facts(false, false, true, false), PLUGINS = new Facts(true, false, false, true);
+
+    @Test
+    void naturalEggSpawnerAndBreedingSpawnsOfHostileOrUnownedMobsAreStopped() {
+        for (String reason : List.of("NATURAL", "SPAWNER_EGG", "DISPENSE_EGG", "EGG", "SPAWNER", "TRIAL_SPAWNER", "BREEDING")) {
+            assertEquals(Verdict.BLOCK, MobGuard.spawn(reason, HOSTILE), reason);
+            assertEquals(Verdict.BLOCK, MobGuard.spawn(reason, STRAY), reason);
+        }
+    }
+
+    @Test
+    void petsNamedMobsAndOtherPluginsMobsAreNeverStoppedFromSpawning() {
+        for (String reason : MobGuard.BLOCKED_SPAWNS) {
+            for (Facts special : List.of(PET, NAMED, PLUGINS)) assertEquals(Verdict.LEAVE, MobGuard.spawn(reason, special), reason + " " + special);
+        }
+    }
+
+    @Test
+    void anyOtherWayOfSpawningIsLeftAloneAndLogged() {
+        for (String reason : List.of("CUSTOM", "COMMAND", "DEFAULT", "SHOULDER_ENTITY", "BUCKET", "CURED", "SOMETHING_NEW")) {
+            assertEquals(Verdict.LEAVE, MobGuard.spawn(reason, HOSTILE), reason);
+        }
+    }
+
+    /** A typo in the list would silently let that kind of spawn through. */
+    @Test
+    void everyBlockedReasonIsOneTheServerHas() {
+        List<String> real = java.util.Arrays.stream(SpawnReason.values()).map(Enum::name).toList();
+        for (String reason : MobGuard.BLOCKED_SPAWNS) assertTrue(real.contains(reason), reason);
+    }
+
+    @Test
+    void arrivalsAreTurnedBackUnlessTheyBelongToAnotherPlugin() {
+        for (Facts f : List.of(HOSTILE, STRAY, PET, NAMED)) assertEquals(Verdict.BLOCK, MobGuard.arrival(f), f.toString());
+        assertEquals(Verdict.LEAVE, MobGuard.arrival(PLUGINS));
+    }
+
+    /** The guard's promise: it only ever cancels. Nothing in it can remove, kill, hurt or move anything. */
+    @Test
+    void theGuardHasNoWayToRemoveKillOrMoveAnything() throws java.io.IOException {
+        String source = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/com/extantape/waycave/MobGuard.java"));
+        for (String call : List.of(".remove(", ".damage(", ".setHealth(", ".teleport", "teleportAsync", "setDifficulty", ".setTo(")) {
+            assertFalse(source.contains(call), call);
+        }
+    }
+}

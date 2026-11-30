@@ -29,8 +29,9 @@ import org.bukkit.entity.Player;
  */
 final class AdminCommand implements BasicCommand {
     static final List<String> SUBCOMMANDS =
-        List.of("help", "list", "station", "create", "fargate", "move", "link", "remove", "resurface", "test", "addworld", "relayout", "reseed", "reload", "describe");
+        List.of("help", "list", "station", "create", "fargate", "move", "link", "remove", "resurface", "test", "addworld", "relayout", "clearview", "reseed", "reload", "describe");
     static final List<String> FACINGS = List.of("north", "south", "east", "west");
+    static final List<String> CLEARVIEW = List.of("preview", "apply", "undo");
     static final int PAGE = 25, MAX_PAGE = 100;
 
     private final WaycavePlugin plugin;
@@ -62,6 +63,7 @@ final class AdminCommand implements BasicCommand {
             cmd("test", gate, Describe.Arg.of("player", "player").asOptional()),
             cmd("addworld", Describe.Arg.of("world", "string")),
             cmd("relayout"),
+            cmd("clearview", Describe.Arg.choice("action", CLEARVIEW).asOptional()),
             cmd("reseed", Describe.Arg.of("seed", "int").asOptional()),
             cmd("reload"),
             cmd("describe"));
@@ -111,6 +113,7 @@ final class AdminCommand implements BasicCommand {
             case "test" -> test(o, a);
             case "addworld" -> addWorld(o, a);
             case "relayout" -> { if (none(o, a)) relayout(o); }
+            case "clearview" -> clearView(o, a);
             case "reseed" -> reseed(o, a);
             case "reload" -> { if (none(o, a)) { String said = plugin.reload(); o.put("message", said); o.info(said); o.ok(); } }
             case "describe" -> describe(o);
@@ -147,6 +150,7 @@ final class AdminCommand implements BasicCommand {
             "/gate test <id> [player]",
             "/gate addworld <world> [label...]",
             "/gate relayout   (checks the cave and places the gates again)",
+            "/gate clearview [preview|apply|undo]   (clears vines from around gate names; preview changes nothing)",
             "/gate reseed [number]   (new gate designs; the cave stays as it is)",
             "/gate reload",
             "/gate describe   (every command, for scripts; add --json <id> to any command)")) {
@@ -486,6 +490,27 @@ final class AdminCommand implements BasicCommand {
         }
         plugin.store().setSeed(seed == 0 ? 1 : seed);
         relayout(o);
+    }
+
+    private void clearView(Out o, String[] args) {
+        String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "preview";
+        if (args.length > 2 || !CLEARVIEW.contains(action)) {
+            o.fail(Errors.BAD_ARGUMENT, "Use /gate clearview [preview|apply|undo].");
+            return;
+        }
+        if (!action.equals("preview")) o.info("Working on it.");
+        plugin.clearView().run(ClearView.Mode.valueOf(action.toUpperCase(Locale.ROOT))).thenAccept(result -> {
+            if (!result.ok()) {
+                o.fail(Errors.BAD_ARGUMENT, result.message());
+                return;
+            }
+            o.put("message", result.message());
+            o.put("removed", result.removed());
+            o.put("lights", result.lights());
+            o.put("dim", result.dim());
+            o.info(result.message());
+            o.ok();
+        });
     }
 
     private void relayout(Out o) {

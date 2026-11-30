@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.10.0 (not released)
+
+- **Wording.** No "station" or "line" in anything players read. Return gates read **Into the Waycave**, the cave's sign
+  reads **Welcome to Waycave, traveler!**, and each waygate keeps its world's name. Old default text still stored in
+  `config.yml`, `gates.yml` or the cave's BlueMap file is rewritten once, with a backup and a console line. Custom text
+  is never touched.
+- **Arrival.** Stepping out of a gate shows the world's name as a title and one chat line (`messages.arrive-*`).
+- **Gate names stay clear of vines.** A new build keeps vines out of a zone round every gate place, the start chamber's
+  sign and the Trails board. Vines have uneven lengths and bare stretches, and invisible light blocks keep light 9 or
+  more. Over 20 made-up caves with 7 groups, vine columns fell by 72% and vine blocks by 86%. The clear zones cover more
+  than half of the open cave, which is most of the drop.
+- **New: `/gate clearview [preview|apply|undo]`** does the same for a cave already built. An upgrade rebuilds nothing.
+- **Mob guard.** Hostile and unowned mobs from nature, eggs, spawners and breeding can't appear in the cave's world, and
+  mobs sent in from another world stay where they were. It never removes or kills anything. See the README for what it
+  leaves alone.
+- **Trails board.** It already grouped worlds under chamber headings. The only change: a priced world reads "(for sale)",
+  and how to buy is said once at the foot.
+
+Tested on throwaway servers on 127.0.0.1 with made-up worlds, with bots. 131 unit tests pass (`./gradlew build`).
+
+| Suite | 26.1.2 | 26.2 | 26.3 |
+| --- | --- | --- | --- |
+| `quickfix` (new) | 75/75 | 74/74 | 75/75 |
+| `cave` | not run | not run | 62/63 |
+| `buymenu` | not run | not run | 33/33 |
+| `arrival`, with WelcomeWagon 0.7.0 | not run | not run | 30/30 |
+
+The 26.2 run was made before the test gained one more control check; the plugin code was the same. The `cave` miss is
+"bob, on the same spot, sees none of it where her trail ends", already known to depend on how a run's cave is laid out;
+it ran once. Not run on this build: `acceptance`, `surface`, `return`, `arrival-guard`, `handover`, `economy`,
+`defaults`, `fargate` and `hop`. Bots can't use blocks or walk on 26.3, so a test-only hook reports each step into a
+gate and asks the server for each kind of spawn. Not tested: portals, real eggs, dispensers or breeding, Citizens or
+MobSquad themselves, the arrival title at a hand-over gate, an island post or a return from a fargate. No real client
+has seen any of it.
+
 ## 0.9.1
 
 - **Return gates go on the surface.** The owner: "Should have surface gates built in in the first place". In a world with

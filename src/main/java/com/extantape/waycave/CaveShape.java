@@ -20,8 +20,9 @@ import java.util.TreeSet;
  * socket, tunnel mouth and the start chamber's middle. Chambers have domed ceilings, tunnels are four blocks high.
  * Pools and groves are marked as blocked columns, kept away from every path the plan relies on.
  *
- * <p>Light is simulated here too: glowing berry vines are placed until every walkable block is lit to at least
- * {@link #MIN_LIGHT}, which also keeps mobs from spawning.
+ * <p>Vines hang in uneven lengths, with bare stretches between, and never in a column of the {@link ClearZones}, so no
+ * gate name or sign is behind one. Light is simulated here too: where the berries leave a walkable block below
+ * {@link #MIN_LIGHT}, an invisible light block goes in.
  */
 final class CaveShape {
     /** Column kinds. */
@@ -38,10 +39,19 @@ final class CaveShape {
     private final byte[] top;
     /** Columns with a hanging vine: the top block of the column, down to this height above the floor. */
     private final byte[] vineBottom;
+    /** The height of each column's invisible light block, or 0 for none. */
+    private final byte[] fillLight;
+    private final ClearZones zones;
     private final long[] noiseSeeds;
 
     CaveShape(Plan plan) {
+        this(plan, 5);
+    }
+
+    /** boardDistance is how far south of the monument the Trails board stands, which is kept clear too. */
+    CaveShape(Plan plan, double boardDistance) {
         this.plan = plan;
+        zones = ClearZones.ofPlan(plan, boardDistance);
         int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
         for (Chamber c : plan.chambers()) {
             x0 = Math.min(x0, c.x() - c.radius());
@@ -65,6 +75,7 @@ final class CaveShape {
         floor = new byte[width * depth];
         top = new byte[width * depth];
         vineBottom = new byte[width * depth];
+        fillLight = new byte[width * depth];
         long s = plan.seed();
         noiseSeeds = new long[] {s * 31 + 1, s * 31 + 2, s * 31 + 3, s * 31 + 4, s * 31 + 5};
         carve();
@@ -108,6 +119,21 @@ final class CaveShape {
     /** Height of the lowest vine block in this column, above the base level, or -1 for none. */
     int vineBottomAt(int x, int z) {
         return inBounds(x, z) && vineBottom[at(x, z)] > 0 ? vineBottom[at(x, z)] : -1;
+    }
+
+    /** Height of this column's invisible light block, above the base level, or -1 for none. */
+    int fillLightAt(int x, int z) {
+        return inBounds(x, z) && fillLight[at(x, z)] > 0 ? fillLight[at(x, z)] : -1;
+    }
+
+    /** Whether the vine block at this height carries berries, which are what shine: about one in three. */
+    boolean berryAt(int x, int y, int z) {
+        return hash(noiseSeeds[4] + y * 7919L, x, z) % 3 == 0;
+    }
+
+    /** The columns kept free of anything that hangs. */
+    ClearZones zones() {
+        return zones;
     }
 
     /** The number of open columns. */
@@ -298,60 +324,57 @@ final class CaveShape {
         return false;
     }
 
-    // --- light ---
-
-    private void light() {
-        // A first scatter, one vine to roughly every five by five columns, then more wherever a block is still too dim.
-        for (int gx = Math.floorDiv(minX, 5) * 5; gx < minX + width; gx += 5) {
-            for (int gz = Math.floorDiv(minZ, 5) * 5; gz < minZ + depth; gz += 5) {
-                int best = -1, bestHash = Integer.MAX_VALUE;
-                for (int x = gx; x < gx + 5; x++) {
-                    for (int z = gz; z < gz + 5; z++) {
-                        if (!inBounds(x, z) || kind[at(x, z)] == SOLID) continue;
-                        int h = hash(noiseSeeds[2], x, z);
-                        if (h < bestHash && !nearSocket(x, z)) {
-                            bestHash = h;
-                            best = at(x, z);
-                        }
-                    }
-                }
-                if (best >= 0) hang(best);
-            }
-        }
-        for (int round = 0; round < 12; round++) {
-            byte[][] lit = lightLevels();
-            boolean added = false;
-            for (int x = minX; x < minX + width; x++) {
-                for (int z = minZ; z < minZ + depth; z++) {
-                    int i = at(x, z);
-                    if (kind[i] != WALK) continue;
-                    int f = floor[i];
-                    if (level(lit, i, f) < MIN_LIGHT || level(lit, i, f + 1) < MIN_LIGHT) {
-                        if (vineBottom[i] == 0) {
-                            hang(i);
-                            added = true;
-                        }
-                    }
-                }
-            }
-            if (!added) return;
-        }
-    }
-
-    private boolean nearSocket(int x, int z) {
-        return nearSocket(x, z, 5);
-    }
-
     /** Within this many blocks of any gate place: a gate needs open, dry, plant-free ground round it. */
     private boolean nearSocket(int x, int z, double within) {
         for (Socket s : plan.sockets()) if (Math.hypot(x - s.x(), z - s.z()) < within) return true;
         return false;
     }
 
-    /** A vine from the ceiling down to three or four blocks above the floor, so it never hangs in anyone's way. */
-    private void hang(int i) {
-        int bottom = Math.max(floor[i] + 3, Math.min(top[i] - 6, floor[i] + 4));
-        vineBottom[i] = (byte) Math.max(1, bottom);
+    // --- vines and light ---
+
+    private void light() {
+        vines();
+        LightField field = field();
+        for (int x = minX; x < minX + width; x++) {
+            for (int z = minZ; z < minZ + depth; z++) {
+                int i = at(x, z);
+                if (kind[i] != WALK) continue;
+                int column = i;
+                int[] added = field.fill(x - minX, floor[i], z - minZ, MIN_LIGHT,
+                    (fx, fy, fz) -> fy <= top[column] && !(vineBottom[column] > 0 && fy >= vineBottom[column]));
+                if (added != null) fillLight[i] = (byte) added[1];
+            }
+        }
+    }
+
+    /**
+     * Where vines hang. Wide patches are left bare. Elsewhere there's a loose scatter, thicker near walls and under high
+     * ceilings. A vine is anything from two blocks long to reaching three blocks
+     * above the floor, so it never hangs in anyone's way.
+     */
+    private void vines() {
+        for (int x = minX; x < minX + width; x++) {
+            for (int z = minZ; z < minZ + depth; z++) {
+                if (!mayHang(x, z)) continue;
+                int i = at(x, z);
+                boolean clump = nearEdge(x, z) || top[i] - floor[i] >= 7;
+                if (hash(noiseSeeds[3], x, z) % 100 < (clump ? CLUMP_PERCENT : OPEN_PERCENT)) hang(i, x, z);
+            }
+        }
+    }
+
+    /** How many columns in a hundred get a vine: near walls and under high ceilings, and elsewhere. */
+    private static final int CLUMP_PERCENT = 65, OPEN_PERCENT = 35;
+
+    /** Open, outside every clear zone, in a patch that isn't left bare, and with room above head height. */
+    private boolean mayHang(int x, int z) {
+        if (!inBounds(x, z) || kind[at(x, z)] == SOLID || zones.contains(x, z)) return false;
+        return noise(noiseSeeds[0] + 99, x / 9.0, z / 9.0) >= 0.4 && top[at(x, z)] >= floor[at(x, z)] + 3;
+    }
+
+    private void hang(int i, int x, int z) {
+        int lowest = floor[i] + 3;
+        vineBottom[i] = (byte) Math.max(1, lowest + hash(noiseSeeds[1] + 17, x, z) % Math.max(1, top[i] - lowest)); // two blocks or more where there's room
     }
 
     private int heightOf() {
@@ -360,57 +383,32 @@ final class CaveShape {
         return h + 2;
     }
 
-    private int level(byte[][] lit, int column, int y) {
-        return lit[column][Math.min(y, lit[column].length - 1)];
-    }
-
-    /** Light in every open block, spreading one less each block from the vines (which shine at 14), through air only. */
-    byte[][] lightLevels() {
-        byte[][] lit = new byte[width * depth][];
-        for (int i = 0; i < lit.length; i++) lit[i] = new byte[kind[i] == SOLID ? 0 : top[i] + 1];
-        ArrayDeque<int[]> queue = new ArrayDeque<>();
-        for (int i = 0; i < lit.length; i++) {
-            if (kind[i] == SOLID || vineBottom[i] == 0) continue;
-            for (int y = vineBottom[i]; y <= top[i]; y++) {
-                if (y >= floor[i] && y < lit[i].length) {
-                    lit[i][y] = VINE_LIGHT;
-                    queue.add(new int[] {i, y});
-                }
-            }
+    /** The cave's air as a light model, with the berries and any invisible lights placed so far shining. */
+    private LightField field() {
+        LightField field = new LightField(width, heightOf(), depth);
+        for (int i = 0; i < kind.length; i++) {
+            if (kind[i] == SOLID) continue;
+            for (int y = floor[i]; y <= top[i]; y++) field.clear(i / depth, y, i % depth);
         }
-        int[][] dir = {{depth, 0}, {-depth, 0}, {1, 0}, {-1, 0}};
-        while (!queue.isEmpty()) {
-            int[] c = queue.poll();
-            int level = lit[c[0]][c[1]] - 1;
-            if (level <= 0) continue;
-            int x = c[0] / depth, z = c[0] % depth;
-            List<int[]> next = new ArrayList<>(6);
-            next.add(new int[] {c[0], c[1] + 1});
-            next.add(new int[] {c[0], c[1] - 1});
-            if (x + 1 < width) next.add(new int[] {c[0] + depth, c[1]});
-            if (x > 0) next.add(new int[] {c[0] - depth, c[1]});
-            if (z + 1 < depth) next.add(new int[] {c[0] + 1, c[1]});
-            if (z > 0) next.add(new int[] {c[0] - 1, c[1]});
-            for (int[] n : next) {
-                if (n[0] < 0 || n[0] >= lit.length || kind[n[0]] == SOLID) continue;
-                if (n[1] < floor[n[0]] || n[1] >= lit[n[0]].length) continue;
-                if (lit[n[0]][n[1]] >= level) continue;
-                lit[n[0]][n[1]] = (byte) level;
-                queue.add(n);
+        for (int i = 0; i < kind.length; i++) {
+            if (kind[i] == SOLID) continue;
+            int x = i / depth + minX, z = i % depth + minZ;
+            if (vineBottom[i] > 0) {
+                for (int y = vineBottom[i]; y <= top[i]; y++) if (berryAt(x, y, z)) field.shine(i / depth, y, i % depth, VINE_LIGHT);
             }
+            if (fillLight[i] > 0) field.shine(i / depth, fillLight[i], i % depth, LightField.FILL_LEVEL);
         }
-        return lit;
+        return field;
     }
 
     /** The dimmest light level over every walkable block (feet and head), for tests and the build check. */
     int dimmest() {
-        byte[][] lit = lightLevels();
+        LightField field = field();
         int low = 99;
         for (int x = minX; x < minX + width; x++) {
             for (int z = minZ; z < minZ + depth; z++) {
-                int i = at(x, z);
-                if (kind[i] != WALK) continue;
-                low = Math.min(low, Math.min(level(lit, i, floor[i]), level(lit, i, floor[i] + 1)));
+                if (kind[at(x, z)] != WALK) continue;
+                low = Math.min(low, field.standing(x - minX, floor[at(x, z)], z - minZ));
             }
         }
         return low;

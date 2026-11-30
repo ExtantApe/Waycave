@@ -41,6 +41,8 @@ permissions:
   waycave.admin.test: {default: false}
   waycave.admin.addworld: {default: false}
   waycave.admin.relayout: {default: false}
+  waycave.admin.clearview: {default: false}
+  waycave.admin.clearview: {default: false}
   waycave.admin.reseed: {default: false}
   waycave.admin.reload: {default: false}
   waycave.admin.seedead:

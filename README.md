@@ -24,6 +24,10 @@ which depends on how that run's cave is laid out. No real game client has walked
 0.9.1 puts return gates on the surface (see [below](#how-it-behaves)). It is tested by the new `surface` bot suite on
 made-up terrain; no real client has looked at where it puts a gate on real terrain.
 
+0.10.0 (not released) adds an arrival title, `/gate clearview`, a mob guard and new wording. It is tested by the new
+`quickfix` bot suite on 26.1.2, 26.2 and 26.3; the other suites were only partly rerun (see `CHANGELOG.md`). No real client
+has seen any of it.
+
 Needs a real client, still untested:
 
 - How the cave looks: its shape, light, moss, plants and vines, and the glow of the fake lichen along a trail.
@@ -47,8 +51,16 @@ whom in the cave).
   the same way. A cave that fails either check isn't used, and no gate goes in it.
 - **It stays put as the server grows.** A new group grows a new chamber on a new branch. Nothing already built moves, so
   the way to a world stays where players learned it. A gate keeps its place when other worlds come and go.
-- **It's lit and mob-free.** The only light is glowing berry vines, placed until every walkable block is at light 9 or
-  more. Mob spawning, fire spread and time stay off.
+- **It's lit.** Berry vines hang in uneven lengths with bare stretches between, and invisible light blocks fill in until
+  every walkable block is at light 9 or more. Mob spawning, fire spread and time stay off.
+- **Gate names stay clear.** No vine hangs within 5 blocks to either side of a gate place or 6 in front of it (8 to
+  either side where a chamber sign can stand), or round the start chamber's sign and the Trails board.
+- **The mob guard.** In the cave's world, mobs from nature, eggs, spawners and breeding don't appear, and a hostile mob,
+  a stray, a named mob or a pet sent in from another world stays where it was. Waycave only ever cancels: it never
+  removes or kills anything. It lets tamed and named mobs spawn, and leaves alone anything that might be another
+  plugin's (saved plugin data, scoreboard tags or an NPC mark), any other way of spawning (a plugin's, `/summon`) and
+  everything that isn't a mob, such as armor stands and displays. The console says once per kind what it stopped or let
+  through. A plugin that teleports its own mob in is not stopped.
 - **Trails are fake blocks, sent to one player.** Moss carpet edged with glow lichen from the start chamber to each gate
   that player can use. Another player on the same spot sees plain floor. Nothing is placed in the world. A gate you lose
   access to loses its trail within a second.
@@ -102,6 +114,8 @@ blocks and is never left behind when OneBlock reuses an island.
 
 ## Arriving players
 
+- **Where you are.** Stepping out of a gate shows the world's friendly name as a title, with one chat line. In the cave
+  the line is "Welcome to Waycave, traveler!". The words are `messages.arrive-*` in `config.yml`; `""` leaves a part out.
 - **Lobby gate.** The lobby world's gate to the cave stands by the lobby, not by the world's spawn, in its own design: a
   wide arch on two lantern posts. With [WelcomeWagon](https://github.com/ExtantApe/WelcomeWagon) its lobby is used,
   read by name, so WelcomeWagon stays optional. Otherwise set `arrival.lobby-world`. Move the lobby and the gate follows.
@@ -111,7 +125,7 @@ blocks and is never left behind when OneBlock reuses an island.
   worlds they can use under it. A world they could reach before and can't now stays on it, reading **(trail closed)**. A
   world they have never been able to use is never named. The worlds a player has had a trail to are kept in `players.yml`,
   shown to nobody else. It changes within a second when their access does.
-- **Buying menu.** A world with a price reads **(for sale: click the board)** on the board. Right-clicking the board (or
+- **Buying menu.** A world with a price reads **(for sale)** on the board, and the foot of the board says to click it. Right-clicking the board (or
   left-clicking it) opens a menu of the gates that player could buy, each with its price and what they have. Clicking one
   asks "Buy it?" on a screen with a **Yes** and a **No** square, and only a second click on Yes buys. The same offers are
   also written in chat, with the price and balance spelled out and a name to click, so a screen reader or narrator can
@@ -148,7 +162,7 @@ can't lose anything. Each tribute is written to the server log.
 | `/cave`, `/hub` | everyone | Hidden fallback: straight to the start chamber. Name and on/off in config |
 | `/buygate [world]` | everyone | Hidden fallback: buy access to a priced world. Players buy from the Trails board menu, and no text teaches this command |
 | `/return` | with `waycave.return` | To the other server after a countdown, if it's turned on. Name in config |
-| `/gate list, station, create, fargate, move, link, remove, resurface, test, addworld, relayout, reseed, reload, describe` | admins | Admin |
+| `/gate list, station, create, fargate, move, link, remove, resurface, test, addworld, relayout, clearview, reseed, reload, describe` | admins | Admin |
 
 Every `/gate` command also takes `--json <id>` at the end, for scripts and the Leaf Juice app, and then answers with one
 `ea-result <id> {...}` line in the shared [Signalbox](https://github.com/ExtantApe/Signalbox) format. `/gate describe`
@@ -339,6 +353,28 @@ Leave Multiverse-Core out and Waycave runs with Paper alone. There's no cave and
 cave needs a world made for it, and so no `/cave`. Fargates, gates placed with `/gate create` or `/gate fargate`,
 and the return command all work. The server log says which way it's running at startup.
 
+## Upgrading to 0.10.0
+
+An upgrade never rebuilds the cave. Two things change by themselves:
+
+- **Old wording is rewritten once.** Text that still matches an older default word for word, in `config.yml`, in the
+  labels saved in `gates.yml` and in the cave's BlueMap file, changes to the new wording. Anything you wrote is left alone.
+  Each file is copied to `*.before-wording` first (in `plugins/Waycave/`), and the console says what changed. A marker,
+  `plugins/Waycave/wording-updated.txt`, stops it from running again.
+- **The mob guard starts.**
+
+To clear vines from gate names in a cave that's already built:
+
+1. `/gate clearview` is a dry run. It says how many hanging blocks would come out and how many invisible lights would go
+   in, and changes nothing.
+2. `/gate clearview apply` does it, then reads the server's own light on every walkable block and reports it.
+3. `/gate clearview undo` puts every block back, except any changed again since. The record is
+   `plugins/Waycave/clearview-undo.yml`, saved before any block changes. It no longer applies once the cave is rebuilt,
+   which happens when a new world group grows a chamber.
+
+It only turns vines, hanging roots and pointed dripstone into air, and air into light, inside the cave's own open space.
+Permission `waycave.admin.clearview`.
+
 ## Tests
 
 Bots on throwaway servers, 127.0.0.1 only. Run `./gradlew shadowJar hookJar` and `npm install` in `test/` first, then
@@ -355,6 +391,7 @@ Bots on throwaway servers, 127.0.0.1 only. Run `./gradlew shadowJar hookJar` and
 | `buymenu` | the buying menu: choose, confirm, who is offered what, no Vault, nobody else's board | a Vault jar in `WAYCAVE_TEST_JARS/plugins` when making the small copy |
 | `return` | the return command, and running without Multiverse-Core, on a fresh empty server | see below |
 | `surface` | return gates on the surface: buried and powder snow spawns, a cave just under the ground, no surface at all, trees, an indoor spawn, a platform in the air, a Nether world, an indoor lobby, tributes, and (with the 0.9.0 jar) upgrading and placing a gate again | see below |
+| `quickfix` | upgrading from 0.9.1 (wording, backups, no rebuild), arrival titles, `clearview` dry run, apply and undo with the server's own light, a new cave, and the mob guard, on the small made-up server | `WAYCAVE_TEST_OLD_JAR` (0.9.1), `WAYCAVE_TEST_OLD_CONFIG` (its `config.yml`), a Vault jar in `WAYCAVE_TEST_JARS/plugins` |
 | `handover` | `hand-over`, `LandingService`, and a death that respawns at the landing spot, on a small made-up server | see below |
 
 All but `return`, `handover` and `surface` need `WAYCAVE_TEST_BASE`, a folder holding a copy made by `test/prepare-copy.sh` from a 26.x server that

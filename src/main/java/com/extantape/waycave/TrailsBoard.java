@@ -92,11 +92,14 @@ final class TrailsBoard implements Listener {
         return hadBefore && !hiddenGroup ? State.CLOSED : State.HIDDEN;
     }
 
+    private static final String FOR_SALE_MARK = "(for sale)";
+    static final String HOW_TO_BUY = "Click the board to buy a trail.";
+
     /** One line for a world in a state, or null for none. */
     static Line lineFor(String name, State state) {
         return switch (state) {
             case OPEN -> new Line(false, name);
-            case FOR_SALE -> new Line(false, name + " <gray>(for sale: click the board)");
+            case FOR_SALE -> new Line(false, name + " <gray>(for sale)");
             case CLOSED -> new Line(false, name + " <gray>(trail closed)");
             case HIDDEN -> null;
         };
@@ -136,6 +139,8 @@ final class TrailsBoard implements Listener {
             if (l.heading()) b.append("\n<gold>").append(MiniMessage.miniMessage().escapeTags(l.text())).append("</gold>");
             else b.append("<white>").append(l.text()).append("</white>");
         }
+        // How to buy is said once, at the foot, so each world's line stays short.
+        if (lines.stream().anyMatch(l -> !l.heading() && l.text().endsWith(FOR_SALE_MARK))) b.append("\n\n<gray>").append(HOW_TO_BUY);
         return b.toString();
     }
 

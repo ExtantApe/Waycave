@@ -45,9 +45,13 @@ public final class WaycavePlugin extends JavaPlugin {
     private Trails trails;
     private CaveCrowd crowd;
     private BuyMenu buyMenu;
+    private ArrivalNotice arrivalNotice;
+    private ClearView clearView;
     private final java.util.Set<java.util.UUID> buying = new java.util.HashSet<>();
 
     Cave cave() { return cave; }
+    ArrivalNotice arrivalNotice() { return arrivalNotice; }
+    ClearView clearView() { return clearView; }
     Trails trails() { return trails; }
 
     WallMap wallMap() { return wallMap; }
@@ -57,6 +61,10 @@ public final class WaycavePlugin extends JavaPlugin {
         boolean firstStart = !new File(getDataFolder(), "gates.yml").exists();
         fillInStarterConfig();
         saveDefaultConfig();
+        // Before anything reads them: old default wording that's still stored is brought up to date, once.
+        boolean wordingDone = WordingUpdate.updateConfig(getDataFolder(), getLogger());
+        wordingDone &= WordingUpdate.updateBlueMap(getDataFolder(), getLogger());
+        reloadConfig();
         store = new GateStore(new File(getDataFolder(), "gates.yml"));
         data = new PlayerData(new File(getDataFolder(), "players.yml"), getLogger());
         worlds = Worlds.detect(this);
@@ -81,7 +89,12 @@ public final class WaycavePlugin extends JavaPlugin {
             return;
         }
         loadStore();
+        if (wordingDone) finishWordingUpdate();
         cave.load();
+        arrivalNotice = new ArrivalNotice(this);
+        clearView = new ClearView(this);
+        getServer().getPluginManager().registerEvents(new MobGuard(this), this);
+        getServer().getPluginManager().registerEvents(arrivalNotice, this);
 
         walkIn = new WayportWalkIn(this);
         Travel travel = new Travel(this);
@@ -145,6 +158,26 @@ public final class WaycavePlugin extends JavaPlugin {
             Bukkit.getScheduler().runTaskTimer(this, walkIn::pass, 20L, WayportWalkIn.EVERY_TICKS);
             Bukkit.getScheduler().runTaskTimer(this, () -> station.sync(false), 600L, 600L);
         });
+    }
+
+    /** The gate labels' part of the wording update, then the marker that stops it all running again. */
+    private void finishWordingUpdate() {
+        File marker = new File(getDataFolder(), WordingUpdate.MARKER);
+        if (marker.exists() || !storeReadable) return;
+        File gatesFile = new File(getDataFolder(), "gates.yml");
+        try {
+            List<String> changed = WordingUpdate.gates(store.all(), settings.stationWorld, settings.returnLabel, settings.arrival.lobbyLabel());
+            if (!changed.isEmpty()) {
+                File backup = WordingUpdate.backUp(gatesFile, getDataFolder()); // the file as it was: nothing is saved yet
+                store.save();
+                getLogger().info("Updated the old default label on " + changed.size() + " return gates in gates.yml: "
+                    + String.join(", ", changed) + ". The old file is " + backup.getName() + ".");
+            }
+            GateStore.writeAtomically(marker, "Waycave updated old default wording once. Delete this file to run it again.\n");
+        } catch (IOException e) {
+            getLogger().log(Level.SEVERE, "Couldn't update old gate labels. gates.yml stays as it is, and it's tried again next start", e);
+            loadStore();
+        }
     }
 
     /** A config.yml holding only example-worlds becomes the full default config, with that setting kept. */

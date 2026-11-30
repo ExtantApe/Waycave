@@ -96,6 +96,7 @@ class BuyMenuTest {
     }
 
     @Test void theBoardPointsAtTheBoardNotACommand() {
-        assertTrue(TrailsBoard.lineFor("Legacy", TrailsBoard.State.FOR_SALE).text().contains("click the board"));
+        String board = TrailsBoard.render("Trails", java.util.List.of(TrailsBoard.lineFor("Legacy", TrailsBoard.State.FOR_SALE)), "none");
+        assertTrue(board.toLowerCase(java.util.Locale.ROOT).contains("click the board") && !board.contains("/buygate"), board);
     }
 }
