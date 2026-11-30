@@ -2,6 +2,48 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
+## 2026-11-29: the preview's art pass (0.10.0, not released)
+
+| Promise | Covered by |
+| --- | --- |
+| Exactly two palettes, Waywillow and Waymaple, both valid | `theShippedPalettesAreWaywillowAndWaymaple` |
+| An unsafe plant, hanging block or unknown signature refuses the palette whole | `anUnsafePlantOrFeatureIsRefusedWhole` |
+| The palettes share no block, light sources included | `thePalettesShareNoBlocksAndNoLightSources` (three seeds) |
+| Each palette's visible color balance is within 10 points of its targets, nothing over 55 percent | `eachPaletteShowsItsColorBalance` |
+| Walkway light within one level, light from visible sources within 1.5 and at least 6, visible glow within a quarter | `bothPalettesAreLitAndGlowAlike` |
+| Lights sit in the rock: under 10 percent with three or more open faces | `lightsSitInTheRockNotOnIt` |
+| Hanging growth in uneven curtains | `hangingGrowthFallsInUnevenCurtains` |
+| Each palette grows its signature, at a seeded place and size | `eachPaletteGrowsItsSignatureFeatureAtASeededPlaceAndSize` |
+| Safety with the new growth, features, scoops, seep pools and seams: walking, drops, traps, light 9, clear zones, nothing low, the dead end | the existing tests, now over both palettes and six seeds; `test/preview.mjs` on 26.3 |
+
+Gaps: the look itself (renders only, no real client yet); 26.1.2 and 26.2 weren't rerun for this pass; the census
+measures faces next to open space, not what a player sees from a spot. Skipped as overkill: per-block family lookups
+(the balance test covers them).
+
+## 2026-11-29: the cave preview (0.10.0, not released)
+
+| Promise | Test |
+| --- | --- |
+| Every target (gate, welcome sign, passage mouth, second chamber) can be walked to with steps of one | unit `everyPlaceThatMattersIsReachableOnFoot` (6 seeds x 6 palettes); bots: `check` on the built world |
+| No drop of two or more beside anywhere a player can reach, jumping included | unit `noDropsOfTwoOrMoreAndNoTraps`; bots: `check` |
+| Water one deep at most, no lava, magma, powder snow, floor spikes or spawners | same |
+| Light 9 or more on every reachable spot | unit (the plan's own light count); bots: `check` reads the server's light engine |
+| Nothing hangs in the gate's or labels' clear zones | unit `gatesAndLabelsHaveClearZones`; bots: `check` |
+| Nothing low: six open blocks over every walkable spot, the cavern peaks at 44 to 60 | unit `nothingIsLowAndTheCavernIsTall`; bots: peak |
+| Without access, the rockfall is a dead end and nothing past it can be reached | unit `withoutAccess...`; bots: the fake rock is sent, the teleport is refused, a player found past it is moved back |
+| A player with access is hidden from one without only after turning out of sight, and seen again on return | bots, five positions with two viewers |
+| Both gate ends hold identical block data; signatures are unique per world | unit `gateSignatures...`, `theGateIsThreeLayersDeep...`; bots: 189 cells compared |
+| Labels: "Welcome to Waycave, traveler!", the world's name, "Into the Waycave"; arrival title | bots (title by walking, 26.1.2 only) |
+| No creatures in the preview worlds, even by /summon | bots |
+| Palettes refuse unsafe blocks whole; six ship and all are valid | unit `aPaletteWithAnUnsafeBlockIsRefusedWhole`, `theShippedPalettes...` |
+| Same seed rebuilds identically; two seeds differ clearly; palette changes material, not shape | unit |
+| The gallery shows every palette with a sign, lit, with no drops | unit `theGalleryShowsEveryPaletteWithASign` |
+
+Gaps, and why: the ambient sounds and particles, the slow glows and the tab list while a player is hidden have no bot
+test (bots can't hear, and seeing particles needs a real client); they go on the real-client list. An access check that
+throws is handled as no in code but not provoked in a test (it needs a broken permissions plugin). Walking into the
+gate is bot-tested on 26.1.2 only.
+
 ## 2026-11-29: quick fixes (0.10.0, not released)
 
 | Promise | Proved by |
