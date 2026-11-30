@@ -72,7 +72,9 @@ public final class Garden {
         "mud_brick_slab", "tuff_slab", "stone_slab", "mossy_cobblestone_slab", "tuff_brick_slab", "coarse_dirt", "podzol",
         // Scratch (round 5). Full blocks and bottom slabs only; none is slippery, soft, hot or falling.
         "polished_diorite", "polished_diorite_slab", "bamboo_mosaic", "bamboo_mosaic_slab", "grass_block", "warped_nylium",
-        "crimson_nylium", "soul_soil", "end_stone_bricks", "end_stone_brick_slab", "smooth_quartz", "smooth_quartz_slab");
+        "crimson_nylium", "soul_soil", "end_stone_bricks", "end_stone_brick_slab", "smooth_quartz", "smooth_quartz_slab",
+        // Waymaple's paving: sandstone doesn't fall the way sand does.
+        "sandstone", "smooth_sandstone", "sandstone_slab", "smooth_sandstone_slab");
     public static final java.util.Set<String> TWO_HIGH = java.util.Set.of("large_fern", "tall_grass", "rose_bush", "peony", "lilac", "pitcher_plant");
     /** Walls a lantern post may be made of. */
     static final java.util.Set<String> SAFE_POST = java.util.Set.of("mud_brick_wall", "polished_blackstone_wall", "resin_brick_wall",

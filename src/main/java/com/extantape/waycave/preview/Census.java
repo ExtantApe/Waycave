@@ -37,7 +37,7 @@ public final class Census {
             "glow_lichen", "sea_pickle", "diorite", "pale_oak_wood", "clay");
         fam("lavender", "pearlescent_froglight", "flowering_azalea", "flowering_azalea_leaves", "spore_blossom", "amethyst_block", "amethyst_cluster");
         fam("tan", "sandstone", "smooth_sandstone", "white_terracotta", "yellow_terracotta", "bone_block", "ochre_froglight",
-            "glowstone", "mushroom_stem", "sandstone_wall");
+            "glowstone", "mushroom_stem", "sandstone_wall", "sandstone_slab", "smooth_sandstone_slab");
         fam("rust", "orange_terracotta", "red_terracotta", "red_sandstone", "smooth_red_sandstone", "granite",
             "red_mushroom_block", "red_mushroom", "crimson_roots", "shroomlight", "weeping_vines", "weeping_vines_plant",
             "nether_wart_block", "leaf_litter", "crimson_hyphae", "stripped_crimson_hyphae", "open_eyeblossom", "red_sandstone_wall");

@@ -149,7 +149,10 @@ public final class CavePreview implements Listener, BasicCommand {
         boolean wanted = auto != null;
         if (!palettes.containsKey(pal)) { log.warning("Cave preview: no palette " + pal + "; using " + palettes.keySet().iterator().next()); pal = palettes.keySet().iterator().next(); }
         ensureWorlds();
-        if (built && worldsHave(s, pal)) { prepare(s, pal); finish(false); }
+        if (built && worldsHave(s, pal)) {
+            try { prepare(s, pal); finish(false); }
+            catch (IllegalStateException e) { log.warning("Cave preview: the saved build's layout no longer passes its checks, so the preview stays closed: " + e.getMessage()); }
+        }
         else if (wanted) build(Bukkit.getConsoleSender(), s, pal);
     }
 
@@ -224,10 +227,20 @@ public final class CavePreview implements Listener, BasicCommand {
         }
     }
 
-    void prepare(long s, String pal) {
+    /** A laid-out cave and gallery, made off the main thread. */
+    record Prepared(CavePlan plan, CavePlan gallery) {}
+
+    /** Lays out the cave and gallery. Throws when no layout for the seed passes its walk, light and safety checks. */
+    static Prepared compute(long s, Palette chosen, List<Palette> all) {
+        return new Prepared(CaveGen.generate(s, chosen), Gallery.generate(s, all));
+    }
+
+    void prepare(long s, String pal) { apply(s, pal, compute(s, palettes.get(pal), new ArrayList<>(palettes.values()))); }
+
+    void apply(long s, String pal, Prepared r) {
         seed = s; paletteId = pal;
-        plan = CaveGen.generate(s, palettes.get(pal));
-        gallery = Gallery.generate(s, new ArrayList<>(palettes.values()));
+        plan = r.plan();
+        gallery = r.gallery();
         drips.clear(); glows.clear(); water.clear();
         for (int x = 0; x < plan.w; x++) for (int y = 0; y < plan.h; y++) for (int z = 0; z < plan.d; z++) {
             String b = plan.get(x, y, z);
@@ -237,11 +250,35 @@ public final class CavePreview implements Listener, BasicCommand {
         }
     }
 
+    /**
+     * Lays the cave out off the main thread, then builds it. A seed whose layout fails its checks builds nothing and
+     * leaves the preview as it was.
+     */
     void build(CommandSender by, long s, String pal) {
         if (building) { by.sendMessage("The preview is already being built."); return; }
-        building = true; ready = false;
+        building = true;
+        Palette chosen = palettes.get(pal);
+        List<Palette> all = new ArrayList<>(palettes.values());
+        by.sendMessage("Laying out seed " + s + " in " + pal + " and checking every walk. This takes a few seconds.");
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> compute(s, chosen, all)).whenComplete((r, err) -> {
+            if (!plugin.isEnabled()) return;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (err != null) {
+                    building = false;
+                    Throwable why = err instanceof java.util.concurrent.CompletionException && err.getCause() != null ? err.getCause() : err;
+                    log.warning("Cave preview: nothing built for seed " + s + ", palette " + pal + ": " + why.getMessage());
+                    by.sendMessage("Nothing was built, and the preview is as it was: " + why.getMessage());
+                    return;
+                }
+                place(by, s, pal, r);
+            });
+        });
+    }
+
+    void place(CommandSender by, long s, String pal, Prepared prepared) {
+        ready = false;
         ensureWorlds();
-        prepare(s, pal);
+        apply(s, pal, prepared);
         clearDisplays();
         World w = cave();
         Map<Short, BlockData> data = new HashMap<>();
@@ -717,7 +754,9 @@ public final class CavePreview implements Listener, BasicCommand {
             if (y + OY < w.getMinHeight() || y + OY >= w.getMaxHeight()) return CavePlan.VOID;
             return w.getBlockAt(OX + x, OY + y, OZ + z).getBlockData().getAsString();
         };
-        Checks.Result walk = Checks.reach(world, plan.spawn, false, 1, plan.h - 2);
+        // The same promises generation certified, read back from the placed blocks: a gentle walk to every target.
+        Checks.Result walk = Checks.gentle(world, plan.spawn, 1, plan.h - 2);
+        List<String> low = Checks.headroom(plan, world);
         Checks.Result jump = Checks.reach(world, plan.spawn, true, 1, plan.h - 2);
         List<String> unreached = new ArrayList<>();
         for (var t : plan.targets.entrySet()) if (!walk.reaches(t.getValue()[0], t.getValue()[1], t.getValue()[2])) unreached.add(t.getKey());
@@ -742,10 +781,10 @@ public final class CavePreview implements Listener, BasicCommand {
         int living = 0;
         for (World x : new World[] {w, m}) for (Entity e : x.getEntities()) if (e instanceof LivingEntity && !(e instanceof Player)) living++;
         String json = "{\"ready\":true,\"seed\":" + seed + ",\"palette\":\"" + paletteId + "\",\"reached\":" + walk.reached().size()
-            + ",\"unreached\":" + list(unreached) + ",\"drops\":" + jump.drops().size() + ",\"dark\":" + dark.size() + ",\"hazards\":" + hazards.size()
+            + ",\"unreached\":" + list(unreached) + ",\"drops\":" + jump.drops().size() + ",\"dark\":" + dark.size() + ",\"hazards\":" + hazards.size() + ",\"lowCeilings\":" + low.size()
             + ",\"zoneProblems\":" + zones.size() + ",\"noAccessLeaks\":" + leaks + ",\"gateCells\":" + gateCells + ",\"gateDiff\":" + gateDiff
             + ",\"living\":" + living + ",\"peak\":" + plan.facts.get("peak above lowest floor")
-            + ",\"examples\":" + list(join(dark, jump.drops(), hazards, zones)) + "}";
+            + ",\"examples\":" + list(join(dark, jump.drops(), hazards, zones, low)) + "}";
         s.sendMessage("PREVIEW-CHECK " + json);
         if (!(s instanceof org.bukkit.command.ConsoleCommandSender)) log.info("PREVIEW-CHECK " + json);
     }

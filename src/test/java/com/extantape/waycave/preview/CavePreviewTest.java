@@ -61,6 +61,8 @@ class CavePreviewTest {
             both.retainAll(b);
             // The map wall keeps one legend in every cave, so a player who reads one map can read them all.
             both.removeAll(CaveGen.MAP_LEGEND);
+            // The garden's walkway lamp is the same lantern in every cave: a lit lamp means a path, wherever you are.
+            both.remove("lantern");
             assertEquals(Set.of(), both, seed + ": both palettes use these");
         }
     }
@@ -233,13 +235,7 @@ class CavePreviewTest {
             CavePlan plan = plan(seed, p);
             int peak = ((Number) plan.facts.get("peak above lowest floor")).intValue();
             assertTrue(peak >= 44 && peak <= 62, seed + "/" + p.id() + ": peak " + peak);
-            Checks.Result r = Checks.reach(Checks.of(plan), plan.spawn, false, 1, plan.h - 2);
-            int[] g = plan.gate;
-            for (Checks.Stand s : r.reached().values()) {
-                if (Math.abs(s.x() - g[0]) <= 3 && Math.abs(s.z() - g[2]) <= 1) continue; // under the gate's own arch
-                for (int y = s.fy(); y < s.fy() + 6; y++)
-                    assertTrue(Blocks.passable(plan.get(s.x(), y, s.z())), seed + "/" + p.id() + ": less than six open blocks over " + s + ", " + plan.get(s.x(), y, s.z()));
-            }
+            assertEquals(List.of(), Checks.headroom(plan, Checks.of(plan)), seed + "/" + p.id());
         }
     }
 
@@ -258,10 +254,18 @@ class CavePreviewTest {
     @Test
     void theSameSeedInAnotherPaletteKeepsTheShapeButChangesTheRock() {
         var all = new ArrayList<>(palettes(new ArrayList<>()).values());
-        CavePlan a = plan(7, all.get(0)), b = plan(7, all.get(1));
-        for (String k : List.of("radius", "peak above lowest floor", "landmark", "landmark at"))
-            assertEquals(a.facts.get(k), b.facts.get(k), "shape is the seed's: " + k);
-        assertNotEquals(a.kinds(), b.kinds());
+        // A layout one look refuses is retried from a new derived seed, so the shape is shared whenever both looks
+        // passed on the same try. At least one of the usual seeds has to show it.
+        int compared = 0;
+        for (long seed : SEEDS) {
+            CavePlan a = plan(seed, all.get(0)), b = plan(seed, all.get(1));
+            if (!a.facts.get("layout try").equals(b.facts.get("layout try"))) continue;
+            compared++;
+            for (String k : List.of("radius", "peak above lowest floor", "landmark", "landmark at"))
+                assertEquals(a.facts.get(k), b.facts.get(k), seed + ": shape is the seed's: " + k);
+            assertNotEquals(a.kinds(), b.kinds());
+        }
+        assertTrue(compared > 0, "no seed passed on the same try in both looks");
     }
 
     @Test
@@ -287,6 +291,22 @@ class CavePreviewTest {
             assertFalse(p.data().contains("nether_portal") || p.data().contains("end_portal") || p.data().contains("obsidian"));
             assertTrue(p.a() >= GateDesign.A0 && p.a() <= GateDesign.A1 && p.v() >= GateDesign.V0 && p.v() <= GateDesign.V1);
         }
+    }
+
+    @Test
+    void theCaveEndOfTheGateMatchesTheMeadowEndEvenWhenALaterTryPassed() {
+        GateDesign.Blueprint meadowEnd = GateDesign.build(GateDesign.deal(7, List.of("meadow")).get("meadow"));
+        int retried = 0;
+        for (Palette p : palettes(new ArrayList<>()).values()) {
+            CavePlan plan = plan(7, p);
+            if (!"1".equals(plan.facts.get("layout try"))) retried++;
+            int[] g = plan.gate;
+            for (int a = GateDesign.A0; a <= GateDesign.A1; a++) for (int v = GateDesign.V0; v <= GateDesign.V1; v++) for (int d = GateDesign.D0; d <= GateDesign.D1; d++) {
+                String want = meadowEnd.byCell().getOrDefault(a + "," + v + "," + d, Blocks.AIR);
+                assertEquals(want, plan.get(g[0] + a, g[1] + v, g[2] + d), p.id() + " gate cell " + a + "," + v + "," + d);
+            }
+        }
+        assertTrue(retried > 0, "seed 7 should need a second try in at least one look, or this test proves nothing");
     }
 
     @Test

@@ -135,4 +135,78 @@ public final class Checks {
     public static Grid of(CavePlan p) { return p::solidOrSelf; }
 
     static IntPredicate none() { return i -> false; }
+    /**
+     * Walking without jumping: a step up is at most 0.6 (a slab or a stair, a player's step height) and a step down at
+     * most 1, with head room both ways. This is the walk every target in a cave must be reachable by.
+     */
+    public static Result gentle(Grid g, int[] start, int y0, int y1) {
+        Map<Long, Stand> seen = new java.util.HashMap<>();
+        java.util.ArrayDeque<Stand> q = new java.util.ArrayDeque<>();
+        for (Stand s : stands(g, start[0], start[2], y0, y1)) if (s.fy() == start[1]) { seen.put(s.key(), s); q.add(s); }
+        Map<Long, List<Stand>> cache = new java.util.HashMap<>();
+        while (!q.isEmpty()) {
+            Stand a = q.poll();
+            for (int[] dd : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int nx = a.x() + dd[0], nz = a.z() + dd[1];
+                for (Stand b : cache.computeIfAbsent(key(nx, 0, nz), k -> stands(g, nx, nz, y0, y1))) {
+                    double diff = b.sh() - a.sh();
+                    if (diff > 0.6 + 1e-6 || diff < -1.0 - 1e-6) continue;
+                    if (diff < 0 && !clear(g, nx, nz, Integer.MIN_VALUE, b.sh(), a.sh() + 1.79)) continue;
+                    if (diff > 0 && !clear(g, a.x(), a.z(), Integer.MIN_VALUE, a.sh(), b.sh() + 1.79)) continue;
+                    if (seen.putIfAbsent(b.key(), b) == null) q.add(b);
+                }
+            }
+        }
+        return new Result(seen, List.of());
+    }
+
+    /** The mean visible light (hidden light blocks left out) a walker's feet get, across every gently reached spot. */
+    public static final double VISIBLE_WALK_MIN = 6.0;
+
+    /**
+     * Six open blocks over every spot the gentle walk reaches, outside the gate's own arch. A bottom slab at the feet is a
+     * half step the walker stands on, so it counts as open there, leaving five and a half blocks over a step. Ledges a
+     * player can only jump onto may be lower: a bumped head there is harmless, and the walkway stays tall.
+     */
+    public static List<String> headroom(CavePlan p, Grid g) {
+        List<String> out = new java.util.ArrayList<>();
+        int[] gate = p.gate;
+        for (Stand st : gentle(g, p.spawn, 1, p.h - 2).reached().values()) {
+            if (gate != null && Math.abs(st.x() - gate[0]) <= 3 && Math.abs(st.z() - gate[2]) <= 1) continue;
+            for (int y = st.fy(); y < st.fy() + 6; y++) {
+                String b = p.get(st.x(), y, st.z());
+                if (Blocks.passable(b) || (y == st.fy() && b.contains("_slab[type=bottom"))) continue;
+                out.add("low ceiling over " + st.x() + "," + st.z() + " (" + b + ")");
+                break;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Everything a cave must pass before it is used, as a list of problems (empty means it passes): every target
+     * reached by a gentle walk from the spawn, no drop anywhere a jumping player can get to, no hazard blocks, no
+     * reachable spot under {@link Light#MIN} total light, and a mean visible walkway light of at least
+     * {@link #VISIBLE_WALK_MIN}, with six open blocks over the walkway outside the gate's arch.
+     */
+    public static List<String> certify(CavePlan p) {
+        List<String> out = new java.util.ArrayList<>();
+        Grid g = of(p);
+        Result walk = gentle(g, p.spawn, 1, p.h - 2);
+        for (var e : p.targets.entrySet()) {
+            int[] t = e.getValue();
+            if (!walk.reaches(t[0], t[1], t[2])) out.add(e.getKey() + " needs a jump");
+        }
+        Result jump = reach(g, p.spawn, true, 1, p.h - 2);
+        for (String d : jump.drops()) out.add(d);
+        for (String h : hazards(g, 0, 0, 0, p.w - 1, p.h - 1, p.d - 1)) out.add("hazard " + h);
+        out.addAll(headroom(p, g));
+        Light all = Light.of(p), vis = Light.visible(p);
+        for (String d : dark(g, jump, c -> all.get(c[0], c[1], c[2]), Light.MIN)) out.add("dark " + d);
+        double sum = 0;
+        for (Stand st : walk.reached().values()) sum += Light.feet(p, vis, st);
+        double mean = walk.reached().isEmpty() ? 0 : sum / walk.reached().size();
+        if (mean < VISIBLE_WALK_MIN) out.add(String.format(java.util.Locale.ROOT, "visible walkway light %.2f, under %.0f", mean, VISIBLE_WALK_MIN));
+        return out;
+    }
 }

@@ -24,7 +24,7 @@ public record Palette(String id, String label,
                       Map<String, Double> nests, Map<String, Double> nestTrim, double nestDensity, String cracks, double crackWidth,
                       String bracketCap, String bracketLight, String groveStem, List<String> groveCaps, String groveLight, String groveStrands,
                       boolean dripstone, String signature, Map<String, Double> colors,
-                      List<String> particles, List<String> sounds) {
+                      List<String> particles, List<String> sounds, Map<String, Object> garden) {
 
     /**
      * Rock and solid blocks a palette may use: none of them falls, burns forever, flows, hurts, spawns anything, opens a
@@ -131,7 +131,20 @@ public record Palette(String id, String label,
             weights(m.get("nests")), weights(m.get("nest-trim")), num(m.get("nest-density"), 0.03), opt(m.get("cracks")), num(m.get("crack-width"), 0.03),
             opt(brackets.get("cap")), opt(brackets.get("light")), opt(grove.get("stem")), strings(grove.get("caps")), opt(grove.get("light")), opt(grove.get("strands")),
             Boolean.TRUE.equals(m.getOrDefault("dripstone", Boolean.FALSE)), opt(m.get("signature")), weights(m.get("colors")),
-            strings(amb.get("particles")), strings(amb.get("sounds")));
+            strings(amb.get("particles")), strings(amb.get("sounds")), garden(m.get("garden")));
+    }
+
+    /**
+     * The optional garden section: paved, gently sloped paths with slabs at every rise, plus lawns and trees. Data
+     * only; it is checked against the garden's safe lists before the palette is accepted.
+     */
+    private static Map<String, Object> garden(Object o) {
+        if (o == null) return null;
+        if (!(o instanceof Map<?, ?> g)) throw new IllegalArgumentException("garden: must be a section");
+        Map<String, Object> copy = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> e : g.entrySet()) copy.put(String.valueOf(e.getKey()), e.getValue());
+        CaveGen.checkGarden(copy);
+        return java.util.Collections.unmodifiableMap(copy);
     }
 
     private static Map<?, ?> sub(Map<String, Object> m, String k) { return m.get(k) instanceof Map<?, ?> s ? s : Map.of(); }

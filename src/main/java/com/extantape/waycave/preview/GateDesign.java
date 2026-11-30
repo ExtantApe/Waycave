@@ -72,7 +72,10 @@ public final class GateDesign {
         for (int f = 0; f < FAMILIES.length; f++) for (int a = 0; a < ACCENTS.length; a++) pairs.add(new int[] {f, a});
         java.util.Collections.shuffle(pairs, r);
         // Spread main stones first: order the shuffled pairs so consecutive worlds take different families.
-        pairs.sort(java.util.Comparator.comparingInt(p -> rank(pairs, p)));
+        // Ranks come from the shuffled order, fixed before sorting: reading the list while it sorts breaks the sort.
+        java.util.IdentityHashMap<int[], Integer> ranks = new java.util.IdentityHashMap<>();
+        for (int[] p : pairs) ranks.put(p, rank(pairs, p));
+        pairs.sort(java.util.Comparator.comparingInt(ranks::get));
         Map<String, Signature> out = new LinkedHashMap<>();
         int i = 0;
         for (String world : worlds) {

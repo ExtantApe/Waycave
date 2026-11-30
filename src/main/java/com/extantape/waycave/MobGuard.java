@@ -44,7 +44,9 @@ final class MobGuard implements Listener {
 
     static Verdict spawn(String reason, Facts mob) {
         if (!BLOCKED_SPAWNS.contains(reason)) return Verdict.LEAVE; // a plugin's, a command's, or one we don't know
-        if (mob.foreign() || mob.named() || mob.owned()) return Verdict.LEAVE;
+        if (mob.foreign()) return Verdict.LEAVE; // another plugin's, such as a critter: that plugin chose it
+        if (mob.hostile()) return Verdict.BLOCK; // a name tag on a zombie egg doesn't make it safe for the cave
+        if (mob.named() || mob.owned()) return Verdict.LEAVE;
         return Verdict.BLOCK;
     }
 

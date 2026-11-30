@@ -150,27 +150,7 @@ public final class ConceptCensus {
             walls.stream().limit(6).toList(), jump.drops().stream().limit(4).toList());
     }
 
-    /** Like Checks.reach in walk mode, but a step up is at most 0.6 (a player's step height) and a step down at most 1. */
-    static Checks.Result gentle(Checks.Grid g, int[] start, int y0, int y1) {
-        java.util.Map<Long, Checks.Stand> seen = new java.util.HashMap<>();
-        java.util.ArrayDeque<Checks.Stand> q = new java.util.ArrayDeque<>();
-        for (Checks.Stand s : Checks.stands(g, start[0], start[2], y0, y1)) if (s.fy() == start[1]) { seen.put(s.key(), s); q.add(s); }
-        java.util.Map<Long, java.util.List<Checks.Stand>> cache = new java.util.HashMap<>();
-        while (!q.isEmpty()) {
-            Checks.Stand a = q.poll();
-            for (int[] dd : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                int nx = a.x() + dd[0], nz = a.z() + dd[1];
-                for (Checks.Stand b : cache.computeIfAbsent(Checks.key(nx, 0, nz), k -> Checks.stands(g, nx, nz, y0, y1))) {
-                    double diff = b.sh() - a.sh();
-                    if (diff > 0.6 + 1e-6 || diff < -1.0 - 1e-6) continue;
-                    if (diff < 0 && !Checks.clear(g, nx, nz, Integer.MIN_VALUE, b.sh(), a.sh() + 1.79)) continue;
-                    if (diff > 0 && !Checks.clear(g, a.x(), a.z(), Integer.MIN_VALUE, a.sh(), b.sh() + 1.79)) continue;
-                    if (seen.putIfAbsent(b.key(), b) == null) q.add(b);
-                }
-            }
-        }
-        return new Checks.Result(seen, java.util.List.of());
-    }
+    static Checks.Result gentle(Checks.Grid g, int[] start, int y0, int y1) { return Checks.gentle(g, start, y0, y1); }
 
     /** The blocks inside the gate's box, so the gate's own look can be compared with the rock behind it. */
     public static Map<String, Integer> gateBlocks(CavePlan p) {

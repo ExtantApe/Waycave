@@ -24,6 +24,8 @@ public final class CaveGen {
     final Random rng;
     final Noise n1, n2, n3, n4;
     final long seed;
+    /** The seed the admin asked for. Gates are dealt from it on every try, so both ends of a gate always match. */
+    final long asked;
     final int[][] floor = new int[W][D], ceil = new int[W][D];
     /** 0 rock, 1 cavern, 2 pad or path (shaped), 3 tunnel, 4 chamber two. */
     final byte[][] kind = new byte[W][D];
@@ -40,8 +42,9 @@ public final class CaveGen {
     double[] lobeA, lobeW, lobeR;
     double[][] domes; // x, z, height, sigma
 
-    private CaveGen(long seed, Palette pal, int w, int h, int d) {
+    private CaveGen(long seed, long asked, Palette pal, int w, int h, int d) {
         this.seed = seed;
+        this.asked = asked;
         this.pal = pal;
         this.plan = new CavePlan(w, h, d, seed, pal.id());
         rng = new Random(Noise.mix(seed));
@@ -52,10 +55,49 @@ public final class CaveGen {
         for (int i = 0; i < bandEdges.length; i++) { width += (5 + rng.nextInt(9)) * pal.layerWidth(); bandEdges[i] = (int) Math.round(width); } // broad layers, calm at a distance
     }
 
-    public static CavePlan generate(long seed, Palette pal) {
-        CaveGen g = new CaveGen(seed, pal, W, H, D);
-        g.build();
-        return g.plan;
+    /** How many layouts one seed may try before giving up. Every shipped palette passes within a few. */
+    static final int TRIES = 12;
+
+    /**
+     * The cave for a seed and a palette. The same seed and palette always give the same cave. Each layout is checked
+     * with Checks.certify (gentle walk to every target, no drops, hazards or dark spots, visible walkway light); one
+     * that fails is thrown away and the next layout for that seed is tried. If none passes, this throws, so a cave that
+     * fails its checks is never handed out.
+     *
+     * The garden settings live in static fields, so generation holds one lock and puts them back afterwards; a palette
+     * without a garden section leaves them as they are.
+     */
+    public static synchronized CavePlan generate(long seed, Palette pal) {
+        boolean own = pal.garden() != null;
+        if (own) { Garden.reset(); Garden.apply(pal.garden()); }
+        try {
+            java.util.List<String> last = java.util.List.of();
+            for (int t = 0; t < TRIES; t++) {
+                CaveGen g = new CaveGen(t == 0 ? seed : mix(seed, t), seed, pal, W, H, D);
+                g.build();
+                last = Checks.certify(g.plan);
+                if (last.isEmpty()) {
+                    g.plan.facts.put("layout try", String.valueOf(t + 1));
+                    return g.plan;
+                }
+            }
+            throw new IllegalStateException("no layout for seed " + seed + " with " + pal.id() + " passed its checks in " + TRIES
+                + " tries; last problems: " + last.subList(0, Math.min(4, last.size())));
+        } finally {
+            if (own) Garden.reset();
+        }
+    }
+
+    /** Checks a garden section without leaving its settings behind. */
+    static synchronized void checkGarden(java.util.Map<String, Object> garden) {
+        try { Garden.reset(); Garden.apply(garden); } finally { Garden.reset(); }
+    }
+
+    private static long mix(long seed, int t) {
+        long z = seed + 0x9E3779B97F4A7C15L * t;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -771,8 +813,8 @@ public final class CaveGen {
     static long key(int x, int z) { return ((long) x << 16) | z; }
 
     void placeGate(int[] gate, int f) {
-        // Every world's gate gets its signature from the cave's seed; the preview's made-up world is called meadow.
-        GateDesign.Signature sig = GateDesign.OVERRIDE != null ? GateDesign.OVERRIDE : GateDesign.deal(seed, List.of("meadow")).get("meadow");
+        // Every world's gate gets its signature from the seed asked for on every try; the preview's made-up world is called meadow.
+        GateDesign.Signature sig = GateDesign.OVERRIDE != null ? GateDesign.OVERRIDE : GateDesign.deal(asked, List.of("meadow")).get("meadow");
         GateDesign.Blueprint bp = GateDesign.build(sig);
         int gx = gate[0], gy = f + 1, gz = gate[1];
         for (int a = GateDesign.A0; a <= GateDesign.A1; a++) for (int v = GateDesign.V0; v <= GateDesign.V1; v++)

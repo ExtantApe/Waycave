@@ -54,6 +54,9 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
+    // A many-seed sweep of the cave generator, off by default: ./gradlew test --tests "*SweepProbe*" -Dsweep=40
+    System.getProperty("sweep")?.let { systemProperty("sweep", it) }
+    for (k in listOf("garden", "map", "seed")) System.getProperty(k)?.let { systemProperty(k, it) }
 }
 
 tasks.processResources {
