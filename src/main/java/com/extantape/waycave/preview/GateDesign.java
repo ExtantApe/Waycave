@@ -45,6 +45,18 @@ public final class GateDesign {
         {"polished_blackstone", "chiseled_polished_blackstone"}, {"calcite", "chiseled_stone_bricks"},
         {"smooth_basalt", "chiseled_tuff"}, {"dripstone_block", "chiseled_tuff_bricks"},
     };
+    /**
+     * Scratch (round 5): more main stones for the Waygrove gates. Kept out of FAMILIES so the dealt gates of every
+     * existing palette stay as they were.
+     */
+    static final String[][] EXTRA_FAMILIES = {
+        {"red_nether_bricks", "red_nether_brick_stairs", "red_nether_brick_slab", "red_nether_brick_wall"},
+        {"resin_bricks", "resin_brick_stairs", "resin_brick_slab", "resin_brick_wall"},
+        {"prismarine_bricks", "prismarine_brick_stairs", "prismarine_brick_slab", "prismarine_wall"},
+        {"polished_diorite", "polished_diorite_stairs", "polished_diorite_slab", "diorite_wall"},
+    };
+    /** Scratch (round 5): when set, every preview gate uses this signature. */
+    public static Signature OVERRIDE = null;
     static final String[] DETAILS = {"lantern", "soul_lantern"};
     /** Crown shapes, each with or without accent bands across the pillars, so gates differ in outline as well as stone. */
     static final String[] SHAPES = {"arch", "peak", "lintel", "arch-banded", "peak-banded", "lintel-banded"};
@@ -80,10 +92,95 @@ public final class GateDesign {
 
     static String[] family(String main) {
         for (String[] f : FAMILIES) if (f[0].equals(main)) return f;
+        for (String[] f : EXTRA_FAMILIES) if (f[0].equals(main)) return f;
         throw new IllegalArgumentException("unknown main stone " + main);
     }
 
+    /**
+     * Scratch (round 6): six outlines drawn on the gate's grid, so gates differ in silhouette and not only in stone.
+     * Rows run from v = 8 at the top to v = 0, columns from a = -3 to 3. Three layers: back (d = -1), main (d = 0) and
+     * front (d = 1). M main block, A accent, K keystone, s bottom slab, t top slab, E and W bottom stairs rising toward
+     * the east or west side, e and q the same stairs upside down, l a standing light, h a hanging light, c a chain.
+     * The glass is sized to each outline's hole. None of them puts a block in the opening or in the walkway in front.
+     */
+    static final Map<String, String[][]> OUTLINES = new LinkedHashMap<>();
+    static final Map<String, double[]> OUTLINE_GLASS = new LinkedHashMap<>();
+    static {
+        // A moon gate: a full ring of stone round a round window, lights on its shoulders.
+        OUTLINES.put("moon", new String[][] {
+            {"..AKA..", ".AA.AA.", "AA...AA", "A.....A", "A.....A", "A.....A", "A.....A", "AA...AA", ".A...A."},
+            {".lMKMl.", ".MM.MM.", "MM...MM", "M.....M", "M.....M", "M.....M", "M.....M", "MM...MM", "EM...MW"},
+            {".......", ".......", ".......", ".......", ".......", ".......", ".......", ".......", "E.....W"}});
+        OUTLINE_GLASS.put("moon", new double[] {-2.5, 0.5, 2.5, 7.5});
+        // A root arch: two uneven trunks, one foot flared, curling over into a knot; a light hangs from a forward root.
+        OUTLINES.put("root", new String[][] {
+            {".......", "..AA...", ".A.....", ".A...A.", ".A...A.", "AA...A.", "AA...A.", "AA...AA", "AA...AA"},
+            {"..Ms...", ".MMKq..", ".Mq..M.", ".M...M.", ".M...M.", "WM...M.", "MM...Ml", "MM...MM", "MM...MM"},
+            {".......", ".......", ".M.....", ".h.....", ".......", ".......", ".......", ".......", "E.....W"}});
+        OUTLINE_GLASS.put("root", new double[] {-1.5, 0.5, 1.5, 6.0});
+        // Twin pillars, broad at the foot and slender above, under a lintel that overhangs both, lights hung inside it.
+        OUTLINES.put("twin", new String[][] {
+            {"...l...", "qMMKMMe", ".KcccK.", ".A.h.A.", ".A...A.", ".A...A.", ".A...A.", ".A...A.", "AA...AA"},
+            {".......", ".......", ".K...K.", ".M...M.", ".M...M.", ".M...M.", ".M...M.", ".M...M.", "EM...MW"},
+            {".......", ".......", ".......", ".......", ".......", ".......", ".......", ".......", "......."}});
+        OUTLINE_GLASS.put("twin", new double[] {-1.5, 0.5, 1.5, 6.0});
+        // A lancet: tall slim sides drawing to a point, with low buttresses at both feet.
+        OUTLINES.put("lancet", new String[][] {
+            {"...K...", "..A.A..", ".A...A.", ".A...A.", ".A...A.", ".A...A.", "AA...AA", "AA...AA", "AA...AA"},
+            {"...K...", "..EMW..", ".EM.MW.", ".M...M.", ".M...M.", "lM...Ml", "WM...ME", "MM...MM", "MM...MM"},
+            {".......", ".......", ".......", ".......", ".......", ".......", ".......", ".......", "E.....W"}});
+        OUTLINE_GLASS.put("lancet", new double[] {-1.5, 0.5, 1.5, 6.5});
+        // A hexagon, a honeycomb cell standing on its point-sides, with lights on its upper corners.
+        OUTLINES.put("hex", new String[][] {
+            {".AAAAA.", "AA...AA", "A.....A", "A.....A", "A.....A", "A.....A", "A.....A", "AA...AA", ".A...A."},
+            {".EMKMW.", "lM...Ml", "M.....M", "M.....M", "M.....M", "M.....M", "M.....M", "eM...Mq", ".M...M."},
+            {".......", ".......", ".......", ".......", ".......", ".......", ".......", ".......", "E.....W"}});
+        OUTLINE_GLASS.put("hex", new double[] {-2.5, 0.5, 2.5, 7.5});
+        // A fan: plain pillars under a stepped half-wheel of stone, its rays in the accent between main stone.
+        OUTLINES.put("fan", new String[][] {
+            {".......", "..AAA..", ".AAAAA.", "AA...AA", ".A...A.", ".A...A.", ".A...A.", ".A...A.", "AA...AA"},
+            {"..EKW..", ".EAKAW.", "EMAKAMW", ".Mq.eM.", ".M...M.", ".M...M.", ".M...M.", ".M...M.", "WM...ME"},
+            {".......", ".......", ".......", ".......", ".h...h.", ".......", ".......", ".......", "E.....W"}});
+        OUTLINE_GLASS.put("fan", new double[] {-1.5, 0.5, 1.5, 5.5});
+    }
+
+    static Blueprint buildOutline(Signature s) {
+        String[] f = family(s.main);
+        String[][] grid = OUTLINES.get(s.shape);
+        List<Part> p = new ArrayList<>();
+        for (int layer = 0; layer < 3; layer++) for (int row = 0; row < 9; row++) for (int col = 0; col < 7; col++) {
+            int a = col - 3, v = 8 - row, d = layer - 1;
+            char ch = grid[layer][row].charAt(col);
+            String data = switch (ch) {
+                case 'M' -> mc(f[0]);
+                case 'A' -> mc(s.accent);
+                case 'K' -> mc(s.keystone);
+                case 's' -> mc(f[2]) + "[type=bottom,waterlogged=false]";
+                case 't' -> mc(f[2]) + "[type=top,waterlogged=false]";
+                case 'E' -> mc(f[1]) + "[facing=east,half=bottom,shape=straight,waterlogged=false]";
+                case 'W' -> mc(f[1]) + "[facing=west,half=bottom,shape=straight,waterlogged=false]";
+                case 'e' -> mc(f[1]) + "[facing=east,half=top,shape=straight,waterlogged=false]";
+                case 'q' -> mc(f[1]) + "[facing=west,half=top,shape=straight,waterlogged=false]";
+                case 'l' -> mc(s.detail) + "[hanging=false,waterlogged=false]";
+                case 'h' -> mc(s.detail) + "[hanging=true,waterlogged=false]";
+                case 'c' -> mc("iron_chain") + "[axis=y,waterlogged=false]";
+                default -> null;
+            };
+            if (data == null) continue;
+            if (inOpening(a, v, d) || (d == 1 && a >= -1 && a <= 1 && v <= 4)) throw new IllegalStateException("outline " + s.shape + " blocks the way at " + a + "," + v + "," + d);
+            p.add(new Part(a, v, d, data));
+        }
+        for (int a = -1; a <= 1; a++) {
+            p.add(new Part(a, 0, 0, mc(f[2]) + "[type=bottom,waterlogged=false]"));
+            p.add(new Part(a, 0, 1, mc(f[2]) + "[type=bottom,waterlogged=false]"));
+        }
+        p.add(new Part(0, 2, 0, mc("light") + "[level=14,waterlogged=false]"));
+        double[] gl = OUTLINE_GLASS.get(s.shape);
+        return new Blueprint(s, List.copyOf(p), new Glass(gl[0], gl[1], gl[2], gl[3], 0.08, mc(s.glass + "_stained_glass")));
+    }
+
     public static Blueprint build(Signature s) {
+        if (OUTLINES.containsKey(s.shape)) return buildOutline(s);
         String[] f = family(s.main);
         String full = mc(f[0]), stairs = mc(f[1]), slab = mc(f[2]), wall = mc(f[3]);
         String acc = mc(s.accent), key = mc(s.keystone);

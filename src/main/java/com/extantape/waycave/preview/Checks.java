@@ -41,7 +41,9 @@ public final class Checks {
     static boolean clear(Grid g, int x, int z, int support, double h0, double h1) {
         for (int y = (int) Math.floor(h0 + 1e-6); y <= (int) Math.floor(h1); y++) {
             if (y == support) continue;
-            if (!Blocks.passable(g.get(x, y, z))) return false;
+            String b = g.get(x, y, z);
+            // A slab a body stands on top of is under the body, not in it (v3 garden: paths have half steps).
+            if (!Blocks.passable(b) && !(y == (int) Math.floor(h0 + 1e-6) && y + Blocks.top(b) <= h0 + 1e-6)) return false;
         }
         return true;
     }

@@ -92,3 +92,12 @@ tasks.register<JavaExec>("previewRenders") {
     args(listOf("src/main/resources/palettes.yml", (findProperty("textures") ?: "missing").toString(),
         (findProperty("out") ?: "build/preview-renders").toString()) + listOfNotNull(findProperty("seed")?.toString()))
 }
+
+tasks.register<JavaExec>("conceptRenders") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.extantape.waycave.preview.tools.ConceptRender")
+    jvmArgs("-Xmx4g", "-Djava.awt.headless=true", "-Dmode=" + (findProperty("mode") ?: "all").toString(),
+        "-Dseed=" + (findProperty("seed") ?: "20261129").toString(), "-Dn=" + (findProperty("n") ?: "40").toString(), "-Dnolookout=" + (findProperty("nolookout") ?: "false").toString(), "-Dseedlist=" + (findProperty("seedlist") ?: "").toString())
+    args(listOf((findProperty("concepts") ?: "missing").toString(), "src/main/resources/palettes.yml",
+        (findProperty("textures") ?: "missing").toString(), (findProperty("out") ?: "build/concepts").toString()))
+}

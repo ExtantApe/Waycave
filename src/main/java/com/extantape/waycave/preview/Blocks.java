@@ -17,7 +17,10 @@ public final class Blocks {
     /** Plants a player walks through or over. Carpets count too: they are a sixteenth of a block, stepped over unseen. */
     static final Set<String> PLANTS = Set.of("cave_vines", "cave_vines_plant", "glow_lichen", "hanging_roots", "spore_blossom",
         "weeping_vines", "weeping_vines_plant", "pale_hanging_moss", "moss_carpet", "pale_moss_carpet", "fern", "short_grass",
-        "small_dripleaf", "firefly_bush", "crimson_roots", "red_mushroom", "brown_mushroom", "open_eyeblossom", "leaf_litter");
+        "small_dripleaf", "firefly_bush", "crimson_roots", "red_mushroom", "brown_mushroom", "open_eyeblossom", "leaf_litter", "torchflower", "poppy", "orange_tulip", "red_tulip", "crimson_fungus", "short_dry_grass",
+        "large_fern", "tall_grass", "rose_bush", "bush",
+        "warped_roots", "nether_sprouts", "warped_fungus", "pink_petals", "wildflowers", "lily_of_the_valley", "blue_orchid",
+        "cornflower", "allium", "azure_bluet", "oxeye_daisy", "dandelion", "peony", "lilac", "pitcher_plant", "dead_bush", "tall_dry_grass");
     private static final Set<String> PASS = union(Set.of("air", "light"), PLANTS);
     private static final Set<String> SEE_THROUGH = union(Set.of("air", "light", "water", "pointed_dripstone",
         "lantern", "soul_lantern", "chain", "iron_chain", "sea_pickle", "amethyst_cluster", "end_rod"), PLANTS);

@@ -88,7 +88,7 @@ final class CaveDress {
     boolean featureLight(int x, int y, int z) {
         for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
             String n = Blocks.name(plan.get(x + d[0], y + d[1], z + d[2]));
-            if (n.endsWith("_hyphae") || n.endsWith("_wood")) return true;
+            if (n.endsWith("_hyphae") || n.endsWith("_wood") || n.endsWith("_stem") || n.endsWith("bamboo_block")) return true;
         }
         return false;
     }
@@ -97,6 +97,7 @@ final class CaveDress {
         ceilings();
         walls();
         floors();
+        if (g.garden != null) g.garden.posts(this); // scratch (concepts v4)
         if (pal.groveStem() != null) grove();
         tidyLights();
         trimGlow();
@@ -188,13 +189,15 @@ final class CaveDress {
         len = Math.min(len, room + 2);
         if (len < 1) return;
         String kind = Palette.pick(pal.hang(), CaveGen.clamp(0.5 + 0.5 * g.n3.get(x / 8.0, z / 8.0) + 0.12 * (g.hash(x, y, z, 7) - 0.5), 0, 0.999));
-        if (pal.wallMoss() != null && g.paletteRock(plan.get(x, y + 1, z))) plan.set(x, y + 1, z, CaveGen.mc(pal.wallMoss()));
+        if (pal.wallMoss() != null && g.paletteRock(plan.get(x, y + 1, z))) plan.set(x, y + 1, z, leafy(pal.wallMoss()));
         strand(x, y, z, len, kind, 0.12);
         curtains++;
     }
 
     /** One hanging strand of a kind, downward from (x, y, z), len long. Berries on about the given share of vine cells. */
     void strand(int x, int y, int z, int len, String kind, double berries) {
+        if (kind == null) return;
+        if (kind.equals("spore_blossom")) len = 1; // scratch (round 5): a blossom hangs alone under rock or growth, never in a chain
         for (int i = 0; i < len; i++) {
             if (!air(x, y - i, z) && !Blocks.hanging(plan.get(x, y - i, z))) return;
             boolean tip = i == len - 1 || !air(x, y - i - 1, z);
@@ -244,7 +247,7 @@ final class CaveDress {
             if (!g.isRock(x, y, z) || !air(x, y + 1, z) || reachable(x, y + 1, z) || plan.get(x, y, z).contains("froglight")
                 || plan.get(x, y, z).contains("sea_lantern") || g.n2.get(x / 7.0, y / 7.0, z / 7.0) < 0.1) continue;
             if (isFloorBlock(plan.get(x, y, z)) || !g.paletteRock(plan.get(x, y, z))) continue;
-            plan.set(x, y, z, CaveGen.mc(pal.wallMoss()));
+            plan.set(x, y, z, leafy(pal.wallMoss()));
         }
     }
 
@@ -367,6 +370,8 @@ final class CaveDress {
             if (!air(x, y, z) || !g.isRock(x, y - 1, z) || g.inZoneButPool(x, y, z) || nearHidden(x, z)) continue;
             if (plan.get(x, y - 1, z).contains("froglight") || plan.get(x, y - 1, z).contains("lantern")) continue;
             boolean reachable = reachable(x, y, z);
+            // Scratch (concepts v3): the garden plants every reachable floor cell by its own rules.
+            if (g.garden != null && (reachable || g.garden.paved[x][z]) && g.garden.plant(this, x, y, z)) continue;
             // Seep pools where the palette has a water glow: one sunk cell of water with the glow in it, off the routes.
             if (pal.poolGlow() != null && !g.nearRoute(x, z, 1) && Math.abs(g.n2.get(x / 5.0 + 9, y / 4.0, z / 5.0 + 9)) < 0.1
                 && g.n3.get(x / 14.0 + 3, z / 14.0) > 0 && seep(x, y, z)) continue;
@@ -421,8 +426,15 @@ final class CaveDress {
         return false;
     }
 
+    /** Scratch (round 5): a block name as placed, with leaves kept from decaying. */
+    static String leafy(String n) {
+        return CaveGen.mc(n) + (n.endsWith("_leaves") ? "[distance=7,persistent=true,waterlogged=false]" : "");
+    }
+
     String plant(String kind, int x, int y, int z) {
         return switch (kind) {
+            case "pink_petals", "wildflowers" -> "minecraft:" + kind + "[facing=" + new String[] {"north", "south", "east", "west"}[(int) (g.hash(x, y, z, 22) * 4)]
+                + ",flower_amount=" + (1 + (int) (g.hash(x, y, z, 23) * 4)) + "]";
             case "leaf_litter" -> "minecraft:leaf_litter[facing=" + new String[] {"north", "south", "east", "west"}[(int) (g.hash(x, y, z, 22) * 4)]
                 + ",segment_amount=" + (1 + (int) (g.hash(x, y, z, 23) * 4)) + "]";
             case "pale_moss_carpet" -> "minecraft:pale_moss_carpet";
@@ -436,13 +448,23 @@ final class CaveDress {
 
     void grove() {
         java.util.Random rng = new java.util.Random(Noise.mix(g.seed * 7 + 5));
-        int tall = 11 + rng.nextInt(6), made = 0;
+        int tall = g.garden != null && Garden.TREES >= 0 ? Garden.TREES : 11 + rng.nextInt(6), made = 0;
         for (int tries = 0; tries < 900 && made < tall; tries++) {
             int x = 3 + rng.nextInt(plan.w - 6), z = 3 + rng.nextInt(plan.d - 6);
             if (g.kind[x][z] != 1 || g.nearRoute(x, z, 3.5) || g.inZone(x, g.floor[x][z] + 1, z)) continue;
             int f = g.floor[x][z], top = g.highestFloorNear(x, z, 7);
             int stem = Math.max(top - f + 7, 7) + (int) (Math.pow(rng.nextDouble(), 1.6) * 8);
             int r = 1 + rng.nextInt(3);
+            // Scratch (concepts v4): garden trees vary more, from slim saplings to one or two broad crowns.
+            if (g.garden != null) { r = rng.nextDouble() < 0.25 ? 1 : 2 + rng.nextInt(2) + (rng.nextDouble() < 0.2 ? 1 : 0); stem += rng.nextInt(5) - 2; }
+            if (g.garden != null && Garden.GROWN_TREES) {
+                // Scratch (round 6): grown trees. Height and spread come from the seed; spread sets how far the crown reaches.
+                int spread = rng.nextDouble() < 0.3 ? 2 : 3 + rng.nextInt(3);
+                int height = Math.max(top - f + 9, 9) + (int) (Math.pow(rng.nextDouble(), 1.4) * 9) + spread;
+                if (!clearBox(x, z, 1, f + 1, f + Math.min(height, top - f + 6)) || !clearBox(x, z, spread + 2, top + 7, f + height + 4)) continue;
+                if (grownTree(x, f, z, height, spread, rng)) made++;
+                continue;
+            }
             if (!clearBox(x, z, r + 1, f + 1, f + stem + 3)) continue;
             mushroom(x, f, z, stem, r, rng, true);
             made++;
@@ -474,36 +496,225 @@ final class CaveDress {
     /** A mushroom on the floor at f: a stem, a domed cap of radius r, light under its rim, a tiny cap for r = 0. */
     void mushroom(int x, int f, int z, int stem, int r, java.util.Random rng, boolean tall) {
         String capName = pal.groveCaps().get(rng.nextInt(pal.groveCaps().size()));
-        String capBlock = CaveGen.mc(capName) + (capName.endsWith("_leaves") ? "[distance=7,persistent=true,waterlogged=false]" : "");
-        for (int y = f + 1; y <= f + stem; y++) plan.set(x, y, z, CaveGen.mc(pal.groveStem()));
+        String capBlock = leafy(capName);
+        // Scratch (concepts v4): in the garden a tree's crown follows the warmth where it stands, green, turning or red,
+        // its stem is a warm wood, and its roots flare out over the ground.
+        int crown = g.garden != null && tall ? g.garden.crown(x, z) : 0;
+        String red = g.garden != null ? leafy(Garden.RED_CROWN) : "minecraft:nether_wart_block";
+        String stemBlock = g.garden != null ? g.garden.stem(x, z, pal.groveStem()) : CaveGen.mc(pal.groveStem());
+        String warmStrands = g.garden == null ? "weeping_vines" : Garden.WARM_STRANDS.equals("none") ? null : Garden.WARM_STRANDS;
+        String strands = crown > 0 ? warmStrands : pal.groveStrands();
+        java.util.Set<String> caps = new java.util.HashSet<>(java.util.List.of(capBlock, red));
+        for (int y = f + 1; y <= f + stem; y++) plan.set(x, y, z, stemBlock);
+        if (g.garden != null && tall) for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int fx = x + d[0], fz = z + d[1];
+            if (g.hash(fx, f, fz, 84) < 0.6 && g.floor[fx][fz] == f && air(fx, f + 1, fz) && g.isRock(fx, f, fz) && !g.inZone(fx, f + 1, fz)) {
+                // A flare is a block a player can climb onto, so it only goes where stepping off it is a step, never a
+                // drop: every open neighbor must stand at least as high as this floor (exactly as high for a tall one).
+                int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+                for (int[] e : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int nx = fx + e[0], nz = fz + e[1];
+                    if (nx == x && nz == z) continue;
+                    if (g.kind[nx][nz] == 0) continue;
+                    if (Blocks.water(plan.get(nx, g.floor[nx][nz], nz)) || Blocks.water(plan.get(nx, g.floor[nx][nz] + 1, nz))) { low = Integer.MIN_VALUE; break; }
+                    low = Math.min(low, g.floor[nx][nz]); high = Math.max(high, g.floor[nx][nz]);
+                }
+                if (low < f) continue;
+                plan.set(fx, f + 1, fz, stemBlock);
+                if (g.hash(fx, f, fz, 85) < 0.35 && low == f && high == f && air(fx, f + 2, fz)) plan.set(fx, f + 2, fz, stemBlock);
+            }
+        }
         int cy = f + stem + 1;
         for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             int d2 = dx * dx + dz * dz;
             if (d2 > r * r + 1) continue;
-            plan.set(x + dx, cy, z + dz, capBlock);
+            boolean rimCell = d2 > (r - 1) * (r - 1);
+            plan.set(x + dx, cy, z + dz, crown == 2 || (crown == 1 && rimCell && g.hash(x + dx, cy, z + dz, 86) < 0.8) ? red : capBlock);
             boolean rimLight = tall && d2 >= 1 && (r == 1 || d2 > (r - 1) * (r - 1)) && g.hash(x + dx, f, z + dz, 13) < 0.75;
             if (rimLight && pal.groveStrands() == null) plan.set(x + dx, cy - 1, z + dz, CaveGen.mc(pal.groveLight())); // glowing gills
             else if (rimLight && g.hash(x + dx, f, z + dz, 12) < 0.9) {
                 // Light held inside the crown, seen only from below, with crown over it.
                 plan.set(x + dx, cy, z + dz, CaveGen.mc(pal.groveLight()));
-                plan.set(x + dx, cy + 1, z + dz, capBlock);
+                plan.set(x + dx, cy + 1, z + dz, crown == 2 ? red : capBlock);
             }
         }
-        if (r >= 1) plan.set(x, cy + 1, z, capBlock);
-        if (r >= 2) for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) plan.set(x + d[0], cy + 1, z + d[1], capBlock);
+        String topBlock = crown == 2 ? red : capBlock;
+        if (r >= 1) plan.set(x, cy + 1, z, topBlock);
+        if (r >= 2) for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) plan.set(x + d[0], cy + 1, z + d[1], topBlock);
         // Strands from the rim where the palette has them: a small willow, not a mushroom.
-        if (pal.groveStrands() != null && tall) for (int dx = -r - 1; dx <= r + 1; dx++) for (int dz = -r - 1; dz <= r + 1; dz++) {
+        if (strands != null && tall) for (int dx = -r - 1; dx <= r + 1; dx++) for (int dz = -r - 1; dz <= r + 1; dz++) {
             int xx = x + dx, zz = z + dz;
             if (!air(xx, cy, zz)) continue;
             boolean rim = false;
-            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (plan.get(xx + d[0], cy, zz + d[1]).equals(capBlock)) rim = true;
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (caps.contains(plan.get(xx + d[0], cy, zz + d[1]))) rim = true;
             if (!rim || g.hash(xx, cy, zz, 24) > 0.7) continue;
-            plan.set(xx, cy, zz, capBlock); // the rim droops one lower
+            plan.set(xx, cy, zz, crown >= 1 ? red : capBlock); // the rim droops one lower
             int len = Math.min(cy - 1 - (f + 4), 2 + (int) (g.hash(xx, cy, zz, 25) * (stem - 3)));
-            if (len >= 1) strand(xx, cy - 1, zz, len, pal.groveStrands(), 0.5);
+            if (len >= 1) strand(xx, cy - 1, zz, len, crown == 1 && g.hash(xx, cy, zz, 87) < 0.5 ? pal.groveStrands() : strands, 0.5);
         }
         if (!tall && stem >= 2 && pal.groveStrands() == null) plan.set(x, f + stem, z, CaveGen.mc(pal.groveLight())); // glowing inside the stem's top
         plan.breathe.add(new int[] {x, cy - 2, z});
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Scratch (round 6): grown trees. A trunk that leans and tapers, roots that flare over the ground, branches that
+    // rise and fork, and a crown of ragged overlapping lobes, darker underneath and warmer or paler on top, with light
+    // held inside. Below seven over the highest floor near it, a tree is trunk and roots only, so nothing is climbable.
+
+    boolean grownTree(int x, int f, int z, int height, int spread, java.util.Random rng) {
+        int crown = g.garden.crown(x, z);
+        List<String> caps = pal.groveCaps();
+        String capA = leafy(caps.get(0)), capB = leafy(caps.get(caps.size() - 1)), red = leafy(Garden.RED_CROWN);
+        String bark = g.garden.stem(x, z, pal.groveStem());
+        String warmStrands = Garden.WARM_STRANDS.equals("none") ? null : Garden.WARM_STRANDS;
+        String strands = crown > 0 && warmStrands != null ? warmStrands : pal.groveStrands();
+        int top = g.highestFloorNear(x, z, 7), safe = Math.max(top + 7, f + 7), crownY = f + height;
+        boolean thick = spread >= 4;
+        if (thick) for (int[] d : new int[][] {{1, 0}, {0, 1}, {1, 1}}) {
+            int fx = x + d[0], fz = z + d[1];
+            if (g.kind[fx][fz] != 1 || g.floor[fx][fz] > f || g.floor[fx][fz] < f - 1 || g.nearRoute(fx, fz, 3)) thick = false;
+        }
+        // The trunk: straight to just under the safe height, then leaning away, a little more each block.
+        double lean = rng.nextDouble() * Math.PI * 2, leanRate = 0.12 + 0.18 * rng.nextDouble();
+        int[] ox = new int[height + 2], oz = new int[height + 2];
+        for (int y = f + 1; y <= crownY; y++) {
+            double over = Math.max(0, y - (safe - 2));
+            int dx = (int) Math.round(Math.cos(lean) * over * leanRate), dz = (int) Math.round(Math.sin(lean) * over * leanRate);
+            ox[y - f] = dx; oz[y - f] = dz;
+            boolean wide = thick && y < f + height * 0.6;
+            for (int a = 0; a <= (wide ? 1 : 0); a++) for (int b = 0; b <= (wide ? 1 : 0); b++) {
+                int xx = x + dx + a, zz = z + dz + b;
+                if (y > safe - 2 && !treeCellOk(xx, y, zz, 0)) return y > safe + 2; // stop the climb where it meets rock
+                if (air(xx, y, zz) || Blocks.passable(plan.get(xx, y, zz))) plan.set(xx, y, zz, bark);
+            }
+        }
+        flares(x, f, z, bark, thick);
+        // Branches: evenly spread round the trunk with a jitter, each rising as it reaches out, some forking.
+        int count = 2 + spread / 2 + rng.nextInt(2);
+        double base = rng.nextDouble() * Math.PI * 2;
+        List<double[]> lobes = new ArrayList<>();
+        lobes.add(new double[] {x + ox[height], crownY + 1, z + oz[height], Math.max(2, spread * 0.8), 0});
+        for (int b = 0; b < count; b++) {
+            double ang = base + b * Math.PI * 2 / count + (rng.nextDouble() - 0.5) * 0.8;
+            int y0 = Math.max(safe, crownY - 2 - rng.nextInt(Math.max(1, Math.min(5, crownY - safe))));
+            double len = spread * (0.8 + 0.5 * rng.nextDouble()), rise = 0.3 + 0.35 * rng.nextDouble();
+            double[] end = branch(x + ox[y0 - f], y0, z + oz[y0 - f], ang, len, rise, bark);
+            if (end == null) continue;
+            lobes.add(new double[] {end[0], end[1] + 1, end[2], Math.max(1.6, spread * (0.55 + 0.25 * rng.nextDouble())), b + 1});
+            if (spread >= 3 && rng.nextDouble() < 0.6) {
+                double[] mid = {x + ox[y0 - f] + Math.cos(ang) * len * 0.55, y0 + len * 0.55 * rise, z + oz[y0 - f] + Math.sin(ang) * len * 0.55};
+                double side = rng.nextDouble() < 0.5 ? -0.7 : 0.7;
+                double[] twig = branch(mid[0], (int) Math.round(mid[1]), mid[2], ang + side, len * 0.5, rise + 0.15, bark);
+                if (twig != null) lobes.add(new double[] {twig[0], twig[1] + 1, twig[2], Math.max(1.4, spread * 0.45), b + 10});
+            }
+        }
+        // The crown: each lobe an ellipsoid, flatter underneath, its edge broken by noise. Tone follows height in the
+        // lobe and the warmth where the tree stands: dark below, the warm or pale tone on top.
+        List<int[]> under = new ArrayList<>();
+        for (double[] l : lobes) {
+            double rx = l[3], ry = Math.max(1.5, l[3] * 0.6);
+            boolean redLobe = crown == 2 || (crown == 1 && g.hash((int) l[0], (int) l[1], (int) l[2], 90) < 0.5);
+            for (int xx = (int) Math.floor(l[0] - rx - 1); xx <= l[0] + rx + 1; xx++)
+                for (int zz = (int) Math.floor(l[2] - rx - 1); zz <= l[2] + rx + 1; zz++)
+                    for (int y = (int) Math.floor(l[1] - ry - 1); y <= l[1] + ry + 1; y++) {
+                        double dy = y - l[1], ey = dy < 0 ? ry * 0.7 : ry;
+                        double v = ((xx - l[0]) * (xx - l[0]) + (zz - l[2]) * (zz - l[2])) / (rx * rx) + dy * dy / (ey * ey);
+                        v += 0.32 * g.n1.get(xx / 2.2 + 31, y / 2.2, zz / 2.2 - 17);
+                        if (v > 1 || !air(xx, y, zz) || !treeCellOk(xx, y, zz, 6)) continue;
+                        double t = dy / ry + 0.35 * g.n2.get(xx / 3.0 + 5, y / 3.0, zz / 3.0 + 5);
+                        String tone = redLobe ? (t > -0.45 ? red : capA) : (t > 0.3 ? capB : capA);
+                        plan.set(xx, y, zz, tone);
+                    }
+            // Light held in the lobe's heart and in its underside, seen from below through the leaves.
+            int lx = (int) Math.round(l[0]), ly = (int) Math.round(l[1]), lz = (int) Math.round(l[2]);
+            if (rx >= 2 && leaves(lx, ly, lz)) plan.set(lx, ly, lz, CaveGen.mc(pal.groveLight()));
+            for (int xx = (int) Math.floor(l[0] - rx); xx <= l[0] + rx; xx++) for (int zz = (int) Math.floor(l[2] - rx); zz <= l[2] + rx; zz++)
+                for (int y = (int) Math.floor(l[1] - ry); y <= l[1]; y++)
+                    if (leaves(xx, y, zz) && air(xx, y - 1, zz)) { under.add(new int[] {xx, y, zz}); break; }
+        }
+        for (int[] u : under) {
+            double h = g.hash(u[0], u[1], u[2], 91);
+            int floorNear = g.highestFloorNear(u[0], u[2], 1);
+            if (h < 0.08 && u[1] - 1 >= floorNear + 5) plan.set(u[0], u[1], u[2], CaveGen.mc(pal.groveLight()));
+            else if (h < 0.3 && strands != null) {
+                int len = Math.min(u[1] - 1 - (floorNear + 4), 1 + (int) (g.hash(u[0], u[1], u[2], 92) * 4));
+                if (len >= 1) { strand(u[0], u[1] - 1, u[2], len, strands, 0.5); curtains++; }
+            }
+        }
+        // One warm lantern hangs under a branch on about half the trees, in place of the old lantern posts.
+        if (Garden.TREE_LANTERNS && rng.nextDouble() < 0.6) for (int[] u : under) {
+            int floorNear = g.highestFloorNear(u[0], u[2], 1);
+            if (u[1] - 1 >= floorNear + 5 && air(u[0], u[1] - 1, u[2]) && !g.inZone(u[0], u[1] - 1, u[2]) && g.hash(u[0], u[1], u[2], 93) < 0.2) {
+                plan.set(u[0], u[1] - 1, u[2], CaveGen.mc(Garden.LAMPS.get(0)) + "[hanging=true,waterlogged=false]");
+                break;
+            }
+        }
+        plan.breathe.add(new int[] {x, crownY - 1, z});
+        return true;
+    }
+
+    /** A branch from (x, y, z): out along ang, rising, as single bark blocks; null if it met rock or went too low. */
+    double[] branch(double x, int y, double z, double ang, double len, double rise, String bark) {
+        double px = x, py = y, pz = z;
+        int lx = Integer.MIN_VALUE, ly = 0, lz = 0;
+        for (double s = 0.8; s <= len; s += 0.8) {
+            px = x + Math.cos(ang) * s; pz = z + Math.sin(ang) * s; py = y + s * rise;
+            int bx = (int) Math.round(px), by = (int) Math.round(py), bz = (int) Math.round(pz);
+            if (bx == lx && by == ly && bz == lz) continue;
+            if (!treeCellOk(bx, by, bz, 6)) return lx == Integer.MIN_VALUE ? null : new double[] {lx, ly, lz};
+            if (!air(bx, by, bz) && !plan.get(bx, by, bz).equals(bark)) return lx == Integer.MIN_VALUE ? null : new double[] {lx, ly, lz};
+            plan.set(bx, by, bz, bark);
+            lx = bx; ly = by; lz = bz;
+        }
+        return lx == Integer.MIN_VALUE ? null : new double[] {lx, ly, lz};
+    }
+
+    /** True where a tree may put a block: in bounds, out of every clear zone and gate box, off the hidden side, and at
+     *  least minOver above the highest floor next to it. */
+    boolean treeCellOk(int x, int y, int z, int minOver) {
+        if (x < 2 || z < 2 || y < 2 || x >= plan.w - 2 || z >= plan.d - 2 || y >= plan.h - 2) return false;
+        if (g.inZone(x, y, z) || g.inGateBox(x, y, z) || plan.isProtected(x, y, z)) return false;
+        return minOver <= 0 || y >= g.highestFloorNear(x, z, 1) + minOver;
+    }
+
+    boolean leaves(int x, int y, int z) {
+        String n = Blocks.name(plan.get(x, y, z));
+        return n.endsWith("_leaves") || n.endsWith("wart_block");
+    }
+
+    /** Root flares round a trunk, one or two high, only where stepping off them is a step and never a drop. */
+    void flares(int x, int f, int z, String stemBlock, boolean thick) {
+        java.util.Set<Long> foot = new java.util.HashSet<>();
+        for (int a = 0; a <= (thick ? 1 : 0); a++) for (int b = 0; b <= (thick ? 1 : 0); b++) foot.add(CaveGen.key(x + a, z + b));
+        java.util.Set<Long> tall = new java.util.HashSet<>();
+        for (long k : foot) {
+            int tx = (int) (k >> 16), tz = (int) (k & 0xFFFF);
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int fx = tx + d[0], fz = tz + d[1];
+                if (foot.contains(CaveGen.key(fx, fz))) continue;
+                if (g.hash(fx, f, fz, 84) >= (thick ? 0.8 : 0.6) || g.floor[fx][fz] != f || !air(fx, f + 1, fz) || !g.isRock(fx, f, fz) || g.inZone(fx, f + 1, fz)) continue;
+                int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+                for (int[] e : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int nx = fx + e[0], nz = fz + e[1];
+                    if (foot.contains(CaveGen.key(nx, nz)) || g.kind[nx][nz] == 0) continue;
+                    if (Blocks.water(plan.get(nx, g.floor[nx][nz], nz)) || Blocks.water(plan.get(nx, g.floor[nx][nz] + 1, nz))) { low = Integer.MIN_VALUE; break; }
+                    low = Math.min(low, g.floor[nx][nz]); high = Math.max(high, g.floor[nx][nz]);
+                }
+                if (low < f) continue;
+                plan.set(fx, f + 1, fz, stemBlock);
+                if (g.hash(fx, f, fz, 85) < (thick ? 0.5 : 0.35) && low == f && high == f && air(fx, f + 2, fz)) {
+                    plan.set(fx, f + 2, fz, stemBlock); tall.add(CaveGen.key(fx, fz));
+                }
+            }
+        }
+        // A two-high flare beside anything one high is a stair onto it, with a drop on the far side. Trim it to one.
+        for (long k : tall) {
+            int fx = (int) (k >> 16), fz = (int) (k & 0xFFFF);
+            for (int[] e : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int nx = fx + e[0], nz = fz + e[1];
+                if (!air(nx, f + 1, nz) && air(nx, f + 2, nz)) { plan.set(fx, f + 2, fz, Blocks.AIR); break; }
+            }
+        }
     }
 
     static double share(Map<String, Double> w, String k) {

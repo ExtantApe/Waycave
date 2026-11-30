@@ -59,6 +59,8 @@ class CavePreviewTest {
             Set<String> a = Census.of(plan(seed, all.get(0))).blocks(), b = Census.of(plan(seed, all.get(1))).blocks();
             Set<String> both = new java.util.TreeSet<>(a);
             both.retainAll(b);
+            // The map wall keeps one legend in every cave, so a player who reads one map can read them all.
+            both.removeAll(CaveGen.MAP_LEGEND);
             assertEquals(Set.of(), both, seed + ": both palettes use these");
         }
     }

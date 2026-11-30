@@ -43,12 +43,17 @@ public record Palette(String id, String label,
         "cyan_terracotta", "sandstone", "smooth_sandstone", "red_sandstone", "smooth_red_sandstone", "snow_block",
         "mud_bricks", "bone_block", "nether_wart_block", "warped_wart_block", "mycelium", "podzol", "quartz_block",
         "red_mushroom_block", "brown_mushroom_block", "mushroom_stem", "crimson_hyphae", "stripped_crimson_hyphae",
-        "pale_oak_wood", "azalea_leaves", "flowering_azalea_leaves");
+        "pale_oak_wood", "mangrove_wood", "dark_oak_wood", "spruce_wood", "azalea_leaves", "flowering_azalea_leaves", "resin_block", "muddy_mangrove_roots", "honeycomb_block", "cherry_leaves",
+        // Scratch (round 5): new rock, wood and leaf blocks for the Waygrove palettes. None burns forever, falls, flows or hurts.
+        "warped_hyphae", "stripped_warped_hyphae", "bamboo_block", "stripped_bamboo_block", "jungle_wood", "cherry_wood", "acacia_wood",
+        "jungle_leaves", "mangrove_leaves", "end_stone_bricks", "red_nether_bricks", "resin_bricks", "polished_blackstone_bricks",
+        "bamboo_mosaic", "smooth_quartz");
     /** Lips: walls are 1.5 blocks high, so nobody jumps over one. */
     public static final Set<String> SAFE_LIP = Set.of("cobblestone_wall", "mossy_cobblestone_wall", "tuff_wall",
         "cobbled_deepslate_wall", "blackstone_wall", "andesite_wall", "diorite_wall", "granite_wall", "end_stone_brick_wall",
         "prismarine_wall", "red_sandstone_wall", "sandstone_wall", "mud_brick_wall", "polished_tuff_wall",
-        "polished_deepslate_wall", "polished_blackstone_wall");
+        "polished_deepslate_wall", "polished_blackstone_wall",
+        "resin_brick_wall", "red_nether_brick_wall", "polished_blackstone_brick_wall");
     /**
      * Plants and small decorations: no menu, damage or growth (random ticks are off in the preview). Bushes, carpets and
      * small plants are walked through or over; azaleas are solid, so they only go where nobody can reach.
@@ -56,7 +61,11 @@ public record Palette(String id, String label,
     public static final Set<String> SAFE_DECOR = Set.of("glow_lichen", "cave_vines", "sea_pickle", "amethyst_cluster",
         "spore_blossom", "hanging_roots", "weeping_vines", "pale_hanging_moss", "moss_carpet", "pale_moss_carpet", "fern",
         "short_grass", "small_dripleaf", "azalea", "flowering_azalea", "firefly_bush", "crimson_roots", "red_mushroom",
-        "brown_mushroom", "open_eyeblossom", "leaf_litter", "end_rod");
+        "brown_mushroom", "open_eyeblossom", "leaf_litter", "end_rod", "torchflower", "poppy", "orange_tulip", "red_tulip", "crimson_fungus", "short_dry_grass",
+        "large_fern", "tall_grass", "rose_bush", "bush",
+        // Scratch (round 5): new plants. All are walked through; none hurts, slows or climbs.
+        "warped_roots", "nether_sprouts", "warped_fungus", "pink_petals", "wildflowers", "lily_of_the_valley", "blue_orchid",
+        "cornflower", "allium", "azure_bluet", "oxeye_daisy", "dandelion", "peony", "lilac", "pitcher_plant", "dead_bush", "tall_dry_grass");
     /** Signature features a palette may name. */
     public static final Set<String> FEATURES = Set.of("willow", "maple");
     /** Color families the census knows; see {@link Census#family}. */

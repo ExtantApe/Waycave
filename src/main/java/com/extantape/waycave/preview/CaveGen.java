@@ -29,9 +29,12 @@ public final class CaveGen {
     final byte[][] kind = new byte[W][D];
     final List<double[]> pathPts = new ArrayList<>();   // x, z, radius kept clear
     final int[] bandEdges;
+    /** Scratch (concepts v3): the tended-garden floor, or null. */
+    final Garden garden;
 
     double cx, cz, radiusBase, veinScale;
     int depthLine = -99, ribbonFrom = 999;
+    double seamA = -999, seamB = -999;
     /** The crevice's mouth: walls round it stay unpocketed, so the rockfall meets plain rock. */
     int creviceX = -99, creviceZ = -99;
     double[] lobeA, lobeW, lobeR;
@@ -43,9 +46,10 @@ public final class CaveGen {
         this.plan = new CavePlan(w, h, d, seed, pal.id());
         rng = new Random(Noise.mix(seed));
         n1 = new Noise(seed); n2 = new Noise(seed * 31 + 7); n3 = new Noise(seed * 131 + 11); n4 = new Noise(seed * 977 + 3);
+        garden = Garden.ON ? new Garden(this) : null;
         bandEdges = new int[64];
         double width = 0;
-        for (int i = 0; i < bandEdges.length; i++) { width += (3 + rng.nextInt(7)) * pal.layerWidth(); bandEdges[i] = (int) Math.round(width); } // broad layers, calm at a distance
+        for (int i = 0; i < bandEdges.length; i++) { width += (5 + rng.nextInt(9)) * pal.layerWidth(); bandEdges[i] = (int) Math.round(width); } // broad layers, calm at a distance
     }
 
     public static CavePlan generate(long seed, Palette pal) {
@@ -75,7 +79,7 @@ public final class CaveGen {
             double dn = norm(x, z);
             if (dn >= 1) continue;
             kind[x][z] = 1;
-            double base = 2.5 + 2.5 * n1.fbm(x / 26.0, z / 26.0, 3);
+            double base = garden != null ? Garden.ground(this, x, z) : 2.5 + 2.5 * n1.fbm(x / 26.0, z / 26.0, 3);
             double wallness = clamp((dn - 0.5) / 0.4, 0, 1);
             double v = wallness * ledgeAmp * (0.55 + 0.45 * n2.fbm(x / 18.0, z / 18.0, 2));
             boolean ramp = n3.get(x / 14.0, z / 14.0) > 0.25;
@@ -83,8 +87,10 @@ public final class CaveGen {
             floor[x][z] = FB + (int) Math.round(Math.max(0, base) + t);
         }
         double R = radiusBase;
-        int[] spawn = {(int) Math.round(cx - 0.70 * R), (int) cz};
-        int[] gate = {(int) cx, (int) Math.round(cz - 0.66 * R)};
+        // Round 6: the same three anchors on every seed (spawn west, gate north, way on east), each turned a little.
+        double ja = (rng.nextDouble() - 0.5) * 0.5, js = (rng.nextDouble() - 0.5) * 0.4;
+        int[] spawn = {(int) Math.round(cx - 0.70 * R * Math.cos(js)), (int) Math.round(cz + 0.70 * R * Math.sin(js))};
+        int[] gate = {(int) Math.round(cx + 0.66 * R * Math.sin(ja)), (int) Math.round(cz - 0.66 * R * Math.cos(ja))};
         int[] mouth = {(int) Math.round(cx + 0.78 * R), (int) cz};
         int[] way = {(int) cx + rng.nextInt(9) - 4, (int) Math.round(cz + 0.42 * R)};
         double poolAng = rng.nextDouble() * Math.PI * 0.8 + Math.PI * 0.1;
@@ -95,7 +101,34 @@ public final class CaveGen {
         shapePath(spawn, gate[0], gate[1] + 3, fS, fG);
         shapePath(spawn, way[0], way[1], fS, fW);
         shapePath(way, mouth[0], mouth[1], fW, fM);
+        if (garden != null) {
+            // Water sits in the lowest dip a path can reach from the junction, clear of the other destinations and of
+            // the routes already laid, so its level plaza never cuts a step into one. Wide berth first, then a tighter one.
+            int best = Integer.MAX_VALUE;
+            for (double berth : new double[] {9.5, 7.5}) {
+                for (int x = 0; x < W; x++) for (int z = 0; z < D; z++) {
+                    if (kind[x][z] == 0 || norm(x, z) > 0.62) continue;
+                    double dw = Math.hypot(x - way[0], z - way[1]);
+                    if (Math.hypot(x - spawn[0], z - spawn[1]) < 18 || Math.hypot(x - gate[0], z - gate[1] - 3) < 18 || Math.hypot(x - mouth[0], z - mouth[1]) < 15) continue;
+                    if (!clearOfRoutes(x, z, berth)) continue;
+                    int fp = padHeight(new int[] {x, z});
+                    if (dw < 16 + 3 * Math.abs(fp - fW) || dw > 34) continue;
+                    int score = floor[x][z] * 100 + (int) dw;
+                    if (score < best) { best = score; pool[0] = x; pool[1] = z; }
+                }
+                if (best < Integer.MAX_VALUE) break;
+            }
+            fP = padHeight(pool);
+            plan.facts.put("junction at", way[0] + "," + way[1]);
+            plan.facts.put("pool at", pool[0] + "," + pool[1]);
+            plan.facts.put("pool clear of routes", best < Integer.MAX_VALUE ? "yes" : "no");
+        }
         if (Math.hypot(pool[0] - way[0], pool[1] - way[1]) > 15) shapePath(way, pool[0], pool[1], fW, fP);
+        if (garden != null) {
+            int[][] spots = {spawn, {gate[0], gate[1] + 3}, mouth, way, pool};
+            int[] radii = {8, 8, 5, 5, 6};
+            for (int i = 0; i < spots.length; i++) garden.accent(spots[i][0], spots[i][1], radii[i]);
+        }
         // The passage's first stretch is a route too, out past the cavern's east wall at the mouth's height.
         int eastEdge = mouth[0];
         for (int x = mouth[0]; x < W; x++) for (int z = (int) cz - 3; z <= cz + 3; z++) if (kind[x][z] == 1) eastEdge = Math.max(eastEdge, x);
@@ -105,6 +138,8 @@ public final class CaveGen {
         pad(mouth[0], mouth[1], 5, fM);
         pad(way[0], way[1], 5, fW);
         pad(pool[0], pool[1], 6, fP);
+        poolAt = pool.clone();
+        if (!Boolean.getBoolean("nolookout")) lookout(new int[][] {spawn, {gate[0], gate[1] + 3}, way, pool}, new int[] {fS, fG, fW, fP}, R);
 
         // Landmark and domes: the landmark stands under the highest dome, clear of every route.
         double[] lm = null;
@@ -148,6 +183,8 @@ public final class CaveGen {
         plan.facts.put("lowest floor", lowest);
         depthLine = lowest + 3;
         ribbonFrom = lowest + 20;
+        seamA = ribbonFrom + 20 + 9 + rng.nextInt(8);
+        seamB = rng.nextBoolean() ? seamA + 9 + rng.nextInt(6) : -999;
 
         // Connector, crevice and the second chamber.
         int bx = passage(mouth, fM);
@@ -158,9 +195,13 @@ public final class CaveGen {
         pool(pool, fP);
         placeGate(gate, fG);
         markers(spawn, fS, gate, fG, mouth, fM);
+        if (garden != null) garden.pave();
         Features.grow(this);
         new CaveDress(this).run();
+        raiseLipsBesideSlabs();
         breathers();
+        drawMap();
+        lookoutLamps();
         Light.fill(plan, plan.targets.get("spawn"), this::lightSpot);
         plan.breathe.removeIf(b -> !plan.get(b[0], b[1], b[2]).equals(Blocks.AIR));
         plan.facts.put("passage bend x", bx);
@@ -184,7 +225,11 @@ public final class CaveGen {
         for (int x = px - r - 2; x <= px + r + 2; x++) for (int z = pz - r - 2; z <= pz + r + 2; z++) {
             if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1) continue;
             double dist = Math.hypot(x - px, z - pz);
-            if (dist <= r) { floor[x][z] = f; kind[x][z] = (byte) Math.max(kind[x][z], 2); }
+            if (dist <= r) {
+                floor[x][z] = f; kind[x][z] = (byte) Math.max(kind[x][z], 2);
+                // A garden pad is a small paved plaza at its middle, with lawn round it.
+                if (garden != null && dist <= 3.2) { garden.paved[x][z] = true; garden.routeD[x][z] = Math.min(garden.routeD[x][z], dist); }
+            }
             else if (dist <= r + 1.6 && kind[x][z] != 0) floor[x][z] = Math.max(floor[x][z], f - 1);
         }
         pathPts.add(new double[] {px, pz, r});
@@ -198,12 +243,17 @@ public final class CaveGen {
     void shapePath(int[] from, int tx, int tz, int hStart, int hEnd) {
         double len = Math.hypot(tx - from[0], tz - from[1]);
         int n = Math.max(2, (int) Math.ceil(len));
-        double bend = (rng.nextDouble() - 0.5) * 0.3 * len;
+        double bend = (rng.nextDouble() - 0.5) * 0.3 * len, bend2 = 0;
+        if (garden != null) {
+            // A long S: one main bend and a smaller counter-bend, always the same way round for a given seed.
+            bend = (rng.nextDouble() < 0.5 ? -1 : 1) * (0.6 + 0.4 * rng.nextDouble()) * Garden.WIND * len;
+            bend2 = (rng.nextDouble() - 0.5) * 0.8 * Garden.WIND * len;
+        }
         double[][] pts = new double[n + 1][2];
         int[] hs = new int[n + 1];
         double nx = -(tz - from[1]) / len, nz = (tx - from[0]) / len;
         for (int i = 0; i <= n; i++) {
-            double t = i / (double) n, s = Math.sin(Math.PI * t) * bend;
+            double t = i / (double) n, s = Math.sin(Math.PI * t) * bend + Math.sin(2 * Math.PI * t) * bend2;
             pts[i][0] = from[0] + (tx - from[0]) * t + nx * s;
             pts[i][1] = from[1] + (tz - from[1]) * t + nz * s;
         }
@@ -223,14 +273,27 @@ public final class CaveGen {
             h = next; hs[i] = h;
         }
         for (int i = 0; i <= n; i++) pathPts.add(new double[] {pts[i][0], pts[i][1], 1.6});
-        // Path cells take the nearest sample's height; shoulders come up to within one step.
-        int minX = (int) Math.floor(Math.min(from[0], tx) - Math.abs(bend) - 5), maxX = (int) Math.ceil(Math.max(from[0], tx) + Math.abs(bend) + 5);
-        int minZ = (int) Math.floor(Math.min(from[1], tz) - Math.abs(bend) - 5), maxZ = (int) Math.ceil(Math.max(from[1], tz) + Math.abs(bend) + 5);
+        if (garden != null) { int m = n / 2 + (bend2 > 0 ? -n / 6 : n / 6); garden.accent(pts[m][0], pts[m][1], 0); }
+        // Path cells take the nearest sample's height; banks on both sides grade to within one step.
+        double reachOut = Math.abs(bend) + Math.abs(bend2) * 1.2;
+        int minX = (int) Math.floor(Math.min(from[0], tx) - reachOut - 5), maxX = (int) Math.ceil(Math.max(from[0], tx) + reachOut + 5);
+        int minZ = (int) Math.floor(Math.min(from[1], tz) - reachOut - 5), maxZ = (int) Math.ceil(Math.max(from[1], tz) + reachOut + 5);
         for (int x = Math.max(1, minX); x <= Math.min(W - 2, maxX); x++) for (int z = Math.max(1, minZ); z <= Math.min(D - 2, maxZ); z++) {
             double best = 1e9; int bi = -1;
             for (int i = 0; i <= n; i++) { double dd = Math.hypot(x - pts[i][0], z - pts[i][1]); if (dd < best) { best = dd; bi = i; } }
-            if (best <= 1.6) { floor[x][z] = hs[bi]; kind[x][z] = (byte) Math.max(kind[x][z], 2); }
-            else if (best <= 3.2 && kind[x][z] != 0) floor[x][z] = Math.max(floor[x][z], hs[bi] - 1);
+            if (best <= 1.6) {
+                floor[x][z] = hs[bi]; kind[x][z] = (byte) Math.max(kind[x][z], 2);
+                if (garden != null && kind[x][z] != 0) { garden.paved[x][z] = true; garden.routeD[x][z] = Math.min(garden.routeD[x][z], best); }
+            }
+            else if (best <= 6.4 && kind[x][z] == 1) { // banks only: earlier paths and pads keep their own heights
+                // Banks grade toward the path from both sides: one step at the edge, one more each ring out.
+                // Measured against every path height within reach of this cell, so a bank on the inside of a climbing
+                // bend sits within one step of the lowest path cell beside it as well as the nearest.
+                int slack = 1 + (int) ((best - 1.6) / 1.6), lo = hs[bi], hi = hs[bi];
+                for (int i = 0; i <= n; i++) if (Math.hypot(x - pts[i][0], z - pts[i][1]) <= best + 1.7) { lo = Math.min(lo, hs[i]); hi = Math.max(hi, hs[i]); }
+                int min = hi - slack, max = lo + slack;
+                floor[x][z] = min <= max ? clampI(floor[x][z], min, max) : (lo + hi) / 2;
+            }
         }
     }
 
@@ -277,6 +340,7 @@ public final class CaveGen {
         creviceX = bx + 4; creviceZ = zA - 9;
         tube(new double[][] {{mouth[0], zA}, {bx, zA}}, 1.5, fM, fM);
         tube(new double[][] {{bx, zA}, {bx, zA - 12}}, 1.5, fM, fM);
+        mapRoom(bx, zA, fM);
         int zc = zA - 9;
         for (int x = bx + 2; x <= bx + 9; x++) for (int z = zc; z <= zc + 1; z++) {
             kind[x][z] = 3; floor[x][z] = fM; ceil[x][z] = fM + HEAD;
@@ -322,6 +386,60 @@ public final class CaveGen {
             kind[x][z] = 4; floor[x][z] = f; ceil[x][z] = c;
             for (int y = 0; y < H; y++) if (y > f && y <= c) plan.set(x, y, z, Blocks.AIR);
         }
+        // Where the dome's rolling floor meets the tunnel, no step may be more than one: higher cells settle down.
+        int settled = 0;
+        for (boolean moved = true; moved; ) {
+            moved = false;
+            for (int x = bx; x < W - 1; x++) for (int z = 1; z < D - 1; z++) {
+                if (kind[x][z] != 3 && kind[x][z] != 4) continue;
+                int low = floor[x][z];
+                for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int k = kind[x + d[0]][z + d[1]];
+                    if (k == 3 || k == 4) low = Math.min(low, floor[x + d[0]][z + d[1]]);
+                }
+                if (floor[x][z] > low + 1) {
+                    for (int y = low + 2; y <= floor[x][z]; y++) plan.set(x, y, z, Blocks.AIR);
+                    floor[x][z] = low + 1; moved = true; settled++;
+                }
+            }
+        }
+        plan.facts.put("chamber cells settled", settled);
+        // Cavern ground that ends two or more above the tunnel beside it would be a drop into the tunnel. Those cells
+        // become rock to the ceiling, so the tunnel keeps a wall there.
+        int walled = 0;
+        for (int x = 1; x < W - 1; x++) for (int z = 1; z < D - 1; z++) {
+            if (kind[x][z] != 1) continue;
+            boolean high = false;
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int k = kind[x + d[0]][z + d[1]];
+                if ((k == 3 || k == 4) && floor[x][z] >= floor[x + d[0]][z + d[1]] + 2) high = true;
+            }
+            if (!high) continue;
+            for (int y = floor[x][z] + 1; y < H; y++) {
+                if (!plan.get(x, y, z).equals(Blocks.AIR)) break;
+                plan.set(x, y, z, CavePlan.VOID);
+            }
+            kind[x][z] = 0; walled++;
+        }
+        plan.facts.put("tunnel edges walled", walled);
+        // Wall pockets are cut four up from the tunnel floor beside them as it was then; where the floor later climbed,
+        // or a neighbouring stretch sits higher, a pocket can end up in reach. Refill any below four up from the highest
+        // tunnel floor beside it.
+        int refilled = 0;
+        for (int x = 1; x < W - 1; x++) for (int z = 1; z < D - 1; z++) {
+            if (x < 1 || kind[x][z] != 0) continue;
+            int hi = -1;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                int k = kind[x + dx][z + dz];
+                if (k == 3 || k == 4) hi = Math.max(hi, floor[x + dx][z + dz]);
+            }
+            if (hi < 0) continue;
+            for (int y = 1; y <= hi + 3; y++) if (plan.get(x, y, z).equals(Blocks.AIR)) { plan.set(x, y, z, CavePlan.VOID); refilled++; }
+            // Where the rock cell is open to the cavern above, a refill that stopped here would leave a ledge over the
+            // tunnel. Keep filling until the open air ends.
+            for (int y = hi + 4; y < H && plan.get(x, y, z).equals(Blocks.AIR); y++) { plan.set(x, y, z, CavePlan.VOID); refilled++; }
+        }
+        plan.facts.put("tunnel pockets refilled", refilled);
         plan.targets.put("chamber two", new int[] {(int) c2x, floor[(int) c2x][(int) c2z] + 1, (int) c2z});
         plan.facts.put("chamber two radius", Math.round(r2));
         return bx;
@@ -504,18 +622,19 @@ public final class CaveGen {
         double yy = y + warp + 20;
         if (!pal.depths().isEmpty() && y + 2.5 * n2.get(x / 9.0, z / 9.0) < depthLine && norm(x, z) < 1.05)
             return pal.depths().get(n4.get(x / 6.0, y / 4.0, z / 6.0) > 0.1 && pal.depths().size() > 1 ? 1 : 0);
-        if (pal.ribbon() != null && y > ribbonFrom && Math.abs(yy / 13.0 - Math.floor(yy / 13.0) - 0.5) < 0.045) return pal.ribbon();
+        // Round 6: one or two seams of the ribbon stone, set by the seed, instead of a stripe every thirteen blocks.
+        if (pal.ribbon() != null && y > ribbonFrom && (Math.abs(yy - seamA) < 0.6 || Math.abs(yy - seamB) < 0.45)) return pal.ribbon();
         int band = 0;
         while (band < bandEdges.length - 1 && bandEdges[band] < yy) band++;
         String s = pal.strata().get(band % pal.strata().size());
         int k = 0;
         for (var e : pal.patches().entrySet()) {
             double ps = pal.patchSize();
-            double v = n4.fbm(x / (13.0 * ps) + k * 101, y / (9.0 * ps), z / (13.0 * ps) + k * 57, 2);
+            double v = n4.fbm(x / (20.0 * ps) + k * 101, y / (12.0 * ps), z / (20.0 * ps) + k * 57, 2);
             if (v > 0.42 - e.getValue() * 1.6) return e.getKey();
             k++;
         }
-        if (Math.abs(n4.get(x / 6.0, y / 2.5, z / 6.0)) < 0.025) {
+        if (Math.abs(n4.get(x / 6.0, y / 2.5, z / 6.0)) < 0.025 && n2.get(x / 30.0, y / 20.0, z / 30.0) > 0.35) { // rare stones gather in a few places
             double hr = hash(x, y, z, 3), acc = 0;
             for (var e : pal.rare().entrySet()) { acc += e.getValue() * 25; if (hr < acc) return e.getKey(); }
         }
@@ -569,6 +688,28 @@ public final class CaveGen {
             count++;
         }
         plan.facts.put("lip blocks", count);
+    }
+
+    /**
+     * Path slabs go down after the lips, and a slab lifts its walker half a block, enough to hop onto a one-high lip.
+     * Any lip with a slab or higher floor beside it is raised to two high.
+     */
+    void raiseLipsBesideSlabs() {
+        int raised = 0;
+        for (int x = 1; x < W - 1; x++) for (int z = 1; z < D - 1; z++) {
+            if (kind[x][z] != 1 && kind[x][z] != 2) continue;
+            int f = floor[x][z];
+            String low = plan.get(x, f + 1, z);
+            if (!low.contains("_wall") || !plan.get(x, f + 2, z).equals(Blocks.AIR)) continue;
+            boolean step = false;
+            for (int dx = -1; dx <= 1 && !step; dx++) for (int dz = -1; dz <= 1 && !step; dz++) {
+                if ((dx == 0 && dz == 0) || kind[x + dx][z + dz] == 0) continue;
+                int nf = floor[x + dx][z + dz];
+                if (nf >= f + 1 || (nf == f && plan.get(x + dx, f + 1, z + dz).contains("_slab"))) step = true;
+            }
+            if (step) { plan.set(x, f + 2, z, low); raised++; }
+        }
+        plan.facts.put("lips raised beside slabs", raised);
     }
 
     String wall(boolean[][] lip, int x, int z, boolean low) {
@@ -631,14 +772,15 @@ public final class CaveGen {
 
     void placeGate(int[] gate, int f) {
         // Every world's gate gets its signature from the cave's seed; the preview's made-up world is called meadow.
-        GateDesign.Blueprint bp = GateDesign.build(GateDesign.deal(seed, List.of("meadow")).get("meadow"));
+        GateDesign.Signature sig = GateDesign.OVERRIDE != null ? GateDesign.OVERRIDE : GateDesign.deal(seed, List.of("meadow")).get("meadow");
+        GateDesign.Blueprint bp = GateDesign.build(sig);
         int gx = gate[0], gy = f + 1, gz = gate[1];
         for (int a = GateDesign.A0; a <= GateDesign.A1; a++) for (int v = GateDesign.V0; v <= GateDesign.V1; v++)
             for (int dd = GateDesign.D0; dd <= GateDesign.D1; dd++) plan.set(gx + a, gy + v, gz + dd, Blocks.AIR);
         for (GateDesign.Part p : bp.parts()) plan.set(gx + p.a(), gy + p.v(), gz + p.d(), p.data());
         plan.gate = new int[] {gx, gy, gz};
         plan.facts.put("gate signature", bp.signature().describe());
-        plan.labels.add(new CavePlan.Label(gx + 0.5, gy + GateDesign.LABEL_V, gz + 0.5, "<green>Meadow"));
+        plan.labels.add(new CavePlan.Label(gx + 0.5, gy + GateDesign.LABEL_V, gz + 0.5, "<green>" + Character.toUpperCase(sig.world().charAt(0)) + sig.world().substring(1)));
         // Clear in front (six), at the sides (three) and behind (six, so nothing hangs in view through the opening).
         plan.clearZones.add(new int[] {gx - 6, gy, gz - 7, gx + 6, gy + 12, gz + 7});
         plan.targets.put("gate", new int[] {gx, gy, gz + 3});
@@ -745,4 +887,224 @@ public final class CaveGen {
     static int clampI(int v, int a, int b) { return Math.max(a, Math.min(b, v)); }
 
     static double smooth(double t) { return t * t * (3 - 2 * t); }
+    // ---------------------------------------------------------------------------------------------------------------
+    // Round 6: the Lookout and the Map Room
+
+    int[] lookoutAt, poolAt, lookoutFrom;
+
+    /**
+     * A short spur from one of the pads to a raised shelf at the cavern's edge, looking back across it. The spur climbs no
+     * faster than the routes do and stays clear of every other route; the shelf's rim gets the cavern's usual lips.
+     */
+    /** A spur may leave a route only where the route is level for five blocks around, so the join has no step. */
+    boolean flatRoute(int x, int z) {
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            int xx = x + dx, zz = z + dz;
+            if (xx < 0 || zz < 0 || xx >= W || zz >= D || dx * dx + dz * dz > 25) continue;
+            if (kind[xx][zz] == 2 && floor[xx][zz] != floor[x][z]) return false;
+        }
+        return true;
+    }
+
+    void lookout(int[][] pads, int[] hs, double R) {
+        double start = rng.nextDouble() * Math.PI * 2;
+        java.util.Map<String, Integer> why = new java.util.TreeMap<>();
+        // Three passes: the preferred placement, then looser ones (shorter or longer spur, closer to the pads, a tighter
+        // berth past other paths) so every seed still gets a lookout. All three keep the same safety rules for the spur itself.
+        for (int pass = 0; pass < 3 && lookoutAt == null; pass++)
+        for (int i = 0; i < 48 && lookoutAt == null; i++) {
+            boolean loose = pass >= 1, widest = pass == 2;
+            double a = start + i * (Math.PI * 2 / 48);
+            double ca = Math.cos(a), sa = Math.sin(a);
+            if (ca > (widest ? 0.8 : 0.55)) continue; // the east side belongs to the passage mouth
+            // Off to one side of the loops: well away from the arrival, the gate and their views of each other.
+            boolean nearAnchor = false;
+            for (int k = 0; k < 2; k++) {
+                double ak = Math.atan2(pads[k][1] - cz, pads[k][0] - cx);
+                if (Math.abs(Math.atan2(Math.sin(a - ak), Math.cos(a - ak))) < (widest ? 0.4 : loose ? 0.5 : 0.75)) nearAnchor = true;
+            }
+            if (nearAnchor) continue;
+            for (double nr = 0.80; nr >= (widest ? 0.42 : loose ? 0.50 : 0.60) && lookoutAt == null; nr -= 0.04) {
+                double ra = radiusAt(a) * nr;
+                int lx = (int) Math.round(cx + ca * ra), lz = (int) Math.round(cz + sa * ra);
+                if (lx < 6 || lz < 6 || lx >= W - 6 || lz >= D - 6 || kind[lx][lz] == 0 || !clearOfRoutes(lx, lz, 4)) { why.merge("spot", 1, Integer::sum); continue; }
+                // Start from a pad or from a point on a route, whichever gives a spur about thirty long.
+                List<int[]> starts = new ArrayList<>();
+                for (int k = 0; k < pads.length; k++) starts.add(new int[] {pads[k][0], pads[k][1], hs[k], 1});
+                for (int k = 0; k < pathPts.size(); k += 3) {
+                    double[] q = pathPts.get(k);
+                    int qx = (int) Math.round(q[0]), qz = (int) Math.round(q[1]);
+                    if (q[2] < 3 && qx > 0 && qz > 0 && qx < W && qz < D && kind[qx][qz] == 2 && norm(qx, qz) < 0.8 && flatRoute(qx, qz)) starts.add(new int[] {qx, qz, floor[qx][qz], 0});
+                }
+                final int fx = lx, fz = lz;
+                starts.removeIf(st -> { double d = Math.hypot(fx - st[0], fz - st[1]); return widest ? d < 14 || d > 54 : loose ? d < 18 || d > 48 : d < 24 || d > 42; });
+                starts.sort((u, w) -> Double.compare(Math.abs(Math.hypot(fx - u[0], fz - u[1]) - 32), Math.abs(Math.hypot(fx - w[0], fz - w[1]) - 32)));
+                if (starts.isEmpty()) { why.merge("dist", 1, Integer::sum); continue; }
+                int local = 0;
+                for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) if (kind[lx + dx][lz + dz] != 0) local = Math.max(local, floor[lx + dx][lz + dz]);
+                int hL = -1;
+                for (int[] st : starts.subList(0, Math.min(widest ? starts.size() : loose ? 24 : 8, starts.size()))) {
+                    double best = Math.hypot(lx - st[0], lz - st[1]);
+                    boolean clear = true;
+                    for (double t = 0; t <= 1 && clear; t += 1.0 / best) {
+                        double px = st[0] + (lx - st[0]) * t, pz = st[1] + (lz - st[1]) * t;
+                        if (Math.hypot(px - st[0], pz - st[1]) < (widest ? 6 : loose ? 7 : 9)) continue;
+                        if (norm(px, pz) > 0.95) clear = false;
+                        for (int k = 0; k < pads.length && clear; k++) if (Math.hypot(px - pads[k][0], pz - pads[k][1]) < 12 && Math.hypot(pads[k][0] - st[0], pads[k][1] - st[1]) > 1) clear = false;
+                        if (clear) for (double[] q : pathPts) if (q[2] < 3 && Math.hypot(px - q[0], pz - q[1]) < (widest ? 3.2 : loose ? 3.6 : 4.5) && Math.hypot(q[0] - st[0], q[1] - st[1]) > (widest ? 6 : loose ? 7 : 9)) { clear = false; break; }
+                    }
+                    if (!clear) { why.merge("chord", 1, Integer::sum); continue; }
+                    int cap = st[2] + Math.max(0, ((int) best - 18) / 3);
+                    int h = Math.min(cap, Math.max(local, st[2] + 5));
+                    if (h < st[2] + 3) { why.merge("height", 1, Integer::sum); continue; }
+                    try { shapePath(new int[] {st[0], st[1]}, lx, lz, st[2], h); } catch (IllegalStateException e) { why.merge("path", 1, Integer::sum); continue; }
+                    hL = h;
+                    lookoutFrom = new int[] {st[0], st[1]};
+                    plan.facts.put("lookout above its start", h - st[2]);
+                    plan.facts.put("lookout starts from", (st[3] == 1 ? "a pad" : "a route") + " at " + st[0] + " " + st[1]);
+                    break;
+                }
+                if (hL < 0) continue;
+                pad(lx, lz, 3, hL);
+                if (garden != null) garden.accent(lx, lz, 3);
+                lookoutAt = new int[] {lx, hL, lz};
+                plan.targets.put("lookout", new int[] {lx, hL + 1, lz});
+                plan.facts.put("lookout at", lx + "," + lz);
+            }
+        }
+        if (lookoutAt == null) plan.facts.put("lookout", "none fitted " + why);
+    }
+
+    /**
+     * The Lookout stands out over the cavern, away from the walls and their nests, so it carries its own light: a few of the
+     * palette's nest lights set flush into the rim of its floor, where a player sees them on the way up.
+     */
+    void lookoutLamps() {
+        if (lookoutAt == null || pal.nests().isEmpty()) return;
+        int lx = lookoutAt[0], y = lookoutAt[1], lz = lookoutAt[2], set = 0;
+        double turn = hash(lx, y, lz, 41) * Math.PI * 2;
+        for (int i = 0; i < 4; i++) {
+            double a = turn + i * Math.PI / 2;
+            int x = (int) Math.round(lx + Math.cos(a) * 2.6), z = (int) Math.round(lz + Math.sin(a) * 2.6);
+            String was = plan.get(x, y, z);
+            if (was.contains("slab") || was.contains("stairs") || !isRock(x, y, z) || !plan.get(x, y + 1, z).equals(Blocks.AIR) || plan.isProtected(x, y, z)) continue;
+            plan.set(x, y, z, mc(Palette.pick(pal.nests(), hash(x, y, z, 42))));
+            set++;
+        }
+        // And along the spur up to it, one at a path edge every seven or so, alternating sides.
+        if (lookoutFrom != null) {
+            double len = Math.hypot(lx - lookoutFrom[0], lz - lookoutFrom[1]);
+            double ux = (lx - lookoutFrom[0]) / len, uz = (lz - lookoutFrom[1]) / len;
+            int side = hash(lx, 0, lz, 43) < 0.5 ? 1 : -1;
+            for (double t = 7; t < len - 5; t += 7, side = -side) {
+                int x = (int) Math.round(lookoutFrom[0] + ux * t - uz * side * 1.7), z = (int) Math.round(lookoutFrom[1] + uz * t + ux * side * 1.7);
+                if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1 || kind[x][z] == 0) continue;
+                int fy = floor[x][z];
+                String was = plan.get(x, fy, z);
+                if (was.contains("slab") || was.contains("stairs") || !isRock(x, fy, z) || !plan.get(x, fy + 1, z).equals(Blocks.AIR) || plan.isProtected(x, fy, z) || inZone(x, fy + 1, z)) continue;
+                plan.set(x, fy, z, mc(Palette.pick(pal.nests(), hash(x, fy, z, 44))));
+                set++;
+            }
+        }
+        plan.facts.put("lookout lamps", set);
+    }
+
+    int[] mapRoomBox; // x0, z0, x1, z1, floor, top
+    final List<String[]> mapCells = new ArrayList<>();
+
+    /**
+     * A vaulted room at the north end of the passage's second stretch, west of the crevice and so outside the protected
+     * side. Its north wall carries a map of the caverns, drawn later once everything else is in place.
+     */
+    void mapRoom(int bx, int zA, int fM) {
+        for (int shift = 0; shift <= 8; shift++) for (int west : new int[] {14, 11, 8}) {
+            int x0 = bx - west, x1 = bx + 3, z1 = zA - 14 - shift, z0 = z1 - 8;
+            if (x0 < 3 || z0 < 4) continue;
+            boolean ok = true;
+            for (int x = x0 - 3; x <= x1 + 3 && ok; x++) for (int z = z0 - 3; z <= z1 + 1 && ok; z++)
+                if (kind[x][z] != 0 && !(kind[x][z] == 3 && Math.abs(x - bx) <= 3)) ok = false;
+            if (!ok) continue;
+            if (shift > 0) tube(new double[][] {{bx, zA - 12}, {bx, z1 + 1}}, 1.5, fM, fM);
+            int top = fM + 11;
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+                // A barrel vault: full height down the middle, lower at the sides.
+                double e = Math.abs(x - (x0 + x1) / 2.0) / ((x1 - x0) / 2.0 + 0.5);
+                int c = fM + 7 + (int) Math.round(4 * Math.sqrt(Math.max(0, 1 - e * e)));
+                kind[x][z] = 3; floor[x][z] = fM; ceil[x][z] = c;
+                for (int y = fM + 1; y <= c; y++) plan.set(x, y, z, Blocks.AIR);
+            }
+            mapRoomBox = new int[] {x0, z0, x1, z1, fM, top};
+            plan.targets.put("map room", new int[] {(x0 + x1) / 2, fM + 1, z1 - 2});
+            plan.facts.put("map room", (x1 - x0 + 1) + " by " + (z1 - z0 + 1));
+            return;
+        }
+        plan.facts.put("map room", "none fitted");
+    }
+
+    /** Draws the map on the room's north wall and keeps the floor in front of it clear. Runs after all dressing. */
+    /** Blocks of the map wall and its lanterns. They are the same in every cave on purpose: one legend everywhere. */
+    public static final java.util.Set<String> MAP_LEGEND = java.util.Set.of("packed_mud", "moss_block", "polished_diorite", "prismarine",
+        "polished_blackstone_bricks", "stripped_bamboo_block", "red_nether_bricks", "resin_bricks", "pearlescent_froglight",
+        "verdant_froglight", "ochre_froglight", "lantern");
+
+    void drawMap() {
+        if (mapRoomBox == null) return;
+        int x0 = mapRoomBox[0], z0 = mapRoomBox[1], x1 = mapRoomBox[2], fM = mapRoomBox[4];
+        int wz = z0 - 1, mw = x1 - x0 - 1, mh = 7, mx0 = x0 + 1, my0 = fM + 2;
+        // What the map covers: everything open on the public side of the crevice.
+        int minX = W, maxX = 0, minZ = D, maxZ = 0;
+        for (int x = 0; x < W; x++) for (int z = 0; z < D; z++)
+            if (kind[x][z] != 0 && !plan.isProtected(x, fM, z)) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+        // One legend in every cave, so a player who has read one map can read them all (see MAP_LEGEND).
+        boolean warm = pal.id().contains("wart");
+        String rock = mc("packed_mud"), open = mc("moss_block"), path = mc("polished_diorite"), water = mc("prismarine"),
+            frame = mc(warm ? "polished_blackstone_bricks" : "stripped_bamboo_block"),
+            gate = mc(warm ? "red_nether_bricks" : "resin_bricks"), spawnC = mc("pearlescent_froglight"),
+            look = mc("verdant_froglight"), here = mc("ochre_froglight");
+        int[][] special = {plan.targets.get("gate"), plan.targets.get("spawn"), plan.targets.get("lookout"), plan.targets.get("map room")};
+        String[] specialC = {gate, spawnC, look, here};
+        int[] pool = poolAt == null ? null : new int[] {poolAt[0], 0, poolAt[1]};
+        mapCells.clear();
+        for (int i = -1; i <= mw; i++) for (int j = -1; j <= mh; j++) {
+            int x = mx0 + i, y = my0 + j;
+            String c;
+            if (i < 0 || j < 0 || i == mw || j == mh) c = frame;
+            else {
+                // Pixel (i, j) covers a patch of the caverns; north is up, east to the right, as the viewer faces north.
+                double sx0 = minX + (maxX - minX + 1) * i / (double) mw, sx1 = minX + (maxX - minX + 1) * (i + 1) / (double) mw;
+                double sz1 = maxZ + 1 - (maxZ - minZ + 1) * j / (double) mh, sz0 = maxZ + 1 - (maxZ - minZ + 1) * (j + 1) / (double) mh;
+                int total = 0, cave = 0, route = 0;
+                c = null;
+                for (int k = 0; k < special.length && c == null; k++) if (special[k] != null && special[k][0] >= sx0 && special[k][0] < sx1 && special[k][2] >= sz0 && special[k][2] < sz1) c = specialC[k];
+                if (c == null && pool != null && pool[0] >= sx0 && pool[0] < sx1 && pool[2] >= sz0 && pool[2] < sz1) c = water;
+                if (c == null) {
+                    for (int sx = (int) Math.floor(sx0); sx < sx1; sx++) for (int sz = (int) Math.floor(sz0); sz < sz1; sz++) {
+                        if (sx < 0 || sz < 0 || sx >= W || sz >= D) continue;
+                        total++;
+                        if (kind[sx][sz] == 0 || plan.isProtected(sx, fM, sz)) continue;
+                        cave++;
+                        if (kind[sx][sz] == 2 || kind[sx][sz] == 3) route++;
+                    }
+                    c = cave * 3 < total ? rock : route * 4 >= cave ? path : open;
+                }
+            }
+            mapCells.add(new String[] {String.valueOf(x), String.valueOf(y), c});
+        }
+        for (String[] m : mapCells) plan.set(Integer.parseInt(m[0]), Integer.parseInt(m[1]), wz, m[2]);
+        // The floor in front of the map stays open: nothing hanging, nothing planted.
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z0 + 2; z++) for (int y = fM + 1; y <= ceil[x][z]; y++) {
+            String b = plan.get(x, y, z);
+            if (!b.equals(Blocks.AIR) && (Blocks.passable(b) || Blocks.name(b).equals("pointed_dripstone"))) plan.set(x, y, z, Blocks.AIR);
+        }
+        plan.clearZones.add(new int[] {x0, fM + 1, z0, x1, fM + 9, z0 + 2});
+        int lx = (x0 + x1) / 2;
+        for (int x : new int[] {x0 + 2, x1 - 2}) {
+            int c = ceil[x][z0 + 4];
+            plan.set(x, c, z0 + 4, mc("lantern") + "[hanging=true,waterlogged=false]");
+        }
+        plan.labels.add(new CavePlan.Label(lx + 0.5, my0 + mh + 1.6, z0 + 0.6, "Map of the caverns"));
+        plan.labels.add(new CavePlan.Label(lx + 0.5, fM + 1.4, z0 + 3.5, "The gold light shows where you are"));
+        plan.facts.put("map", mw + " by " + mh + " on the north wall");
+    }
+
 }

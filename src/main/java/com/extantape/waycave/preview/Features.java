@@ -19,7 +19,7 @@ import java.util.Random;
  * Maple: a dark red trunk that twists as it rises, carrying tiers of fiery leaf clusters that narrow toward the top
  * (the Ember Bloom idea kept inside it: each tier glows from underneath, and embers drift from it in the game).
  */
-final class Features {
+public final class Features {
     private Features() {}
 
     record Site(int x, int z, int f, int top) {}
@@ -42,20 +42,38 @@ final class Features {
         double lx = Double.parseDouble(lm[0]), lz = Double.parseDouble(lm[1]);
         Site best = null;
         double bestScore = -1;
+        int[] why = new int[5];
+        // First the preferred band, sampled; if nothing fits, every cell of the floor in turn, with a tighter (still
+        // clear) berth from routes and the landmark. The scan is exhaustive, so a cave with any room left always gets one.
         for (int tries = 0; tries < 1500; tries++) {
             double a = rng.nextDouble() * Math.PI * 2, r = (0.15 + rng.nextDouble() * 0.6) * g.radiusBase;
             int x = (int) Math.round(g.cx + Math.cos(a) * r), z = (int) Math.round(g.cz + Math.sin(a) * r);
-            if (x < 3 || z < 3 || x >= CaveGen.W - 3 || z >= CaveGen.D - 3 || g.kind[x][z] != 1) continue;
-            if (!g.clearOfRoutes(x, z, tr + 3.5) || Math.hypot(x - lx, z - lz) < spread * 0.5 + 8) continue;
-            int f = g.floor[x][z], top = g.highestFloorNear(x, z, spread + 4);
-            if (g.ceil[x][z] < Math.max(f + height, top + 9 + height / 3)) continue;
-            if (!trunkRoom(g, x, z, tr, f)) continue;
-            // Prefer a spot with height to spare, seen from the paths but not on them.
-            double score = g.ceil[x][z] - f - height + rng.nextDouble() * 6;
-            if (score > bestScore) { bestScore = score; best = new Site(x, z, f, top); }
+            Site s = trySite(g, x, z, tr, spread, height, lx, lz, false, why);
+            if (s != null) {
+                double score = g.ceil[x][z] - s.f() - height + rng.nextDouble() * 6;
+                if (score > bestScore) { bestScore = score; best = s; }
+            }
             if (tries > 300 && best != null) break;
         }
+        if (best == null) for (int x = 3; x < CaveGen.W - 3; x++) for (int z = 3; z < CaveGen.D - 3; z++) {
+            Site s = trySite(g, x, z, tr, spread, height, lx, lz, true, why);
+            if (s == null) continue;
+            // Prefer height to spare, then the middle of the floor over its edges.
+            double score = g.ceil[x][z] - s.f() - height - 6 * g.norm(x, z) + g.hash(x, 0, z, 61) * 2;
+            if (score > bestScore) { bestScore = score; best = s; }
+        }
+        if (best == null) g.plan.facts.put("signature rejects", "kind=" + why[0] + " routes=" + why[1] + " ceiling=" + why[2] + " trunk=" + why[3] + " landmark=" + why[4]);
         return best;
+    }
+
+    static Site trySite(CaveGen g, int x, int z, double tr, double spread, int height, double lx, double lz, boolean wide, int[] why) {
+        if (x < 3 || z < 3 || x >= CaveGen.W - 3 || z >= CaveGen.D - 3 || g.kind[x][z] != 1) { why[0]++; return null; }
+        if (!g.clearOfRoutes(x, z, tr + (wide ? 1.5 : 3.5))) { why[1]++; return null; }
+        if (Math.hypot(x - lx, z - lz) < spread * 0.5 + (wide ? 4 : 8)) { why[4]++; return null; }
+        int f = g.floor[x][z], top = g.highestFloorNear(x, z, spread + 4);
+        if (g.ceil[x][z] < Math.max(f + height, top + 9 + height / 3)) { why[2]++; return null; }
+        if (!trunkRoom(g, x, z, tr, f)) { why[3]++; return null; }
+        return new Site(x, z, f, top);
     }
 
     static boolean trunkRoom(CaveGen g, int x, int z, double tr, int f) {
@@ -74,11 +92,25 @@ final class Features {
         if (!p.in(x, y, z) || !p.get(x, y, z).equals(Blocks.AIR) || g.inZone(x, y, z) || g.inGateBox(x, y, z)) return false;
         if (x < 1 || z < 1 || x >= CaveGen.W - 1 || z >= CaveGen.D - 1 || y < g.highestFloorNear(x, z, 2) + 8) return false;
         if (p.isProtected(x, y, z)) return false;
+        // Nothing of a signature tree reaches into the passage tunnel or chamber two, or the cell beside them.
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            int k = g.kind[x + dx][z + dz];
+            if (k == 3 || k == 4) return false;
+        }
         p.set(x, y, z, data);
         return true;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+
+    // Scratch overrides for concept renders (not in the plugin).
+    public static String W_BARK = "minecraft:pale_oak_wood[axis=y]", W_LIGHT_A = "minecraft:pearlescent_froglight",
+        W_LIGHT_B = "minecraft:verdant_froglight", W_LEAF_A = "minecraft:azalea_leaves[distance=7,persistent=true,waterlogged=false]",
+        W_LEAF_B = "minecraft:flowering_azalea_leaves[distance=7,persistent=true,waterlogged=false]", W_TOP_A = "minecraft:moss_block",
+        W_TOP_B = "minecraft:pale_moss_block", W_STRAND = "pale_hanging_moss";
+    public static double W_BERRY = 0.35;
+    public static String M_BARK = "minecraft:crimson_hyphae[axis=y]", M_KNOT = "minecraft:ochre_froglight",
+        M_LIGHT = "minecraft:shroomlight", M_LEAF = "minecraft:nether_wart_block", M_TOP = "minecraft:red_mushroom_block";
 
     static boolean willow(CaveGen g, Random rng) {
         double crownR = 6 + rng.nextDouble() * 4.5, tr = 1.2 + rng.nextDouble() * 0.9;
@@ -89,7 +121,7 @@ final class Features {
         int crownBase = Math.max(f + 13, s.top() + 9) + rng.nextInt(4);
         int crownTop = Math.min(g.ceil[s.x()][s.z()] - 2, crownBase + 5 + rng.nextInt(4));
         double leanX = (rng.nextDouble() - 0.5) * 0.35, leanZ = (rng.nextDouble() - 0.5) * 0.35;
-        String bark = "minecraft:pale_oak_wood[axis=y]";
+        String bark = W_BARK;
         // Trunk: straight to seven over the floors near it, then leaning gently, swelling where it opens into the crown.
         double tx = s.x(), tz = s.z();
         for (int y = f + 1; y <= crownBase + 1; y++) {
@@ -129,10 +161,10 @@ final class Features {
             boolean any = false;
             for (int y = lo; y <= hi; y++) {
                 double h = g.hash(x, y, z, 30);
-                String b = y == lo && h < 0.16 ? (h < 0.05 ? "minecraft:pearlescent_froglight" : "minecraft:verdant_froglight")
-                    : h < 0.5 ? "minecraft:azalea_leaves[distance=7,persistent=true,waterlogged=false]"
-                    : h < 0.58 ? "minecraft:flowering_azalea_leaves[distance=7,persistent=true,waterlogged=false]"
-                    : h < 0.8 ? "minecraft:moss_block" : "minecraft:pale_moss_block";
+                String b = y == lo && h < 0.16 ? (h < 0.05 ? W_LIGHT_A : W_LIGHT_B)
+                    : h < 0.5 ? W_LEAF_A
+                    : h < 0.58 ? W_LEAF_B
+                    : h < 0.8 ? W_TOP_A : W_TOP_B;
                 if (put(g, x, y, z, b)) any = true;
             }
             if (any) underside.add(new int[] {x, lo - 1, z, (int) Math.round(t * 100)});
@@ -147,13 +179,13 @@ final class Features {
             int room = y - (ground + 4);
             if (room < 1) continue;
             int len = (int) Math.round(room * (0.25 + 0.75 * t) * (0.55 + 0.45 * g.hash(x, y, z, 32)));
-            boolean berries = g.hash(x, y, z, 33) < 0.35;
+            boolean berries = g.hash(x, y, z, 33) < W_BERRY;
             for (int i = 0; i < len; i++) {
                 int yy = y - i;
                 if (!p.get(x, yy, z).equals(Blocks.AIR) || g.inZone(x, yy, z)) break;
                 boolean tip = i == len - 1 || !p.get(x, yy - 1, z).equals(Blocks.AIR);
                 p.set(x, yy, z, berries ? CaveDress.strandCell("cave_vines", tip, g.hash(x, yy, z, 34) < 0.55)
-                    : CaveDress.strandCell("pale_hanging_moss", tip, false));
+                    : CaveDress.strandCell(W_STRAND, tip, false));
                 if (tip) break;
             }
             strands++;
@@ -178,7 +210,7 @@ final class Features {
         int gap = 4 + rng.nextInt(2);
         int crown = Math.min(g.ceil[s.x()][s.z()] - 3, first + gap * (tiers - 1) + 3);
         double twist = 0.22 + rng.nextDouble() * 0.15, phase = rng.nextDouble() * Math.PI * 2;
-        String bark = "minecraft:crimson_hyphae[axis=y]";
+        String bark = M_BARK;
         double[] cxAt = new double[CaveGen.H], czAt = new double[CaveGen.H];
         // Trunk: straight low down, then a slow spiral as it rises.
         for (int y = f + 1; y <= crown; y++) {
@@ -199,7 +231,7 @@ final class Features {
             if (!p.get(x, y, z).equals(bark) || g.hash(x, y, z, 40) > 0.12) continue;
             int open = 0;
             for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}}) if (Blocks.passable(p.get(x + d[0], y + d[1], z + d[2]))) open++;
-            if (open == 1) p.set(x, y, z, "minecraft:ochre_froglight");
+            if (open == 1) p.set(x, y, z, M_KNOT);
         }
         // Tiers of fiery leaf clusters, each a ring of lobes turned a little from the one below, glowing underneath.
         int lobesMade = 0;
@@ -221,8 +253,8 @@ final class Features {
                         if (d > 1) continue;
                         double h = g.hash(x, y, z, 41);
                         boolean under = y <= ly - lr * 0.35;
-                        String b = under && h < 0.55 ? "minecraft:shroomlight" : h < 0.12 ? "minecraft:shroomlight"
-                            : h < 0.8 ? "minecraft:nether_wart_block" : "minecraft:red_mushroom_block";
+                        String b = under && h < 0.55 ? M_LIGHT : h < 0.12 ? M_LIGHT
+                            : h < 0.8 ? M_LEAF : M_TOP;
                         put(g, x, y, z, b);
                     }
                 lobesMade++;

@@ -145,6 +145,20 @@ public final class PlanRender {
             double lx = Double.parseDouble(at[0]) + 0.5, lz = Double.parseDouble(at[1]) + 0.5;
             Checks.Result r = Checks.reach(Checks.of(p), p.spawn, false, 1, p.h - 2);
             Checks.Stand best = null;
+            int peak0 = ((Number) p.facts.getOrDefault("peak above lowest floor", 40)).intValue();
+            if (com.extantape.waycave.preview.Garden.ON) {
+                // With a garden the highest stand is often a planted bank: pick a high spot with an open view instead.
+                double bestScore = -1e9;
+                for (Checks.Stand s : r.reached().values()) {
+                    double d = Math.hypot(s.x() - lx, s.z() - lz);
+                    if (d < 18 || d > 34 || s.x() >= p.protectedFromX - 8) continue;
+                    // scratch (round 5): also reward open space around the eye, so the view isn't taken from a nook under the rock.
+                    double score = s.sh() * 0.5 + airLine(s.x() + 0.5, s.sh() + 1.62, s.z() + 0.5, lx, s.sh() + peak0 * 0.2, lz) * 40
+                        + roomAround(s.x() + 0.5, s.sh() + 1.62, s.z() + 0.5) * 30;
+                    if (score > bestScore) { bestScore = score; best = s; }
+                }
+                if (best != null) return look(best.x() + 0.5, best.sh() + 1.62, best.z() + 0.5, lx, best.sh() + peak0 * 0.2, lz, 78);
+            }
             for (Checks.Stand s : r.reached().values()) {
                 double d = Math.hypot(s.x() - lx, s.z() - lz);
                 if (d < 18 || d > 34 || s.x() >= p.protectedFromX - 8) continue;
@@ -176,6 +190,28 @@ public final class PlanRender {
             return look(best.x() + 0.5, best.sh() + 1.62, best.z() + 0.5, sx, sy + 2, sz, 80);
         }
 
+        /** Share of the near half of a sight line that is plain air (plants count as blocking the view). */
+        double airLine(double x0, double y0, double z0, double x1, double y1, double z1) {
+            int steps = 40, open = 0;
+            for (int i = 1; i <= steps; i++) {
+                double t = i / (double) steps * 0.5;
+                String b = p.get((int) Math.floor(x0 + (x1 - x0) * t), (int) Math.floor(y0 + (y1 - y0) * t), (int) Math.floor(z0 + (z1 - z0) * t));
+                if (b.equals(Blocks.AIR) || Blocks.name(b).equals("light")) open++;
+            }
+            return open / (double) steps;
+        }
+
+        /** Share of short rays from the eye (sideways and up) that stay in open space for 5 blocks. */
+        double roomAround(double x, double y, double z) {
+            int open = 0, n = 0;
+            for (int k = 0; k < 12; k++) {
+                double ang = k * Math.PI / 6, up = k % 3 == 0 ? 0.8 : 0.15;
+                for (int i = 1; i <= 5; i++, n++)
+                    if (Blocks.passable(p.get((int) Math.floor(x + Math.sin(ang) * i), (int) Math.floor(y + up * i), (int) Math.floor(z + Math.cos(ang) * i)))) open++;
+            }
+            return open / (double) n;
+        }
+
         /** Share of a sight line that passes through open space. */
         double clearLine(double x0, double y0, double z0, double x1, double y1, double z1) {
             int steps = 40, open = 0;
@@ -193,6 +229,12 @@ public final class PlanRender {
             double bestScore = -1;
             for (Checks.Stand s : r.reached().values()) {
                 if (s.x() >= p.protectedFromX - 8 || (s.x() + s.z()) % 3 != 0) continue;
+                // With a garden, stand where a player walks: on the path, looking over the planting.
+                if (com.extantape.waycave.preview.Garden.ON) {
+                    String under = Blocks.name(p.get(s.x(), s.fy(), s.z())), below = Blocks.name(p.get(s.x(), s.fy() - 1, s.z()));
+                    java.util.Set<String> paved = java.util.Set.of(com.extantape.waycave.preview.Garden.PATH, com.extantape.waycave.preview.Garden.SLAB);
+                    if (!paved.contains(under) && !paved.contains(below)) continue;
+                }
                 // Out in the open, with a clear view toward the cavern's middle.
                 boolean open = true;
                 for (int dx = -3; dx <= 3 && open; dx++) for (int dz = -3; dz <= 3 && open; dz++)
@@ -426,7 +468,7 @@ public final class PlanRender {
             else boxes.add(new double[] {0, y0, 0, .5, y1, 1});
         } else if (n.endsWith("lantern")) boxes.add(data.contains("hanging=true") ? new double[] {.3125, .0625, .3125, .6875, .5625, .6875} : new double[] {.3125, 0, .3125, .6875, .5, .6875});
         else if (n.equals("water")) boxes.add(new double[] {0, 0, 0, 1, .875, 1});
-        else if (n.endsWith("_carpet") || n.equals("leaf_litter")) boxes.add(new double[] {0, 0, 0, 1, .0625, 1});
+        else if (n.endsWith("_carpet") || n.equals("leaf_litter") || n.equals("pink_petals") || n.equals("wildflowers") || n.equals("lily_pad")) boxes.add(new double[] {0, 0, 0, 1, .0625, 1});
         else boxes.add(new double[] {0, 0, 0, 1, 1, 1});
         Hit best = null;
         for (double[] bx : boxes) {
@@ -463,8 +505,14 @@ public final class PlanRender {
     static boolean cross(String n) {
         return n.equals("pale_hanging_moss") || n.equals("fern") || n.equals("short_grass") || n.equals("firefly_bush")
             || n.equals("crimson_roots") || n.equals("red_mushroom") || n.equals("brown_mushroom") || n.equals("open_eyeblossom")
+            || n.equals("large_fern") || n.equals("tall_grass") || n.equals("rose_bush") || n.equals("peony") || n.equals("bush")
+            || n.equals("torchflower") || n.equals("poppy") || n.equals("orange_tulip") || n.equals("red_tulip") || n.equals("crimson_fungus") || n.equals("short_dry_grass")
             || n.equals("small_dripleaf") || n.startsWith("cave_vines") || n.startsWith("weeping_vines") || n.equals("hanging_roots") || n.equals("pointed_dripstone")
-            || n.equals("sea_pickle") || n.equals("amethyst_cluster") || n.equals("iron_chain") || n.equals("end_rod") || n.equals("spore_blossom");
+            || n.equals("sea_pickle") || n.equals("amethyst_cluster") || n.equals("iron_chain") || n.equals("end_rod") || n.equals("spore_blossom")
+            // Scratch (round 5)
+            || n.equals("warped_roots") || n.equals("nether_sprouts") || n.equals("warped_fungus") || n.equals("blue_orchid") || n.equals("cornflower")
+            || n.equals("allium") || n.equals("azure_bluet") || n.equals("oxeye_daisy") || n.equals("dandelion") || n.equals("lily_of_the_valley")
+            || n.equals("lilac") || n.equals("pitcher_plant") || n.equals("dead_bush") || n.equals("tall_dry_grass");
     }
 
     static Hit crossHit(String data, int x, int y, int z, double ox, double oy, double oz, double dx, double dy, double dz, double t0, double t1) {
@@ -519,9 +567,18 @@ public final class PlanRender {
         String n = Blocks.name(data);
         if (n.equals("grass_block") && h.face == 0) { r *= 0.47f; g *= 0.75f; b *= 0.33f; }
         if (n.equals("water")) { r = r * 0.25f; g = g * 0.45f; b = b * 0.9f; a = 1; }
-        if (n.equals("fern") || n.equals("short_grass")) { r *= 0.47f; g *= 0.75f; b *= 0.33f; }
+        if (grassTint(n)) { r *= 0.47f; g *= 0.75f; b *= 0.33f; }
         if (n.equals("leaf_litter")) { r *= 0.78f; g *= 0.5f; b *= 0.26f; }
+        // Scratch (round 5): leaves the game tints. Mangrove has a fixed tint; jungle and oak follow the biome (plains foliage here).
+        if (n.equals("mangrove_leaves")) { r *= 0.55f; g *= 0.69f; b *= 0.15f; }
+        if (n.equals("jungle_leaves") || n.equals("oak_leaves")) { r *= 0.47f; g *= 0.67f; b *= 0.18f; }
+        if (n.equals("lily_pad")) { r *= 0.13f; g *= 0.5f; b *= 0.19f; }
         return new float[] {r, g, b, a};
+    }
+
+    /** Plants the game tints with the biome's grass color (the preview uses one fixed tint). */
+    static boolean grassTint(String n) {
+        return n.equals("fern") || n.equals("short_grass") || n.equals("large_fern") || n.equals("tall_grass") || n.equals("bush");
     }
 
     static float lin(int c) { return (float) Math.pow(c / 255.0, 2.2); }
@@ -534,6 +591,9 @@ public final class PlanRender {
             return "pointed_dripstone_down_" + th;
         }
         if (n.equals("water")) return "water_still";
+        if (n.equals("pitcher_plant")) return data.contains("half=upper") ? "pitcher_crop_top_stage_4" : "pitcher_crop_bottom_stage_4";
+        if (n.equals("large_fern") || n.equals("tall_grass") || n.equals("rose_bush") || n.equals("peony") || n.equals("lilac"))
+            return n + (data.contains("half=upper") ? "_top" : "_bottom");
         if (n.equals("pale_hanging_moss")) return data.contains("tip=true") ? "pale_hanging_moss_tip" : "pale_hanging_moss";
         if (n.equals("moss_carpet")) return "moss_block";
         if (n.equals("small_dripleaf")) return data.contains("half=upper") ? "small_dripleaf_top" : "small_dripleaf_stem_bottom";
@@ -563,7 +623,18 @@ public final class PlanRender {
             BufferedImage img = ImageIO.read(f);
             int s = img.getWidth();
             px = new int[256];
-            for (int v = 0; v < 16; v++) for (int u = 0; u < 16; u++) px[v * 16 + u] = img.getRGB(u * s / 16, v * s / 16);
+            // Grayscale PNGs (stone, grass and leaf-litter tops): read the stored value. getRGB would put it through a
+            // linear-to-sRGB conversion and show stone at about bababa where the game shows about 7f7f7f.
+            boolean gray = img.getColorModel().getColorSpace().getType() == java.awt.color.ColorSpace.TYPE_GRAY;
+            var ras = img.getRaster();
+            for (int v = 0; v < 16; v++) for (int u = 0; u < 16; u++) {
+                int x = u * s / 16, y = v * s / 16;
+                if (gray) {
+                    int g = ras.getSample(x, y, 0) * 255 / ((1 << img.getColorModel().getComponentSize(0)) - 1);
+                    int al = ras.getNumBands() > 1 ? ras.getSample(x, y, 1) * 255 / ((1 << img.getColorModel().getComponentSize(1)) - 1) : 255;
+                    px[v * 16 + u] = (al << 24) | (g << 16) | (g << 8) | g;
+                } else px[v * 16 + u] = img.getRGB(x, y);
+            }
         } catch (Exception e) { px = null; }
         cache.put(name, px);
         return px;
