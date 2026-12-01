@@ -2,6 +2,10 @@
 
 ## 0.10.0 (not released)
 
+- **The preview can't hurt anyone.** Players take no damage in the preview worlds, so a visit can't end in a death or
+  lost things. Falling out of the world puts you back at the start. `/kill` still works. A rebuild is refused while
+  anyone is inside, so the ground never changes under a player. Tested: `test/preview.mjs` 55/55 on 26.1.2 and 54/54 on
+  26.2 and 26.3, with a check that the same damage does hurt outside the preview. Not tested in a real client.
 - **New: the cave preview, `/cavepreview`** (admins with `waycave.preview`). A first section of the new cave, built in
   worlds of its own so the real cave is never touched: one tall cavern (peaks of 44 to 60 blocks over its lowest floor),
   a winding passage with a hidden side crevice to a second chamber, and a matched gate pair with a made-up world. Six

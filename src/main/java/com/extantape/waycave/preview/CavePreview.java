@@ -54,6 +54,7 @@ import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -256,6 +257,7 @@ public final class CavePreview implements Listener, BasicCommand {
      */
     void build(CommandSender by, long s, String pal) {
         if (building) { by.sendMessage("The preview is already being built."); return; }
+        if (occupied()) { by.sendMessage(OCCUPIED); return; }
         building = true;
         Palette chosen = palettes.get(pal);
         List<Palette> all = new ArrayList<>(palettes.values());
@@ -275,7 +277,17 @@ public final class CavePreview implements Listener, BasicCommand {
         });
     }
 
+    static final String OCCUPIED = "Nothing was built: someone is inside the preview. Everyone leaves it first, so no one has the ground rebuilt under them.";
+
+    /** A rebuild moves the ground, so it waits until the preview worlds are empty. */
+    boolean occupied() {
+        for (Player p : Bukkit.getOnlinePlayers()) if (preview(p.getWorld())) return true;
+        return false;
+    }
+
     void place(CommandSender by, long s, String pal, Prepared prepared) {
+        // The layout takes a few seconds, so someone may have walked in since the command.
+        if (occupied()) { building = false; by.sendMessage(OCCUPIED); return; }
         ready = false;
         ensureWorlds();
         apply(s, pal, prepared);
@@ -578,6 +590,17 @@ public final class CavePreview implements Listener, BasicCommand {
     // Keeping the preview worlds still: no creatures, no block changes
 
     static boolean preview(World w) { return w != null && (w.getName().equals(CAVE) || w.getName().equals(MEADOW)); }
+
+    /** Nothing hurts a player here, so a visit can't end in a death, a grave or lost things. /kill still works. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDamage(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !preview(p.getWorld()) || e.getCause() == EntityDamageEvent.DamageCause.KILL) return;
+        e.setCancelled(true);
+        if (e.getCause() != EntityDamageEvent.DamageCause.VOID) return;
+        // Cancelling alone would leave them falling for good. Move them on the next tick, outside the damage call.
+        Location back = p.getWorld().getName().equals(CAVE) && plan != null ? caveSpawn() : p.getWorld().getSpawnLocation();
+        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) { p.setFallDistance(0); p.teleport(back); } });
+    }
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onSpawn(CreatureSpawnEvent e) { if (preview(e.getLocation().getWorld())) e.setCancelled(true); }

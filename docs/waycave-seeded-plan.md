@@ -10,6 +10,7 @@ Written 2026-11-30 for the install window on the night of 2026-12-01.
 - **The Waywillow jumps are fixed.** Chamber two and the Lookout were a jump away on some seeds. They're now a gentle walk on every seed tested, and `CertifyTest` pins it.
 - **Waymaple paving** is smooth sandstone with some packed mud, so its colors land where the look intends. The lawn stays soil, because plants need soil to stay put.
 - **`/cavepreview build`** lays out the cave off the main thread and only then places blocks, in batches per tick, into the throwaway preview worlds. If layout fails, the admin is told why and the preview stays as it was.
+- **Nothing hurts in the preview.** Players take no damage in the preview worlds apart from `/kill`, the void puts them back at the start, and a rebuild is refused while anyone is inside.
 - **Both ends of a gate match.** When a seed needed a second try, the cave end of the gate used to be dealt from the try's seed and the meadow end from the seed asked for, so the two looked different. Both now come from the seed asked for, and a test pins it.
 - **Mob guard:** a named hostile mob from an egg or a spawner is now stopped too. Other plugins' creatures, pets and named passive mobs are still let in.
 

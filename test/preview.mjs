@@ -7,6 +7,8 @@
 //     without it only after turning out of sight, and seen again on the way back,
 //   - labels: the welcome sign, the gate's world name in the cave and "Into the Waycave" in the world,
 //   - /summon in the preview worlds makes nothing,
+//   - no damage reaches a player in the preview worlds (void puts them back at the start; /kill still works), and a
+//     rebuild is refused while anyone is inside,
 //   - a rebuild with another seed and palette passes the same checks.
 //
 // Usage: node test/preview.mjs <26.1.2|26.2|26.3>
@@ -71,7 +73,21 @@ function check(name, ok, detail = '') { results.push({ name, ok }); console.log(
 
 async function bot(username) {
   const b = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username, version: '26.1', auth: 'offline', physicsEnabled: !NOWALK })
-  if (NOWALK) { const write = b._client.write.bind(b._client); b._client.write = (n, d) => (/^(position|position_look|look|flying)$/.test(n) ? undefined : write(n, d)) }
+  // A bot that doesn't walk still answers each teleport the way a real client does: the confirmation, then one
+  // position. Via needs that position to finish the confirmation on 26.3; without it the server keeps treating the
+  // player as mid-teleport, which nothing can hurt.
+  if (NOWALK) {
+    const write = b._client.write.bind(b._client)
+    let answering = false
+    b._client.write = (n, d) => {
+      if (n === 'teleport_confirm') answering = true
+      else if (/^(position|position_look|look|flying)$/.test(n)) {
+        if (!(answering && n === 'position_look')) return
+        answering = false
+      }
+      return write(n, d)
+    }
+  }
   b.titles = []
   b._client.on('set_title_text', d => b.titles.push(JSON.stringify(d)))
   b.on('kicked', r => console.log(`  [${username}] kicked: ${JSON.stringify(r)}`))
@@ -170,6 +186,34 @@ try {
   check('/summon makes no creature in the cave', /failed/.test(living), living.replace(/.*: /, ''))
   const livingM = await ask('execute in waycave_preview_meadow if entity @e[type=!player,type=!text_display,type=!block_display]', /Test (passed|failed)/, 5000)
   check('/summon makes no creature in the made-up world', /failed/.test(livingM))
+
+  // Nothing hurts a player here. The control outside the preview shows the same command does hurt.
+  const health = async (who) => Number((await ask(`data get entity ${who} Health`, /has the following entity data: /, 5000)).match(/data: ([\d.]+)f/)[1])
+  const hurt = async (type) => { send(`damage Visitor 4 minecraft:${type}`); await sleep(800); return health('Visitor') }
+  send('gamemode survival Visitor')
+  tp('Visitor', w, w.spawn[0], w.spawn[1], w.spawn[2]); await sleep(3500)
+  const full = await health('Visitor')
+  for (const type of ['generic', 'fall', 'lava', 'drown']) { const left = await hurt(type); check(`no ${type} damage in the cave preview`, left === full, `${left} of ${full}`) }
+  send(`execute in waycave_preview_meadow run tp Visitor 0.5 ${w.meadowGate[1]} 6.5 180 0`); await sleep(3500)
+  const inMeadow = await hurt('generic')
+  check('no damage at the made-up world end', inMeadow === full, `${inMeadow} of ${full}`)
+  tp('Visitor', w, w.gate[0], w.gate[1], w.gate[2] + 6); await sleep(3500)
+  const afterVoid = await hurt('out_of_world'); await sleep(1500)
+  check('void damage does nothing and puts the player back at the start', afterVoid === full && await near('Visitor', w, w.spawn[0], w.spawn[1], w.spawn[2]), `${afterVoid} of ${full}`)
+  send('execute in minecraft:overworld run tp Visitor 0.5 -60 0.5'); await sleep(3500)
+  const outside = await hurt('generic')
+  check('control: the same damage does hurt outside the preview', outside < full, `${outside} of ${full}`)
+
+  // A rebuild waits until the preview is empty.
+  const refused = await ask('cavepreview build 7 waymaple', /Nothing was built|Cave preview built in|already being built/, 60000)
+  check('a rebuild is refused while players are inside', /Nothing was built/.test(refused), refused.replace(/.*: /, ''))
+  checksPass(json(await ask('cavepreview check', /PREVIEW-CHECK/, 120000)), 'after the refused rebuild')
+
+  // /kill is left alone.
+  tp('Visitor', w, w.spawn[0], w.spawn[1], w.spawn[2]); await sleep(3500)
+  const beforeKill = log.length
+  send('kill Visitor'); await sleep(1500)
+  check('/kill still works in the preview', log.slice(beforeKill).some(l => /Visitor was killed|Killed Visitor/.test(l)))
 
   for (const b of [path1, watcher, visitor]) b.quit()
   await sleep(1000)
