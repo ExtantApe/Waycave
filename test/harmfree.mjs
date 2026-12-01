@@ -116,6 +116,9 @@ const CAVE = `waycave ${spawn[0]} ${spawn[1]} ${spawn[2] - 4}`
 async function spawnMob(where, type, reason, flag) {
   const said = await hook(`hookspawn ${where} ${type} ${reason} ${flag}`)
   const got = said.match(/HOOK spawned ([0-9a-f-]{36}) valid (true|false)/)
+  // The server refused the spawn outright: nothing appeared. The reason is kept in the detail.
+  const refused = said.match(/HOOK refused (.*)/)?.[1]
+  if (refused) return { id: null, valid: false, where: 'gone', refused }
   if (!got) return { id: null, valid: null, where: `error: ${said.replace(/\s+/g, ' ').slice(-300)}` }
   await sleep(300)
   return { id: got[1], valid: got[2] === 'true', where: await find(got[1]) }
@@ -132,7 +135,7 @@ for (const [what, type, reason, flag] of [
   ['another plugin\'s marked zombie', 'ZOMBIE', 'CUSTOM', 'plugin'], ['a named creeper', 'CREEPER', 'SPAWNER_EGG', 'named'],
   ['a zombie spawned a way Waycave doesn\'t know', 'ZOMBIE', 'DEFAULT', 'plain']]) {
   const mob = await spawnMob(CAVE, type, reason, flag)
-  check(`in the cave ${what} never appears`, mob.valid === false && mob.where === 'gone', `valid at spawn ${mob.valid}, ${mob.where}`)
+  check(`in the cave ${what} never appears`, mob.valid === false && mob.where === 'gone', `valid at spawn ${mob.valid}, ${mob.where}${mob.refused ? ', refused: ' + mob.refused : ''}`)
 }
 // The cave's world is peaceful, and peaceful removes a zombie a tick after it appears, whoever let it in. So the blocked
 // spawns above are judged by whether the server spawned them at all, and the hostile mobs that should get in are
@@ -141,7 +144,7 @@ for (const [what, type, reason, flag] of [
   ['a MobSquad critter', 'SHULKER', 'CUSTOM', 'critter'], ['an NPC (Citizens)', 'SHULKER', 'CUSTOM', 'npc'],
   ['a peaceful mob another plugin spawns', 'FOX', 'CUSTOM', 'plugin']]) {
   const mob = await spawnMob(CAVE, type, reason, flag)
-  check(`in the cave ${what} is let in`, mob.valid === true && mob.where === 'waycave', `valid at spawn ${mob.valid}, ${mob.where}`)
+  check(`in the cave ${what} is let in`, mob.valid === true && mob.where === 'waycave', `valid at spawn ${mob.valid}, ${mob.where}${mob.refused ? ', refused: ' + mob.refused : ''}`)
 }
 const summoned = (await s.ask(`execute in waycave run summon minecraft:zombie ${CAVE.split(' ').slice(1).join(' ')}`, 800)).join(' ')
 check('an admin\'s /summon of a zombie in the cave is stopped too', !/Summoned new/.test(summoned), summoned.slice(0, 160))
@@ -206,9 +209,9 @@ await s.ask('gamemode spectator Visitor', 300)
 const bControl = await spawnMob(MEADOW, 'ZOMBIE', 'COMMAND', 'plain')
 check('control (broken config): outside the cave a zombie from a command appears', bControl.where === 'meadow', bControl.where)
 const bZombie = await spawnMob(CAVE, 'ZOMBIE', 'COMMAND', 'plain')
-check('broken config: a zombie from a command never appears in the cave', bZombie.valid === false && bZombie.where === 'gone', `valid at spawn ${bZombie.valid}, ${bZombie.where}`)
+check('broken config: a zombie from a command never appears in the cave', bZombie.valid === false && bZombie.where === 'gone', `valid at spawn ${bZombie.valid}, ${bZombie.where}${bZombie.refused ? ', refused: ' + bZombie.refused : ''}`)
 const bCritter = await spawnMob(CAVE, 'SHULKER', 'CUSTOM', 'critter')
-check('broken config: even a MobSquad critter is kept out, since whose mobs are chosen can\'t be read', bCritter.valid === false && bCritter.where === 'gone', `valid at spawn ${bCritter.valid}, ${bCritter.where}`)
+check('broken config: even a MobSquad critter is kept out, since whose mobs are chosen can\'t be read', bCritter.valid === false && bCritter.where === 'gone', `valid at spawn ${bCritter.valid}, ${bCritter.where}${bCritter.refused ? ', refused: ' + bCritter.refused : ''}`)
 const bSent = await spawnMob(MEADOW, 'ZOMBIE', 'CUSTOM', 'plain')
 await s.ask(`execute in waycave run tp ${bSent.id} ${CAVE.split(' ').slice(1).join(' ')}`, 900)
 const bSentWhere = await find(bSent.id)

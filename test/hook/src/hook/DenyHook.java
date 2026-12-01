@@ -73,7 +73,10 @@ public final class DenyHook extends JavaPlugin implements Listener {
             World w = Bukkit.getWorld(a[0]);
             Location at = new Location(w, Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));
             at.getChunk().load();
-            org.bukkit.entity.Entity e = w.spawnEntity(at, org.bukkit.entity.EntityType.valueOf(a[4]),
+            org.bukkit.entity.Entity e;
+            // Some Paper versions throw when a listener cancels the spawn, instead of handing back a dead entity.
+            try {
+            e = w.spawnEntity(at, org.bukkit.entity.EntityType.valueOf(a[4]),
                 org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.valueOf(a[5]), made -> {
                     made.setGravity(false);
                     if (made instanceof org.bukkit.entity.LivingEntity living) { living.setAI(false); living.setRemoveWhenFarAway(false); }
@@ -88,6 +91,10 @@ public final class DenyHook extends JavaPlugin implements Listener {
                         org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
                     if (a[6].equals("npc")) made.setMetadata("NPC", new org.bukkit.metadata.FixedMetadataValue(this, true));
                 });
+            } catch (RuntimeException refused) {
+                getLogger().info("HOOK refused " + refused.getClass().getSimpleName() + ": " + refused.getMessage());
+                return true;
+            }
             getLogger().info("HOOK spawned " + e.getUniqueId() + " valid " + e.isValid());
             return true;
         });

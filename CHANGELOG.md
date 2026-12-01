@@ -32,16 +32,19 @@ Tested on throwaway servers on 127.0.0.1 with made-up worlds, with bots. 140 uni
 
 | Suite | 26.1.2 | 26.2 | 26.3 |
 | --- | --- | --- | --- |
-| `harmfree` (new, K945) | 42/42 | not run | not run |
-| `quickfix` | 80/81 | not run | not run |
-| `cave` | 69/69 | not run | not run |
-| `buymenu` | 33/33 | not run | not run |
+| `harmfree` (new, K945; 54 checks with the broken-config section) | 54/54 | 54/54 | 54/54 |
+| `quickfix` | 81/81 | 81/81 | 81/81 |
+| `cave` | 69/69 | 63/63 | 63/63 |
+| `buymenu` | 33/33 | 33/33 | 33/33 |
 
 These are the runs with the harm-free change. Before it, `quickfix` passed 75/75 on 26.1.2 and 26.3 and 74/74 on 26.2,
 and `cave` 62/63, `buymenu` 33/33 and `arrival` with WelcomeWagon 0.7.0 30/30 on 26.3. The 26.2 and 26.3 runs of this
-change were stopped because the Mac's free disk fell to the 30 GB floor. The `quickfix` miss is one of 31 sampled
-blocks not matching after `/gate clearview undo`; it ran once, and the cause isn't known yet (a glow berry vine growing
-between the apply and the undo would do it). The test stand-in turns off GriefPrevention's fresh-spawn PvP shield so
+change were stopped because the Mac's free disk fell to the 30 GB floor. The earlier `quickfix` miss (one of 31 sampled
+blocks after `/gate clearview undo`) didn't come back in three runs, and its cause is still unproven. The check now waits
+for a forceloaded chunk to load and names what it finds on a miss. On 26.2 Paper refuses hostile spawns in a peaceful
+world before Waycave sees them, so there the `harmfree` blocked-spawn checks pass on the world's difficulty; the MobSquad
+critter (a shulker) shows the fail-closed guard on 26.2, and 26.1.2 and 26.3 show the rest. The broken-config section
+fails 8 checks on the jar built from db7af83 (26.1.2). `cave` on 26.2 and 26.3 runs without walking. The test stand-in turns off GriefPrevention's fresh-spawn PvP shield so
 the PvP control can land. A cave world Waycave creates is peaceful, so the game removes hostile zombies and the like
 there whatever the guard decides; the `harmfree` checks for mobs let in use shulkers, which stay. Not run on this build:
 `acceptance`, `surface`, `return`, `arrival`, `arrival-guard`, `handover`, `economy`, `defaults`, `fargate` and `hop`.
