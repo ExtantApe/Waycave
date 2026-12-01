@@ -160,7 +160,7 @@ export class Server {
  * cookies: a Map kept across connections, as a real client keeps its transfer cookies. The bot stores what a server
  * sends (store_cookie) and answers a server's cookie_request from it, or with nothing.
  */
-export async function bot(username, { port = PORT, transferred = false, cookies = null, physics = true } = {}) {
+export async function bot(username, { port = PORT, transferred = false, cookies = null, physics = true, answerTeleports = false } = {}) {
   // physics: false keeps the bot still from the first tick, for versions where a moving older client is disconnected.
   const b = mineflayer.createBot({ host: '127.0.0.1', port, username, version: CLIENT, auth: 'offline', viewDistance: 'normal', physicsEnabled: physics })
   if (cookies) {
@@ -172,8 +172,18 @@ export async function bot(username, { port = PORT, transferred = false, cookies 
     b._client.write = (name, data) => write(name, name === 'set_protocol' ? { ...data, nextState: 3 } : data)
   }
   if (!physics) { // mineflayer still answers each teleport with a position packet: drop it, the teleport confirm is enough
+    // answerTeleports: still send the one position a real client sends after confirming a teleport. On 26.3, behind
+    // Via, the server otherwise keeps the player mid-teleport, and nothing can hurt them, so damage tests need it.
     const write = b._client.write.bind(b._client)
-    b._client.write = (name, data) => (/^(position|position_look|look|flying)$/.test(name) ? undefined : write(name, data))
+    let answering = false
+    b._client.write = (name, data) => {
+      if (answerTeleports && name === 'teleport_confirm') answering = true
+      else if (/^(position|position_look|look|flying)$/.test(name)) {
+        if (!(answering && name === 'position_look')) return
+        answering = false
+      }
+      return write(name, data)
+    }
   }
   b.chat_log = []
   b.on('messagestr', (m, position) => { if (position !== 'game_info') b.chat_log.push(m) }) // chat, not the action bar other plugins fill
