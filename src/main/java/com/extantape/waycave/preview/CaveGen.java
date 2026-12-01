@@ -250,6 +250,7 @@ public final class CaveGen {
         ceilingWash();
         groundRules();
         trimFlareDrops();
+        restampGate();
         Light.fill(plan, plan.targets.get("spawn"), this::lightSpot);
         plan.breathe.removeIf(b -> !plan.get(b[0], b[1], b[2]).equals(Blocks.AIR));
         plan.facts.put("passage bend x", bx);
@@ -854,6 +855,19 @@ public final class CaveGen {
         plan.targets.put("gate", new int[] {gx, gy, gz + 3});
     }
 
+    /**
+     * The gate is laid again, block for block, once the dressing is done, so the cave's end always matches the meadow's.
+     * Later steps (rock filling in round cracks, glow tidying) had changed a few of its blocks in the round 8 looks.
+     */
+    void restampGate() {
+        if (plan.gate == null) return;
+        GateDesign.Signature sig = GateDesign.OVERRIDE != null ? GateDesign.OVERRIDE : GateDesign.deal(asked, List.of("meadow")).get("meadow");
+        int gx = plan.gate[0], gy = plan.gate[1], gz = plan.gate[2];
+        for (int a = GateDesign.A0; a <= GateDesign.A1; a++) for (int v = GateDesign.V0; v <= GateDesign.V1; v++)
+            for (int dd = GateDesign.D0; dd <= GateDesign.D1; dd++) plan.set(gx + a, gy + v, gz + dd, Blocks.AIR);
+        for (GateDesign.Part p : GateDesign.build(sig).parts()) plan.set(gx + p.a(), gy + p.v(), gz + p.d(), p.data());
+    }
+
     int gateWorld;
     String gateGlass;
 
@@ -1110,6 +1124,22 @@ public final class CaveGen {
     }
 
     static String mc(String n) { return n.startsWith("minecraft:") ? n : "minecraft:" + n; }
+
+    static final java.util.Set<String> AXIS_BLOCKS = java.util.Set.of("basalt", "polished_basalt", "bone_block", "hay_block",
+        "quartz_pillar", "purpur_pillar", "bamboo_block", "stripped_bamboo_block", "deepslate", "muddy_mangrove_roots",
+        "iron_chain", "creaking_heart");
+
+    /** True when the block has an axis to set: logs, wood, hyphae and stems (not mushroom_stem) and a few pillars. */
+    public static boolean hasAxis(String n) {
+        String b = mc(n).substring("minecraft:".length());
+        int i = b.indexOf('[');
+        if (i >= 0) b = b.substring(0, i);
+        if (b.equals("mushroom_stem")) return false;
+        return b.endsWith("_log") || b.endsWith("_wood") || b.endsWith("_hyphae") || b.endsWith("_stem") || AXIS_BLOCKS.contains(b);
+    }
+
+    /** A trunk block standing upright: axis=y when the block has an axis, as named otherwise (mushroom_stem has none). */
+    public static String upright(String n) { return n.contains("[") || !hasAxis(n) ? mc(n) : mc(n) + "[axis=y]"; }
 
     static double clamp(double v, double a, double b) { return Math.max(a, Math.min(b, v)); }
 

@@ -12,6 +12,24 @@
   `test/preview.mjs` 57/57 on 26.1.2 and 56/56 on 26.2 with the round 8 code. The bot suite builds only Waywillow and
   Waymaple, so the four new looks haven't been built on a server by a test. 26.3 wasn't rerun: the run was stopped at
   the Mac's 30 GB free-disk floor.
+- **The four round 8 looks build on a server.** Their first server builds found three faults, now fixed:
+  `palettes-v8-plugin.yml` carried an old copy of Waywillow and Waymaple without their `garden:`, so no Waywillow
+  layout passed its walk checks (a test now holds those two to the shipped `palettes.yml`); a garden trunk named
+  `mushroom_stem[axis=y]`, which the game refuses, and the half-started build then left the preview stuck as building
+  (trunks now name an axis only where the block has one, and every block is read before anything is placed, so a
+  refused block leaves the preview as it was); and the meadow gate ignored a look's own gate, while glow tidying turned
+  a few of the cave gate's lights to rock (the meadow uses the look's gate and the cave gate is laid again after the
+  dressing; a new test compares both ends for all six looks). `/cavepreview check` now also reports the lowest and mean
+  block light on walkable spots, read from the game, and the signature's angle off the arrival axis. Tested: 174 unit
+  tests, 172 passing (the two art tests above still fail); `test/preview.mjs` with the looks file 138/138 on 26.1.2,
+  where all four looks built and checked on seeds 20261129 and 20348238 with light at least 10 everywhere walkable.
+  Not tested by this change: 26.2 and 26.3 with the looks file, and anything a player sees (bots can't judge looks).
+- **The rejoin check can fail now.** `test/preview.mjs` checked that a player who quits inside the preview is seen
+  again, which Paper does by itself, so it passed against the old jar too. It now also checks that the player starts
+  at the start after quitting away from it; against commit 8db4421 that check fails (56/57) as it should. The suite
+  takes `WAYCAVE_TEST_LOOKS` (a `palettes.yml` to install, then builds and checks every look on two seeds) and
+  `WAYCAVE_TEST_PLUGIN_JAR`. Note for reviewers: CI's build and leak-check jobs skip draft pull requests, so a green
+  draft has run no tests.
 
 - **Hidden players come back.** Anyone hidden by the cave when they or the other player left now shows again. This
   covers the cave's crowd hiding as well as the preview.

@@ -625,6 +625,6 @@ public final class Garden {
 
     String stem(int x, int z, String fallback) {
         if (STEMS.isEmpty()) return CaveGen.mc(fallback);
-        return CaveGen.mc(STEMS.get((int) (g.hash(x, 0, z, 83) * STEMS.size()))) + "[axis=y]";
+        return CaveGen.upright(STEMS.get((int) (g.hash(x, 0, z, 83) * STEMS.size())));
     }
 }

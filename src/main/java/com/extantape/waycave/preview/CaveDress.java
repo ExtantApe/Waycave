@@ -66,6 +66,7 @@ final class CaveDress {
         for (int[] c : sm) {
             if (over <= 0) break;
             if (!plan.get(c[0], c[1], c[2]).equals(Blocks.AIR)) continue;
+            if (g.inGate(c[0], c[1], c[2]) || g.inGate(c[3], c[1], c[4])) continue;
             plan.set(c[0], c[1], c[2], rock);
             plan.set(c[3], c[1], c[4], rock);
             over -= 1;
@@ -80,7 +81,9 @@ final class CaveDress {
         if (pal.cracks() != null) set.add(pal.cracks());
         String rock = CaveGen.mc(pal.strata().get(0));
         for (int y = 1; y < plan.h - 1; y++) for (int z = 1; z < plan.d - 1; z++) for (int x = 1; x < plan.w - 1; x++)
-            if (set.contains(Blocks.name(plan.get(x, y, z))) && !plan.get(x, y, z).contains("[") && openFaces(x, y, z) >= 3 && !featureLight(x, y, z))
+            // The gate's own lights stand out of its frame on purpose, and both gate ends must stay identical.
+            if (set.contains(Blocks.name(plan.get(x, y, z))) && !plan.get(x, y, z).contains("[") && openFaces(x, y, z) >= 3 && !featureLight(x, y, z)
+                && !g.inGate(x, y, z))
                 plan.set(x, y, z, rock);
     }
 
@@ -616,10 +619,10 @@ final class CaveDress {
         String bark = g.garden.stem(x, z, pal.groveStem());
         if (crown == 1) {
             if (Garden.TURN_CROWN != null) { capA = capB = leafy(Garden.TURN_CROWN); }
-            if (Garden.TURN_STEM != null) bark = CaveGen.mc(Garden.TURN_STEM) + "[axis=y]";
+            if (Garden.TURN_STEM != null) bark = CaveGen.upright(Garden.TURN_STEM);
             turned++; crown = 0;
         }
-        if (crown == 2) { capA = capB = red; redCount++; if (Garden.RED_STEM != null) bark = CaveGen.mc(Garden.RED_STEM) + "[axis=y]"; }
+        if (crown == 2) { capA = capB = red; redCount++; if (Garden.RED_STEM != null) bark = CaveGen.upright(Garden.RED_STEM); }
         String warmStrands = Garden.WARM_STRANDS.equals("none") ? null : Garden.WARM_STRANDS;
         String strands = crown > 0 && warmStrands != null ? warmStrands : pal.groveStrands();
         int top = g.highestFloorNear(x, z, 7), safe = Math.max(top + 7, f + 7), crownY = f + height;

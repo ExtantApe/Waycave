@@ -88,9 +88,24 @@ class ConceptPaletteTest {
             long b = fingerprint(CaveGen.generate(seed, mine.get(id)));
             assertEquals(b, a, id + ": the plugin's entry has drifted from concepts-v8.yml");
         }
-        com.extantape.waycave.preview.PaletteStyle.use(plugin, "waywillow", SEEDS[1]);
-        assertFalse(Garden.ON, "waywillow picked up a concept style");
-        assertNull(com.extantape.waycave.preview.GateDesign.OVERRIDE);
+        // The shipped two must build exactly as the shipped palettes.yml builds them. An older copy of them in this file
+        // (without their garden:) made every waywillow layout fail its walk checks on a server.
+        Map<String, Object> shipped;
+        try (InputStream in = com.extantape.waycave.preview.CavePreview.class.getResourceAsStream("/palettes.yml")) {
+            @SuppressWarnings("unchecked") Map<String, Object> m = (Map<String, Object>) new Yaml().load(in);
+            shipped = m;
+        } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        Map<String, Palette> ship = Palette.readAll(shipped, new ArrayList<>());
+        for (String id : List.of("waywillow", "waymaple")) {
+            long seed = SEEDS[1];
+            com.extantape.waycave.preview.PaletteStyle.use(plugin, id, seed);
+            assertNull(com.extantape.waycave.preview.GateDesign.OVERRIDE, id + " picked up a concept gate");
+            long a = fingerprint(CaveGen.generate(seed, all.get(id)));
+            com.extantape.waycave.preview.PaletteStyle.use(shipped, id, seed);
+            long b = fingerprint(CaveGen.generate(seed, ship.get(id)));
+            assertEquals(b, a, id + ": the plugin file's copy has drifted from the shipped palettes.yml");
+        }
+        com.extantape.waycave.preview.PaletteStyle.reset();
     }
 
     @Test
@@ -260,5 +275,27 @@ class ConceptPaletteTest {
             assertEquals(0, inside, plan.palette + "/" + plan.seed + ": sprites inside blocks");
             System.out.println("sprites " + plan.palette + "/" + plan.seed + " " + plan.sprites.size());
         }
+    }
+
+    /**
+     * The game refuses a block with a property it doesn't have, and the first server build of Wartwood B stopped on
+     * mushroom_stem[axis=y]. Every upright trunk in every look, on the preview's seeds, names an axis only where the
+     * block has one.
+     */
+    @Test
+    void trunksNameAnAxisOnlyWhereTheBlockHasOne() {
+        Map<String, Object> plugin = pluginRoot();
+        Map<String, Palette> all = Palette.readAll(plugin, new ArrayList<>());
+        for (String id : List.of("wartwood_a", "wartwood_b", "amberhive_a", "amberhive_b")) for (long seed : new long[] {20261129L, 20348238L}) {
+            com.extantape.waycave.preview.PaletteStyle.use(plugin, id, seed);
+            for (String k : CaveGen.generate(seed, all.get(id)).kinds()) {
+                if (!k.contains("axis=")) continue;
+                assertTrue(CaveGen.hasAxis(k), id + "/" + seed + ": " + k + " names an axis the block doesn't have");
+            }
+        }
+        com.extantape.waycave.preview.PaletteStyle.reset();
+        assertEquals("minecraft:mushroom_stem", CaveGen.upright("mushroom_stem"));
+        assertEquals("minecraft:mangrove_wood[axis=y]", CaveGen.upright("mangrove_wood"));
+        assertEquals("minecraft:warped_stem[axis=y]", CaveGen.upright("minecraft:warped_stem"));
     }
 }

@@ -294,20 +294,35 @@ public final class CavePreview implements Listener, BasicCommand {
         return false;
     }
 
+    /** The game's block data for each kind in a plan; throws naming the first block the game refuses. */
+    static Map<Short, BlockData> blockData(List<String> kinds) {
+        Map<Short, BlockData> out = new HashMap<>();
+        for (short i = 1; i < kinds.size(); i++) {
+            try { out.put(i, Bukkit.createBlockData(kinds.get(i))); }
+            catch (IllegalArgumentException e) { throw new IllegalArgumentException("the game refuses the block " + kinds.get(i)); }
+        }
+        return out;
+    }
+
     void place(CommandSender by, long s, String pal, Prepared prepared) {
         // The layout takes a few seconds, so someone may have walked in since the command.
         if (occupied()) { building = false; by.sendMessage(OCCUPIED); return; }
+        // Every block is read before anything changes, so a block the game refuses leaves the preview as it was.
+        Map<Short, BlockData> data, gdata;
+        try {
+            data = blockData(prepared.plan().kinds());
+            gdata = blockData(prepared.gallery().kinds());
+        } catch (IllegalArgumentException e) {
+            building = false;
+            log.warning("Cave preview: nothing built for seed " + s + ", palette " + pal + ": " + e.getMessage());
+            by.sendMessage("Nothing was built, and the preview is as it was: " + e.getMessage());
+            return;
+        }
         ready = false;
         ensureWorlds();
         apply(s, pal, prepared);
         clearDisplays();
         World w = cave();
-        Map<Short, BlockData> data = new HashMap<>();
-        List<String> kinds = plan.kinds();
-        for (short i = 1; i < kinds.size(); i++) data.put(i, Bukkit.createBlockData(kinds.get(i)));
-        List<String> gk = gallery.kinds();
-        Map<Short, BlockData> gdata = new HashMap<>();
-        for (short i = 1; i < gk.size(); i++) gdata.put(i, Bukkit.createBlockData(gk.get(i)));
         BlockData air = Bukkit.createBlockData("minecraft:air");
         long cells = (long) plan.w * plan.h * plan.d, gcells = (long) gallery.w * gallery.h * gallery.d;
         long started = System.currentTimeMillis();
@@ -354,7 +369,11 @@ public final class CavePreview implements Listener, BasicCommand {
         for (GateDesign.Part p : bp.parts()) m.getBlockAt(p.a(), MEADOW_Y + p.v(), p.d()).setBlockData(Bukkit.createBlockData(p.data()), false);
     }
 
-    GateDesign.Blueprint blueprint() { return GateDesign.build(GateDesign.deal(seed, List.of("meadow")).get("meadow")); }
+    /** The gate both ends share: a look's own gate when its palettes.yml entry names one, as CaveGen builds it in the cave. */
+    GateDesign.Blueprint blueprint() {
+        GateDesign.Signature sig = GateDesign.OVERRIDE != null ? GateDesign.OVERRIDE : GateDesign.deal(seed, List.of("meadow")).get("meadow");
+        return GateDesign.build(sig);
+    }
 
     /** After a build or on start: labels, gate glass, spawn points, and the guards. */
     void finish(boolean fresh) {
@@ -818,7 +837,18 @@ public final class CavePreview implements Listener, BasicCommand {
         Checks.Result jump = Checks.reach(world, plan.spawn, true, 1, plan.h - 2);
         List<String> unreached = new ArrayList<>();
         for (var t : plan.targets.entrySet()) if (!walk.reaches(t.getValue()[0], t.getValue()[1], t.getValue()[2])) unreached.add(t.getKey());
-        List<String> dark = Checks.dark(world, jump, c -> w.getBlockAt(OX + c[0], OY + c[1], OZ + c[2]).getLightFromBlocks(), Light.MIN);
+        java.util.function.ToIntFunction<int[]> blockLight = c -> w.getBlockAt(OX + c[0], OY + c[1], OZ + c[2]).getLightFromBlocks();
+        List<String> dark = Checks.dark(world, jump, blockLight, Light.MIN);
+        // The light a player stands in on every reachable spot, from the server's light engine (hidden light included).
+        int lightMin = 15;
+        long lightSum = 0;
+        for (Checks.Stand st : jump.reached().values()) {
+            int y = Blocks.passable(world.get(st.x(), st.fy(), st.z())) ? st.fy() : st.fy() + 1;
+            int l = blockLight.applyAsInt(new int[] {st.x(), y, st.z()});
+            lightMin = Math.min(lightMin, l);
+            lightSum += l;
+        }
+        double lightMean = jump.reached().isEmpty() ? 0 : lightSum / (double) jump.reached().size();
         List<String> hazards = Checks.hazards(world, 0, 1, 0, plan.w - 1, plan.h - 2, plan.d - 1);
         List<String> zones = Checks.zoneProblems(world, plan.clearZones);
         Checks.Grid noAccess = (x, y, z) -> {
@@ -839,7 +869,10 @@ public final class CavePreview implements Listener, BasicCommand {
         int living = 0;
         for (World x : new World[] {w, m}) for (Entity e : x.getEntities()) if (e instanceof LivingEntity && !(e instanceof Player)) living++;
         String json = "{\"ready\":true,\"seed\":" + seed + ",\"palette\":\"" + paletteId + "\",\"reached\":" + walk.reached().size()
-            + ",\"unreached\":" + list(unreached) + ",\"drops\":" + jump.drops().size() + ",\"dark\":" + dark.size() + ",\"hazards\":" + hazards.size() + ",\"lowCeilings\":" + low.size()
+            + ",\"unreached\":" + list(unreached) + ",\"drops\":" + jump.drops().size() + ",\"dark\":" + dark.size()
+            + ",\"lightMin\":" + lightMin + ",\"lightMean\":" + String.format(Locale.ROOT, "%.2f", lightMean)
+            + ",\"signatureOffAxis\":" + plan.facts.get("signature off arrival axis (deg)")
+            + ",\"hazards\":" + hazards.size() + ",\"lowCeilings\":" + low.size()
             + ",\"zoneProblems\":" + zones.size() + ",\"noAccessLeaks\":" + leaks + ",\"gateCells\":" + gateCells + ",\"gateDiff\":" + gateDiff
             + ",\"living\":" + living + ",\"peak\":" + plan.facts.get("peak above lowest floor")
             + ",\"examples\":" + list(join(dark, jump.drops(), hazards, zones, low)) + "}";

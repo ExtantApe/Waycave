@@ -15,7 +15,8 @@
 // Usage: node test/preview.mjs <26.1.2|26.2|26.3>
 // Needs: ./gradlew shadowJar, WAYCAVE_TEST_JARS (paper-<version>.jar, plugins/ViaVersion*.jar and ViaBackwards*.jar),
 // WAYCAVE_TEST_JAVA (Java 25), WAYCAVE_TEST_EULA=accept (accepts the Minecraft EULA for this throwaway server) and
-// WAYCAVE_TEST_PORT (a free port, from testport.py).
+// WAYCAVE_TEST_PORT (a free port, from testport.py). Optional: WAYCAVE_TEST_LOOKS, WAYCAVE_TEST_LOOK_SEEDS and
+// WAYCAVE_TEST_PLUGIN_JAR (see below).
 // What bots can't do here: on 26.2 and 26.3 a 26.1 bot that moves is disconnected, so there bots stand still and are
 // moved by console teleports, and walking into the gate is only checked on 26.1.2. Bots can't judge looks.
 import { spawn, execSync } from 'node:child_process'
@@ -31,8 +32,14 @@ if (!JARS || !PORT) throw new Error('Set WAYCAVE_TEST_JARS and WAYCAVE_TEST_PORT
 if (process.env.WAYCAVE_TEST_EULA !== 'accept') throw new Error('Set WAYCAVE_TEST_EULA=accept to accept the Minecraft EULA for this throwaway server')
 const NOWALK = V !== '26.1.2'
 const ROOT = new URL('../', import.meta.url).pathname
-const libs = path.join(ROOT, 'build/libs'), built = readdirSync(libs).filter(f => /^Waycave-.*\.jar$/.test(f))
-if (built.length !== 1) throw new Error('Run ./gradlew clean shadowJar first')
+// WAYCAVE_TEST_PLUGIN_JAR runs the suite against another build, for example an older commit, to show a check can fail.
+const libs = path.join(ROOT, 'build/libs'), built = process.env.WAYCAVE_TEST_PLUGIN_JAR ? [] : readdirSync(libs).filter(f => /^Waycave-.*\.jar$/.test(f))
+if (!process.env.WAYCAVE_TEST_PLUGIN_JAR && built.length !== 1) throw new Error('Run ./gradlew clean shadowJar first')
+const PLUGIN_JAR = process.env.WAYCAVE_TEST_PLUGIN_JAR ?? path.join(libs, built[0])
+// WAYCAVE_TEST_LOOKS: a palettes.yml to install, such as src/test/resources/palettes-v8-plugin.yml. Each palette in it
+// that the shipped file lacks is then built at WAYCAVE_TEST_LOOK_SEEDS (default 20261129,20348238) and read back.
+const LOOKS = process.env.WAYCAVE_TEST_LOOKS ? path.resolve(process.env.WAYCAVE_TEST_LOOKS) : null
+const LOOK_SEEDS = (process.env.WAYCAVE_TEST_LOOK_SEEDS ?? '20261129,20348238').split(',').map(s => s.trim()).filter(Boolean)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 // Everything this test makes lives under one temp folder it records, and is removed at the end, pass or fail.
@@ -48,7 +55,8 @@ process.on('SIGINT', () => process.exit(130))
 
 mkdirSync(path.join(DIR, 'plugins'), { recursive: true })
 execSync(`cp -c "${path.join(JARS, `paper-${V}.jar`)}" "${path.join(DIR, 'paper.jar')}" 2>/dev/null || cp "${path.join(JARS, `paper-${V}.jar`)}" "${path.join(DIR, 'paper.jar')}"`)
-copyFileSync(path.join(libs, built[0]), path.join(DIR, 'plugins/Waycave.jar'))
+copyFileSync(PLUGIN_JAR, path.join(DIR, 'plugins/Waycave.jar'))
+if (LOOKS) { mkdirSync(path.join(DIR, 'plugins/Waycave'), { recursive: true }); copyFileSync(LOOKS, path.join(DIR, 'plugins/Waycave/palettes.yml')) }
 if (NOWALK) for (const f of readdirSync(path.join(JARS, 'plugins')).filter(f => /^Via(Version|Backwards)-.*\.jar$/.test(f))) copyFileSync(path.join(JARS, 'plugins', f), path.join(DIR, 'plugins', f))
 writeFileSync(path.join(DIR, 'eula.txt'), 'eula=true\n')
 writeFileSync(path.join(DIR, 'server.properties'), ['server-ip=127.0.0.1', `server-port=${PORT}`, 'online-mode=false', 'level-type=minecraft\\:flat',
@@ -162,15 +170,27 @@ try {
   tp('Pathfinder', w, bx, f, nz + 3); await sleep(2000)
   check('back in the shared bend, seen again', sees(watcher, 'Pathfinder'))
 
-  // Someone hidden when they leave must not stay hidden after they come back.
+  // Someone hidden when they leave must not stay hidden after they come back. Paper itself forgets a hide when the
+  // hidden player leaves, so this guards the outcome; it can't tell the plugin's own undo apart from Paper's.
   tp('Pathfinder', w, w.chamberTwo[0], w.chamberTwo[1], w.chamberTwo[2]); await sleep(1500)
   const hiddenAtQuit = !sees(watcher, 'Pathfinder')
   path1.quit(); await sleep(2000)
   path1 = await bot('Pathfinder'); await sleep(2000)
   send('gamemode creative Pathfinder')
-  check('rejoining inside the preview starts at the start, away from where they left', await near('Pathfinder', w, w.spawn[0], w.spawn[1], w.spawn[2]))
   tp('Watcher', w, w.spawn[0], w.spawn[1], w.spawn[2], -90); await sleep(3500)
   check('a player who left while hidden is seen again after rejoining', hiddenAtQuit && sees(watcher, 'Pathfinder'), `hidden at quit: ${hiddenAtQuit}`)
+
+  // Rejoining inside the preview starts at the start. The player leaves from an open spot in the cavern, away from the
+  // start and short of the hidden side: leaving from the hidden side would prove nothing, because a player who comes
+  // back there without access (access lasts one visit) is moved to the start by the passage guard anyway.
+  const away = [w.gate[0], w.gate[1], w.gate[2] + 6]
+  tp('Pathfinder', w, ...away); await sleep(2000)
+  const leftAway = await near('Pathfinder', w, ...away, 2)
+  path1.quit(); await sleep(2000)
+  path1 = await bot('Pathfinder'); await sleep(2000)
+  send('gamemode creative Pathfinder')
+  check('rejoining inside the preview starts at the start, away from where they left',
+    leftAway && await near('Pathfinder', w, w.spawn[0], w.spawn[1], w.spawn[2]) && !(await near('Pathfinder', w, ...away, 2)), `left from the open cavern: ${leftAway}`)
 
   // Without access: refused by teleport, and moved back when found on the hidden side some other way.
   tp('Visitor', w, w.chamberTwo[0], w.chamberTwo[1], w.chamberTwo[2]); await sleep(1500)
@@ -234,10 +254,30 @@ try {
   send('cavepreview build 7 waymaple')
   await waitFor(/Cave preview built in/, 300000, from)
   checksPass(json(await ask('cavepreview check', /PREVIEW-CHECK/, 120000)), 'waymaple 7')
+
+  // The looks from WAYCAVE_TEST_LOOKS, each built on this server and read back with the same checks. The numbers are
+  // the server's own: light from its light engine (hidden light included), and the plan's signature angle.
+  if (LOOKS) {
+    const at0 = log.length
+    send('cavepreview palettes'); await sleep(2000)
+    const listed = log.slice(at0).join(' ')
+    const extra = ['wartwood_a', 'wartwood_b', 'amberhive_a', 'amberhive_b'].filter(id => new RegExp(`\\b${id}: `).test(listed))
+    check('the looks file loads all four round 8 looks, none refused', extra.length === 4 && !/Palette refused/.test(listed), extra.join(', '))
+    for (const look of extra) for (const seed of LOOK_SEEDS) {
+      const start = log.length
+      send(`cavepreview build ${seed} ${look}`)
+      const done = await waitFor(/Cave preview built in|Nothing was built|Not a seed or palette|No usable palette/, 300000, start)
+      if (!check(`${look} ${seed}: builds on the server`, /Cave preview built in/.test(done), done.replace(/.*\]: /, '').slice(0, 200))) continue
+      const c = json(await ask('cavepreview check', /PREVIEW-CHECK/, 120000))
+      checksPass(c, `${look} ${seed}`)
+      console.log(`  MEASURE ${look} ${seed}: light min ${c.lightMin}, mean ${c.lightMean} on ${c.reached} spots; signature ${c.signatureOffAxis} deg off the arrival axis; peak ${c.peak}`)
+    }
+  }
   const errors = log.filter(l => /Waycave|preview/i.test(l) && /(ERROR|Exception|SEVERE)/.test(l))
   check('no errors from Waycave in the log', errors.length === 0, errors.slice(0, 2).join(' | '))
 } catch (e) {
   check('suite ran to the end', false, e.message)
+  for (const l of log.filter(l => /Waycave|preview|WARN|ERROR/i.test(l)).slice(-12)) console.log('  log: ' + l.slice(0, 300))
 } finally {
   if (proc && proc.exitCode === null) {
     send('stop')
