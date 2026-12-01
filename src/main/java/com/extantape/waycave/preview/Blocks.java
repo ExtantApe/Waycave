@@ -61,14 +61,14 @@ public final class Blocks {
     /** Height a player stands at on top of it, 0..1.5. Only meaningful when not passable. */
     public static double top(String data) {
         String n = name(data);
-        if (n.endsWith("_wall")) return 1.5;
+        if (n.endsWith("_wall") || n.endsWith("_fence")) return 1.5;
         if (n.endsWith("_slab")) return data.contains("type=top") || data.contains("type=double") ? 1 : 0.5;
         if (n.equals("moss_carpet")) return 0.0625;
         if (n.equals("sea_pickle")) return 0.375;
         return 1;
     }
 
-    public static boolean seeThrough(String data) { return SEE_THROUGH.contains(name(data)); }
+    public static boolean seeThrough(String data) { String n = name(data); return SEE_THROUGH.contains(n) || n.endsWith("_fence"); }
 
     public static boolean hanging(String data) { return HANGING.contains(name(data)); }
 

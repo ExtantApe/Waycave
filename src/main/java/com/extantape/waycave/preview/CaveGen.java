@@ -240,10 +240,16 @@ public final class CaveGen {
         if (garden != null) garden.pave();
         Features.grow(this);
         new CaveDress(this).run();
+        gateApron();
         raiseLipsBesideSlabs();
+        gateBackdrop();
         breathers();
         drawMap();
         lookoutLamps();
+        pathLamps();
+        ceilingWash();
+        groundRules();
+        trimFlareDrops();
         Light.fill(plan, plan.targets.get("spawn"), this::lightSpot);
         plan.breathe.removeIf(b -> !plan.get(b[0], b[1], b[2]).equals(Blocks.AIR));
         plan.facts.put("passage bend x", bx);
@@ -298,6 +304,21 @@ public final class CaveGen {
             double t = i / (double) n, s = Math.sin(Math.PI * t) * bend + Math.sin(2 * Math.PI * t) * bend2;
             pts[i][0] = from[0] + (tx - from[0]) * t + nx * s;
             pts[i][1] = from[1] + (tz - from[1]) * t + nz * s;
+        }
+        if (spurCheck) {
+            // Round 8: the lookout's chord test ran on the straight line, but the spur is laid along its S-bend, and at seed
+            // 20371995 the bend crossed the gate plaza six blocks above it, leaving a pit ringed with lips across the walk.
+            // Test the bent line itself: clear of every pad but its own start, and clear of every other route.
+            for (int i = 0; i <= n; i++) {
+                double px = pts[i][0], pz = pts[i][1], fromStart = Math.hypot(px - from[0], pz - from[1]);
+                if (px < 2 || pz < 2 || px >= W - 2 || pz >= D - 2 || norm(px, pz) > 0.95) throw new IllegalStateException("spur leaves the cavern");
+                for (double[] q : pathPts) {
+                    boolean own = Math.hypot(q[0] - from[0], q[1] - from[1]) < 1.5;
+                    if (q[2] >= 3 && !own && Math.hypot(px - q[0], pz - q[1]) < q[2] + 3) throw new IllegalStateException("spur crosses a pad");
+                    if (q[2] < 3 && fromStart > 7 && Math.hypot(q[0] - from[0], q[1] - from[1]) > 7 && Math.hypot(px - q[0], pz - q[1]) < 3.4)
+                        throw new IllegalStateException("spur crosses a route");
+                }
+            }
         }
         int h = hStart, last = -99;
         for (int i = 0; i <= n; i++) {
@@ -596,7 +617,9 @@ public final class CaveGen {
             if (norm(x0, z0) > 0.85 || !clearOfRoutes(x0, z0, r + 3) || Math.hypot(x0 - lm[0], z0 - lm[1]) < lmR + r + 6) continue;
             int f = floor[(int) x0][(int) z0], c = ceil[(int) x0][(int) z0], top = highestFloorNear((int) x0, (int) z0, r * 2.6);
             for (int y = f + 1; y <= c + 1; y++) {
-                double t = (Math.max(y, top + 7) - f) / (double) Math.max(1, c - f);
+                // Round 7: t stops at 1. Where a floor nearby stands higher than this column's own ceiling allows,
+                // t ran past 1 and the flare grew to twelve blocks, burying a raised Lookout under rock.
+                double t = Math.min(1, (Math.max(y, top + 7) - f) / (double) Math.max(1, c - f));
                 double rr = r * (0.85 + 0.7 * Math.pow(Math.max(0, (t - 0.6) / 0.4), 2));
                 for (int x = (int) (x0 - rr - 1); x <= x0 + rr + 1; x++) for (int z = (int) (z0 - rr - 1); z <= z0 + rr + 1; z++)
                     if (Math.hypot(x - x0, z - z0) <= rr && plan.get(x, y, z).equals(Blocks.AIR)) plan.set(x, y, z, mc(banded(pal.column(), x, y, z)));
@@ -821,11 +844,175 @@ public final class CaveGen {
             for (int dd = GateDesign.D0; dd <= GateDesign.D1; dd++) plan.set(gx + a, gy + v, gz + dd, Blocks.AIR);
         for (GateDesign.Part p : bp.parts()) plan.set(gx + p.a(), gy + p.v(), gz + p.d(), p.data());
         plan.gate = new int[] {gx, gy, gz};
+        String w = sig.world().toLowerCase();
+        gateWorld = w.endsWith("three") ? 3 : w.endsWith("two") ? 2 : w.endsWith("one") ? 1 : 0;
+        gateGlass = sig.glass();
         plan.facts.put("gate signature", bp.signature().describe());
         plan.labels.add(new CavePlan.Label(gx + 0.5, gy + GateDesign.LABEL_V, gz + 0.5, "<green>" + Character.toUpperCase(sig.world().charAt(0)) + sig.world().substring(1)));
         // Clear in front (six), at the sides (three) and behind (six, so nothing hangs in view through the opening).
         plan.clearZones.add(new int[] {gx - 6, gy, gz - 7, gx + 6, gy + 12, gz + 7});
         plan.targets.put("gate", new int[] {gx, gy, gz + 3});
+    }
+
+    int gateWorld;
+    String gateGlass;
+
+    /**
+     * Round 8: a paved apron in front of the gate, in the gate's own stone, with the world's number laid into it as bars
+     * of concrete in the gate's glass color: one bar for world one, two for world two, three for world three. A player
+     * who can't tell the glass colors apart still reads the number underfoot and in the gate's outline.
+     */
+    void gateApron() {
+        if (garden == null || Garden.GATE_APRON == null || plan.gate == null) return;
+        int gx = plan.gate[0], gy = plan.gate[1], gz = plan.gate[2], f = gy - 1, n = 0;
+        String ap = mc(Garden.GATE_APRON);
+        for (int a = -3; a <= 3; a++) for (int d = 1; d <= 5; d++) {
+            int x = gx + a, z = gz + d;
+            if (kind[x][z] == 0 || floor[x][z] != f || !isRock(x, f, z) || Blocks.water(plan.get(x, f, z))) continue;
+            String at = plan.get(x, f + 1, z);
+            if (!at.equals(Blocks.AIR) && !Blocks.PLANTS.contains(Blocks.name(at))) continue;
+            if (!at.equals(Blocks.AIR)) {
+                plan.set(x, f + 1, z, Blocks.AIR);
+                if (at.contains("half=lower")) plan.set(x, f + 2, z, Blocks.AIR);
+            }
+            plan.set(x, f, z, ap);
+            n++;
+        }
+        int[] bars = gateWorld == 3 ? new int[] {-2, 0, 2} : gateWorld == 2 ? new int[] {-1, 1} : gateWorld == 1 ? new int[] {0} : new int[0];
+        if (gateGlass != null) for (int a : bars) for (int d = 2; d <= 4; d++)
+            if (plan.get(gx + a, f, gz + d).equals(ap)) plan.set(gx + a, f, gz + d, mc(gateGlass + "_concrete"));
+        plan.facts.put("gate apron cells", n);
+        plan.facts.put("gate world", gateWorld);
+    }
+
+    /**
+     * Round 8: behind the gate, a quiet wall. Rock faces seen through the opening turn to one plain block, and glowing
+     * blocks, lanterns, strands, sprites and breathing spots there go, so the gate's outline and glass read against an
+     * even ground instead of a busy one.
+     */
+    void gateBackdrop() {
+        if (garden == null || Garden.GATE_BACKDROP == null || plan.gate == null) return;
+        int gx = plan.gate[0], gy = plan.gate[1], gz = plan.gate[2], n = 0;
+        String bd = mc(Garden.GATE_BACKDROP);
+        int x0 = gx - 4, x1 = gx + 4, z0 = gz - 13, z1 = gz - 2, y0 = gy, y1 = gy + 10;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) {
+            if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1) continue;
+            String b = plan.get(x, y, z), nm = Blocks.name(b);
+            if (nm.equals("light")) continue;
+            if (nm.endsWith("lantern") || Blocks.hanging(b) || nm.equals("iron_chain") || nm.equals("chain")) { plan.set(x, y, z, Blocks.AIR); continue; }
+            if (Blocks.glow(b) > 0 && !Blocks.passable(b)) { plan.set(x, y, z, bd); n++; continue; }
+            if (b.equals(Blocks.AIR) || Blocks.passable(b) || !isRock(x, y, z)) continue;
+            boolean face = false;
+            for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}})
+                if (Blocks.seeThrough(plan.get(x + d[0], y + d[1], z + d[2]))) { face = true; break; }
+            if (face) { plan.set(x, y, z, bd); n++; }
+        }
+        plan.sprites.removeIf(s -> s[0] >= x0 && s[0] < x1 + 1 && s[2] >= z0 && s[2] < z1 + 1 && s[1] >= y0 && s[1] < y1 + 1);
+        plan.breathe.removeIf(b -> b[0] >= x0 && b[0] <= x1 && b[2] >= z0 && b[2] <= z1 && b[1] >= y0 && b[1] <= y1);
+        plan.facts.put("gate backdrop blocks", n);
+    }
+
+    /** Ground a flower, grass or fern needs: the dirt family, as in game. Nylium is not in it. */
+    static final java.util.Set<String> DIRT = java.util.Set.of("grass_block", "dirt", "coarse_dirt", "podzol", "rooted_dirt",
+        "moss_block", "pale_moss_block", "mud", "muddy_mangrove_roots", "mycelium");
+    /** Nether roots, sprouts and fungi also take nylium and soul soil. */
+    static final java.util.Set<String> NETHER_PLANTS = java.util.Set.of("warped_roots", "crimson_roots", "nether_sprouts", "warped_fungus", "crimson_fungus");
+    /** Dry grass and dead bushes also take sand and terracotta. */
+    static final java.util.Set<String> DRY_PLANTS = java.util.Set.of("short_dry_grass", "tall_dry_grass", "dead_bush");
+    /** Plants that only need a solid block under them. */
+    static final java.util.Set<String> ANY_GROUND = java.util.Set.of("moss_carpet", "pale_moss_carpet", "leaf_litter");
+
+    /**
+     * Round 8: ground the way the game keeps it. Nylium with a block on it or a side open to the air turns to the
+     * riser block (in game the side shows netherrack and a covered top turns to netherrack); grass, mycelium and podzol
+     * under a solid block turn to dirt. Then every plant is checked against what it stands on, and one that the game
+     * would pop off goes. Mushrooms go unless on mycelium, podzol or nylium, where bright light can't break them.
+     */
+    /**
+     * Round 8: the last word on root flares. A one-high flare of wood, hyphae or stem standing on ground, with open air
+     * above it, is cut back wherever a side has nothing within one block below its top, so stepping off a flare is never
+     * a drop of two. Flares sit on terrain the generator lays first, and a floor step under one can turn a one-block flare
+     * into a two-block ledge after flareOk has passed it (seeds 20316562 and 20324481). Runs until nothing changes.
+     */
+    void trimFlareDrops() {
+        int cut = 0;
+        for (boolean again = true; again; ) {
+            again = false;
+            for (int x = 1; x < W - 1; x++) for (int z = 1; z < D - 1; z++) for (int y = Math.max(2, floor[x][z] + 1); y <= Math.min(H - 3, floor[x][z] + 2); y++) {
+                String b = plan.get(x, y, z);
+                if (!woody(b) || !Blocks.passable(plan.get(x, y + 1, z)) || !plan.get(x, y + 2, z).equals(Blocks.AIR)) continue;
+                if (inGate(x, y, z)) continue; // gate frames use wood accents and keep their shape
+                if (Blocks.passable(plan.get(x, y - 1, z)) || Blocks.passable(plan.get(x, y - 2, z))) continue;
+                for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int nx = x + d[0], nz = z + d[1];
+                    if (Blocks.passable(plan.get(nx, y, nz)) && Blocks.passable(plan.get(nx, y - 1, nz)) && plan.get(nx, y + 1, nz).equals(Blocks.AIR)) {
+                        plan.set(x, y, z, Blocks.AIR); plan.set(x, y + 1, z, Blocks.AIR); cut++; again = true; break;
+                    }
+                }
+            }
+        }
+        plan.facts.put("flare blocks cut for drops", cut);
+    }
+
+    boolean inGate(int x, int y, int z) {
+        int[] g = plan.gate;
+        return g != null && x >= g[0] + GateDesign.A0 - 1 && x <= g[0] + GateDesign.A1 + 1 && z >= g[2] + GateDesign.D0 - 1 && z <= g[2] + GateDesign.D1 + 1
+            && y >= g[1] + GateDesign.V0 - 1 && y <= g[1] + GateDesign.V1;
+    }
+
+    public static boolean woody(String b) {
+        return b.contains("_log") || b.contains("_wood") || b.contains("hyphae") || b.contains("mushroom_stem") || b.contains("_stem");
+    }
+
+    void groundRules() {
+        String riser = mc(Garden.NYLIUM_RISER == null ? "warped_wart_block" : Garden.NYLIUM_RISER);
+        int risen = 0, dirted = 0, popped = 0;
+        for (int x = 1; x < W - 1; x++) for (int z = 1; z < D - 1; z++) for (int y = 1; y < plan.h - 1; y++) {
+            String b = plan.get(x, y, z), n = Blocks.name(b);
+            boolean nyl = n.endsWith("_nylium"), soil = n.equals("grass_block") || n.equals("mycelium") || n.equals("podzol");
+            if (!nyl && !soil) continue;
+            String up = plan.get(x, y + 1, z);
+            // As in game: a block whose underside is a full face (a slab or stairs too) covers it; walls, fences and lanterns don't.
+            String un = Blocks.name(up);
+            boolean covered = !Blocks.seeThrough(up) && !un.endsWith("_wall") && !un.endsWith("_fence");
+            if (soil) { if (covered) { plan.set(x, y, z, mc("dirt")); dirted++; } continue; }
+            boolean side = false;
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (Blocks.seeThrough(plan.get(x + d[0], y, z + d[1]))) side = true;
+            if (covered || side) { plan.set(x, y, z, riser); risen++; }
+        }
+        for (int x = 1; x < W - 1; x++) for (int z = 1; z < D - 1; z++) for (int y = 1; y < plan.h - 1; y++) {
+            String b = plan.get(x, y, z), n = Blocks.name(b);
+            if (!Blocks.PLANTS.contains(n) || Blocks.hanging(b) || b.contains("half=upper")) continue;
+            String under = Blocks.name(plan.get(x, y - 1, z));
+            boolean ok;
+            if (ANY_GROUND.contains(n)) ok = !Blocks.seeThrough(plan.get(x, y - 1, z)) && !under.endsWith("_slab") && !under.endsWith("_wall");
+            else if (NETHER_PLANTS.contains(n)) ok = DIRT.contains(under) || under.endsWith("_nylium") || under.equals("soul_soil");
+            else if (DRY_PLANTS.contains(n)) ok = DIRT.contains(under) || under.endsWith("sand") || under.endsWith("terracotta");
+            else if (n.equals("brown_mushroom") || n.equals("red_mushroom")) ok = under.equals("mycelium") || under.equals("podzol") || under.endsWith("_nylium");
+            else if (n.equals("small_dripleaf")) ok = DIRT.contains(under) || under.equals("clay");
+            else ok = DIRT.contains(under);
+            if (ok) continue;
+            plan.set(x, y, z, Blocks.AIR);
+            if (b.contains("half=lower")) plan.set(x, y + 1, z, Blocks.AIR);
+            popped++;
+        }
+        // Round 8: a hanging plant whose support was cleared by a later pass would break as soon as the chunk updates.
+        // Top down, so a strand below a removed one goes too.
+        int unhung = 0;
+        for (int x = 1; x < W - 1; x++) for (int z = 1; z < D - 1; z++) for (int y = plan.h - 2; y >= 1; y--) {
+            String b = plan.get(x, y, z), n = Blocks.name(b);
+            if (!Blocks.hanging(b) || n.equals("glow_lichen") || n.equals("amethyst_cluster") || n.equals("end_rod")) continue;
+            if (n.equals("pointed_dripstone") && b.contains("vertical_direction=up")) continue;
+            String up = plan.get(x, y + 1, z);
+            // Leaves hold vines, roots and moss in game (their underside is a full face) even though light passes them.
+            boolean held = (!Blocks.seeThrough(up) && !Blocks.passable(up)) || Blocks.name(up).endsWith("_leaves")
+                || Blocks.name(up).startsWith(n.replace("_plant", ""));
+            if (!held) { plan.set(x, y, z, Blocks.AIR); unhung++; }
+        }
+        plan.facts.put("hanging plants with nothing above removed", unhung);
+        plan.facts.put("nylium turned to riser", risen);
+        plan.facts.put("covered soil turned to dirt", dirted);
+        plan.facts.put("plants removed (no root)", popped);
     }
 
     void markers(int[] spawn, int fS, int[] gate, int fG, int[] mouth, int fM) {
@@ -948,14 +1135,18 @@ public final class CaveGen {
         return true;
     }
 
+    boolean spurCheck;
+
     void lookout(int[][] pads, int[] hs, double R) {
         double start = rng.nextDouble() * Math.PI * 2;
         java.util.Map<String, Integer> why = new java.util.TreeMap<>();
         // Three passes: the preferred placement, then looser ones (shorter or longer spur, closer to the pads, a tighter
         // berth past other paths) so every seed still gets a lookout. All three keep the same safety rules for the spur itself.
-        for (int pass = 0; pass < 3 && lookoutAt == null; pass++)
+        // Round 7: a fourth pass, the widest again, lets the platform sit up to two below the highest ground within three
+        // blocks, where no spur on the seed can reach the top. That ground is a slope beside it, never a pit around it.
+        for (int pass = 0; pass < 4 && lookoutAt == null; pass++)
         for (int i = 0; i < 48 && lookoutAt == null; i++) {
-            boolean loose = pass >= 1, widest = pass == 2;
+            boolean loose = pass >= 1, widest = pass >= 2;
             double a = start + i * (Math.PI * 2 / 48);
             double ca = Math.cos(a), sa = Math.sin(a);
             if (ca > (widest ? 0.8 : 0.55)) continue; // the east side belongs to the passage mouth
@@ -980,7 +1171,7 @@ public final class CaveGen {
                 }
                 final int fx = lx, fz = lz;
                 starts.removeIf(st -> { double d = Math.hypot(fx - st[0], fz - st[1]); return widest ? d < 14 || d > 54 : loose ? d < 18 || d > 48 : d < 24 || d > 42; });
-                starts.sort((u, w) -> Double.compare(Math.abs(Math.hypot(fx - u[0], fz - u[1]) - 32), Math.abs(Math.hypot(fx - w[0], fz - w[1]) - 32)));
+                starts.sort((u, w) -> Double.compare(Math.abs(Math.hypot(fx - u[0], fz - u[1]) - 34), Math.abs(Math.hypot(fx - w[0], fz - w[1]) - 34)));
                 if (starts.isEmpty()) { why.merge("dist", 1, Integer::sum); continue; }
                 int local = 0;
                 for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) if (kind[lx + dx][lz + dz] != 0) local = Math.max(local, floor[lx + dx][lz + dz]);
@@ -996,10 +1187,17 @@ public final class CaveGen {
                         if (clear) for (double[] q : pathPts) if (q[2] < 3 && Math.hypot(px - q[0], pz - q[1]) < (widest ? 3.2 : loose ? 3.6 : 4.5) && Math.hypot(q[0] - st[0], q[1] - st[1]) > (widest ? 6 : loose ? 7 : 9)) { clear = false; break; }
                     }
                     if (!clear) { why.merge("chord", 1, Integer::sum); continue; }
-                    int cap = st[2] + Math.max(0, ((int) best - 18) / 3);
-                    int h = Math.min(cap, Math.max(local, st[2] + 5));
-                    if (h < st[2] + 3) { why.merge("height", 1, Integer::sum); continue; }
+                    // Round 7: higher. The ramp climbs one in three between level ends, so a spur of length L can rise
+                    // about (L - 15) / 3; take all of it up to nine. The ceiling is laid later from the raised floor
+                    // (CAVERN_HEAD over it at least), so the platform always keeps its headroom.
+                    int cap = st[2] + Math.min(9, Math.max(0, ((int) best - 15) / 3));
+                    int h = Math.min(cap, Math.max(local, st[2] + 9));
+                    if (h < st[2] + (pass == 0 ? 5 : 3)) { why.merge("height", 1, Integer::sum); continue; }
+                    // Never sunk: a platform below the ground around it is a pit with a ramp into it, and looks out on nothing.
+                    if (h < local - (pass == 3 ? 2 : 0)) { why.merge("sunk", 1, Integer::sum); continue; }
+                    spurCheck = true;
                     try { shapePath(new int[] {st[0], st[1]}, lx, lz, st[2], h); } catch (IllegalStateException e) { why.merge("path", 1, Integer::sum); continue; }
+                    finally { spurCheck = false; }
                     hL = h;
                     lookoutFrom = new int[] {st[0], st[1]};
                     plan.facts.put("lookout above its start", h - st[2]);
@@ -1022,33 +1220,130 @@ public final class CaveGen {
      * palette's nest lights set flush into the rim of its floor, where a player sees them on the way up.
      */
     void lookoutLamps() {
-        if (lookoutAt == null || pal.nests().isEmpty()) return;
+        if (lookoutAt == null) return;
+        // Round 7: no light in the Lookout floor (it glared straight into the eye). Lanterns stand on the rail
+        // instead, four at most and well apart, low and warm, lighting the floor without facing the player.
         int lx = lookoutAt[0], y = lookoutAt[1], lz = lookoutAt[2], set = 0;
-        double turn = hash(lx, y, lz, 41) * Math.PI * 2;
-        for (int i = 0; i < 4; i++) {
-            double a = turn + i * Math.PI / 2;
-            int x = (int) Math.round(lx + Math.cos(a) * 2.6), z = (int) Math.round(lz + Math.sin(a) * 2.6);
-            String was = plan.get(x, y, z);
-            if (was.contains("slab") || was.contains("stairs") || !isRock(x, y, z) || !plan.get(x, y + 1, z).equals(Blocks.AIR) || plan.isProtected(x, y, z)) continue;
-            plan.set(x, y, z, mc(Palette.pick(pal.nests(), hash(x, y, z, 42))));
+        List<int[]> rail = new ArrayList<>();
+        for (int x = lx - 6; x <= lx + 6; x++) for (int z = lz - 6; z <= lz + 6; z++) {
+            if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1 || kind[x][z] == 0 || floor[x][z] != y) continue;
+            int top = -1;
+            for (int yy = y + 1; yy <= y + 2; yy++) if (plan.get(x, yy, z).contains("_wall")) top = yy;
+            if (top < 0 || !plan.get(x, top + 1, z).equals(Blocks.AIR) || inZone(x, top + 1, z) || plan.isProtected(x, top, z)) continue;
+            rail.add(new int[] {x, top, z});
+        }
+        rail.sort((a, b) -> Double.compare(hash(a[0], 0, a[2], 41), hash(b[0], 0, b[2], 41)));
+        List<int[]> put = new ArrayList<>();
+        for (int[] r : rail) {
+            if (put.size() >= 4) break;
+            boolean close = false;
+            for (int[] q : put) if (Math.hypot(q[0] - r[0], q[2] - r[2]) < 4.5) close = true;
+            if (close) continue;
+            plan.set(r[0], r[1] + 1, r[2], mc(Garden.PATH_LAMPS.isEmpty() ? "lantern" : Garden.PATH_LAMPS.get(0)) + "[hanging=false,waterlogged=false]");
+            put.add(r);
             set++;
         }
-        // And along the spur up to it, one at a path edge every seven or so, alternating sides.
-        if (lookoutFrom != null) {
-            double len = Math.hypot(lx - lookoutFrom[0], lz - lookoutFrom[1]);
-            double ux = (lx - lookoutFrom[0]) / len, uz = (lz - lookoutFrom[1]) / len;
-            int side = hash(lx, 0, lz, 43) < 0.5 ? 1 : -1;
-            for (double t = 7; t < len - 5; t += 7, side = -side) {
-                int x = (int) Math.round(lookoutFrom[0] + ux * t - uz * side * 1.7), z = (int) Math.round(lookoutFrom[1] + uz * t + ux * side * 1.7);
-                if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1 || kind[x][z] == 0) continue;
-                int fy = floor[x][z];
-                String was = plan.get(x, fy, z);
-                if (was.contains("slab") || was.contains("stairs") || !isRock(x, fy, z) || !plan.get(x, fy + 1, z).equals(Blocks.AIR) || plan.isProtected(x, fy, z) || inZone(x, fy + 1, z)) continue;
-                plan.set(x, fy, z, mc(Palette.pick(pal.nests(), hash(x, fy, z, 44))));
-                set++;
+        // Where the Lookout is a hill with no rail, two lanterns stand on its floor instead, two blocks or more in from
+        // any wall and on level ground all round, so one never helps a player over a rail or off an edge.
+        for (int x = lx - 3; x <= lx + 3 && set < 2; x++) for (int z = lz - 3; z <= lz + 3 && set < 2; z++) {
+            double d = Math.hypot(x - lx, z - lz);
+            if (d < 1.4 || d > 2.9 || kind[x][z] == 0 || floor[x][z] != y) continue;
+            if (!plan.get(x, y + 1, z).equals(Blocks.AIR) || !plan.get(x, y + 2, z).equals(Blocks.AIR) || inZone(x, y + 1, z)) continue;
+            boolean bad = false;
+            for (int dx = -2; dx <= 2 && !bad; dx++) for (int dz = -2; dz <= 2 && !bad; dz++) {
+                int nx = x + dx, nz = z + dz;
+                boolean near = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
+                if (near && (kind[nx][nz] == 0 || floor[nx][nz] != y)) bad = true;
+                for (int yy = y + 1; yy <= y + 2 && !bad; yy++) {
+                    String b = plan.get(nx, yy, nz);
+                    if (b.contains("_wall") || (near && b.contains("lantern"))) bad = true;
+                }
             }
+            for (int[] q : put) if (Math.hypot(q[0] - x, q[2] - z) < 3) bad = true;
+            if (bad) continue;
+            plan.set(x, y + 1, z, mc(Garden.PATH_LAMPS.isEmpty() ? "lantern" : Garden.PATH_LAMPS.get(0)) + "[hanging=false,waterlogged=false]");
+            put.add(new int[] {x, y, z});
+            set++;
         }
         plan.facts.put("lookout lamps", set);
+    }
+
+    /**
+     * Round 8: hidden light blocks just under the roof on a staggered grid, skipped where the light zones are calm, so
+     * the roof of a dark-stone cave reads as rock and not as a black void (accessibility review, round 7). Light blocks
+     * are invisible and have no collision. Palette key {@code ceiling-wash}; 0 or absent leaves the roof as before.
+     */
+    void ceilingWash() {
+        if (garden == null || Garden.CEILING_WASH <= 0) return;
+        int g = (int) Math.round(Garden.CEILING_GAP), set = 0;
+        for (int x = 2; x < W - 2; x++) for (int z = 2; z < D - 2; z++) {
+            if (kind[x][z] != 1 && kind[x][z] != 2) continue;
+            // A staggered grid, so the wash never lines up into rows.
+            if (Math.floorMod(x + (Math.floorMod(z / g, 2) == 1 ? g / 2 : 0), g) != 0 || Math.floorMod(z, g) != 0) continue;
+            if (garden.glow(x, z) < 0.25) continue; // calm stretches keep their dimmer roof
+            for (int y = Math.min(H - 2, ceil[x][z] + 4); y >= floor[x][z] + 6; y--) {
+                if (!plan.get(x, y, z).equals(Blocks.AIR) || Blocks.passable(plan.get(x, y + 1, z)) || plan.get(x, y + 1, z).equals(Blocks.AIR)) continue;
+                if (inZone(x, y, z) || plan.isProtected(x, y, z)) break;
+                plan.set(x, y, z, "minecraft:light[level=" + Garden.CEILING_WASH + ",waterlogged=false]");
+                set++;
+                break;
+            }
+        }
+        plan.facts.put("ceiling wash lights", set);
+    }
+
+    /**
+     * Round 7: lanterns standing on the ground beside the paths, spaced by the light zones (closer in a bright grove,
+     * wider in a calm stretch), so walkways carry light a player can see. Never beside a lip, a flare or anything a
+     * lantern could help a player climb onto, never in a clear zone, a gate box, the hidden side or water.
+     */
+    void pathLamps() {
+        if (garden == null || Garden.PATH_LAMPS.isEmpty()) return;
+        List<int[]> cand = new ArrayList<>();
+        for (int x = 3; x < W - 3; x++) for (int z = 3; z < D - 3; z++) {
+            if ((kind[x][z] != 1 && kind[x][z] != 2) || garden.paved[x][z] || garden.edgeD == null) continue;
+            if (garden.edgeD[x][z] < 0.8 || garden.edgeD[x][z] > 2.4) continue;
+            int f = floor[x][z];
+            String at = plan.get(x, f + 1, z);
+            if (!(at.equals(Blocks.AIR) || (Blocks.passable(at) && !at.contains("half=") && !Blocks.water(at)))) continue;
+            if (!plan.get(x, f + 2, z).equals(Blocks.AIR) || !isRock(x, f, z) || Blocks.water(plan.get(x, f, z))) continue;
+            if (inZone(x, f + 1, z) || inZone(x, f + 2, z) || inGateBox(x, f + 1, z) || plan.isProtected(x, f, z)) continue;
+            if (plan.inRockfall(x, f + 1, z) || plan.inNiche(x, f + 1, z)) continue;
+            boolean bad = false;
+            for (int dx = -2; dx <= 2 && !bad; dx++) for (int dz = -2; dz <= 2 && !bad; dz++) {
+                int nx = x + dx, nz = z + dz;
+                if (kind[nx][nz] == 0) { if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) bad = true; continue; }
+                // Level all round it, so standing on a lantern never sets up a drop of two.
+                if (Math.abs(floor[nx][nz] - f) > (Math.abs(dx) <= 1 && Math.abs(dz) <= 1 ? 0 : 1)) bad = true;
+                for (int yy = f + 1; yy <= f + 3 && !bad; yy++) {
+                    String b = plan.get(nx, yy, nz);
+                    // A post lantern is two blocks tall: a one-block stub within two cells is a step onto its top (seed 20276967).
+                    if (Garden.LAMP_POST != null && yy == f + 1 && floor[nx][nz] <= f && !b.equals(Blocks.AIR) && !Blocks.passable(b)) bad = true;
+                    if (b.contains("_wall") || b.contains("_fence") || b.contains("lantern") || (Math.abs(dx) <= 1 && Math.abs(dz) <= 1 && yy >= f + 2 && !b.equals(Blocks.AIR) && !Blocks.passable(b))) bad = true;
+                }
+                if (Blocks.water(plan.get(nx, floor[nx][nz], nz)) || Blocks.water(plan.get(nx, floor[nx][nz] + 1, nz))) bad = true;
+            }
+            if (!bad) cand.add(new int[] {x, z});
+        }
+        cand.sort((a, b) -> Double.compare(hash(a[0], 0, a[1], 47), hash(b[0], 0, b[1], 47)));
+        List<int[]> put = new ArrayList<>();
+        for (int[] c : cand) {
+            double gap = Garden.LAMP_GAP * (1.45 - 0.9 * garden.glow(c[0], c[1]));
+            boolean close = false;
+            for (int[] q : put) if (Math.hypot(q[0] - c[0], q[1] - c[1]) < gap) { close = true; break; }
+            if (close) continue;
+            int f = floor[c[0]][c[1]];
+            String lamp = Garden.PATH_LAMPS.get((int) (hash(c[0], 1, c[1], 48) * Garden.PATH_LAMPS.size()));
+            if (Garden.LAMP_POST != null) {
+                // Round 8: a lantern on a fence post, its light up at eye level where it lights the path and not the
+                // ground under it; a fence is 1.5 high, so nobody steps or jumps up onto the lantern.
+                if (!plan.get(c[0], f + 3, c[1]).equals(Blocks.AIR)) continue;
+                plan.set(c[0], f + 1, c[1], mc(Garden.LAMP_POST) + "[east=false,north=false,south=false,waterlogged=false,west=false]");
+                plan.set(c[0], f + 2, c[1], mc(lamp) + "[hanging=false,waterlogged=false]");
+            } else plan.set(c[0], f + 1, c[1], mc(lamp) + "[hanging=false,waterlogged=false]");
+            put.add(c);
+        }
+        plan.facts.put("path lanterns", put.size());
     }
 
     int[] mapRoomBox; // x0, z0, x1, z1, floor, top
@@ -1059,11 +1354,13 @@ public final class CaveGen {
      * side. Its north wall carries a map of the caverns, drawn later once everything else is in place.
      */
     void mapRoom(int bx, int zA, int fM) {
-        for (int shift = 0; shift <= 8; shift++) for (int west : new int[] {14, 11, 8}) {
-            int x0 = bx - west, x1 = bx + 3, z1 = zA - 14 - shift, z0 = z1 - 8;
+        // Round 7: wider and deeper where it fits (up to 24 by 11), so the map on its wall can be bigger.
+        // Width comes first: a wide room a few blocks further north beats a narrow one close by.
+        for (int west : new int[] {20, 17, 14, 11, 8}) for (int shift = 0; shift <= 14; shift++) {
+            int x0 = bx - west, x1 = bx + 3, z1 = zA - 14 - shift, z0 = z1 - (west >= 14 ? 10 : 8);
             if (x0 < 3 || z0 < 4) continue;
             boolean ok = true;
-            for (int x = x0 - 3; x <= x1 + 3 && ok; x++) for (int z = z0 - 3; z <= z1 + 1 && ok; z++)
+            for (int x = x0 - 2; x <= x1 + 3 && ok; x++) for (int z = z0 - 2; z <= z1 + 1 && ok; z++)
                 if (kind[x][z] != 0 && !(kind[x][z] == 3 && Math.abs(x - bx) <= 3)) ok = false;
             if (!ok) continue;
             if (shift > 0) tube(new double[][] {{bx, zA - 12}, {bx, z1 + 1}}, 1.5, fM, fM);
@@ -1071,7 +1368,7 @@ public final class CaveGen {
             for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
                 // A barrel vault: full height down the middle, lower at the sides.
                 double e = Math.abs(x - (x0 + x1) / 2.0) / ((x1 - x0) / 2.0 + 0.5);
-                int c = fM + 7 + (int) Math.round(4 * Math.sqrt(Math.max(0, 1 - e * e)));
+                int c = fM + 10 + (int) Math.round(3 * Math.sqrt(Math.max(0, 1 - e * e)));
                 kind[x][z] = 3; floor[x][z] = fM; ceil[x][z] = c;
                 for (int y = fM + 1; y <= c; y++) plan.set(x, y, z, Blocks.AIR);
             }
@@ -1084,53 +1381,97 @@ public final class CaveGen {
     }
 
     /** Draws the map on the room's north wall and keeps the floor in front of it clear. Runs after all dressing. */
-    /** Blocks of the map wall and its lanterns. They are the same in every cave on purpose: one legend everywhere. */
-    public static final java.util.Set<String> MAP_LEGEND = java.util.Set.of("packed_mud", "moss_block", "polished_diorite", "prismarine",
-        "polished_blackstone_bricks", "stripped_bamboo_block", "red_nether_bricks", "resin_bricks", "pearlescent_froglight",
-        "verdant_froglight", "ochre_froglight", "lantern");
+    /**
+     * Blocks of the map wall and its lanterns. They are the same in every cave on purpose: one legend everywhere.
+     * Round 8: the map reads by shape and by light and dark, so it holds up for every kind of color vision. Dark rock,
+     * mid gray open floor, pale paths, a framed edge, and marks drawn as shapes: the gate as bars (one per world, in its
+     * glass color), the start as a black ring, the lookout as a black triangle and you are here as a yellow cross.
+     */
+    public static final java.util.Set<String> MAP_LEGEND;
+    static {
+        java.util.Set<String> m = new java.util.HashSet<>(java.util.Set.of("polished_blackstone", "tuff", "smooth_stone", "bamboo_block",
+            "prismarine", "black_concrete", "yellow_concrete", "lantern"));
+        for (String c : GateDesign.GLASS) m.add(c + "_concrete");
+        MAP_LEGEND = java.util.Set.copyOf(m);
+    }
 
     void drawMap() {
         if (mapRoomBox == null) return;
         int x0 = mapRoomBox[0], z0 = mapRoomBox[1], x1 = mapRoomBox[2], fM = mapRoomBox[4];
-        int wz = z0 - 1, mw = x1 - x0 - 1, mh = 7, mx0 = x0 + 1, my0 = fM + 2;
+        int wz = z0 - 1, mw = x1 - x0 - 1, mh = 8, mx0 = x0 + 1, my0 = fM + 2;
         // What the map covers: everything open on the public side of the crevice.
         int minX = W, maxX = 0, minZ = D, maxZ = 0;
         for (int x = 0; x < W; x++) for (int z = 0; z < D; z++)
             if (kind[x][z] != 0 && !plan.isProtected(x, fM, z)) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
-        // One legend in every cave, so a player who has read one map can read them all (see MAP_LEGEND).
-        boolean warm = pal.id().contains("wart");
-        String rock = mc("packed_mud"), open = mc("moss_block"), path = mc("polished_diorite"), water = mc("prismarine"),
-            frame = mc(warm ? "polished_blackstone_bricks" : "stripped_bamboo_block"),
-            gate = mc(warm ? "red_nether_bricks" : "resin_bricks"), spawnC = mc("pearlescent_froglight"),
-            look = mc("verdant_froglight"), here = mc("ochre_froglight");
-        int[][] special = {plan.targets.get("gate"), plan.targets.get("spawn"), plan.targets.get("lookout"), plan.targets.get("map room")};
-        String[] specialC = {gate, spawnC, look, here};
+        String rock = mc("polished_blackstone"), open = mc("tuff"), path = mc("smooth_stone"), water = mc("prismarine"),
+            frame = mc("bamboo_block"), mark = mc("black_concrete"), here = mc("yellow_concrete"),
+            gate = mc((gateGlass == null ? "white" : gateGlass) + "_concrete");
         int[] pool = poolAt == null ? null : new int[] {poolAt[0], 0, poolAt[1]};
+        String[][] px = new String[mw][mh];
+        for (int i = 0; i < mw; i++) for (int j = 0; j < mh; j++) {
+            // Pixel (i, j) covers a patch of the caverns; north is up, east to the right, as the viewer faces north.
+            double sx0 = minX + (maxX - minX + 1) * i / (double) mw, sx1 = minX + (maxX - minX + 1) * (i + 1) / (double) mw;
+            double sz1 = maxZ + 1 - (maxZ - minZ + 1) * j / (double) mh, sz0 = maxZ + 1 - (maxZ - minZ + 1) * (j + 1) / (double) mh;
+            if (pool != null && pool[0] >= sx0 && pool[0] < sx1 && pool[2] >= sz0 && pool[2] < sz1) { px[i][j] = water; continue; }
+            int total = 0, cave = 0, route = 0;
+            for (int sx = (int) Math.floor(sx0); sx < sx1; sx++) for (int sz = (int) Math.floor(sz0); sz < sz1; sz++) {
+                if (sx < 0 || sz < 0 || sx >= W || sz >= D) continue;
+                total++;
+                if (kind[sx][sz] == 0 || plan.isProtected(sx, fM, sz)) continue;
+                cave++;
+                if (kind[sx][sz] == 2 || kind[sx][sz] == 3) route++;
+            }
+            px[i][j] = cave * 3 < total ? rock : route * 4 >= cave ? path : open;
+        }
+        // Marks, drawn least important first so you are here always shows whole.
+        int gw = Math.max(1, gateWorld);
+        int[][] gateShape = new int[gw][];
+        for (int k = 0; k < gw; k++) gateShape[k] = new int[] {k - (gw - 1) / 2, 0};
+        Object[][] marks = {
+            {plan.targets.get("gate"), gateShape, gate},
+            {plan.targets.get("lookout"), new int[][] {{-1, 0}, {0, 0}, {1, 0}, {0, 1}}, mark},
+            {plan.targets.get("spawn"), new int[][] {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}}, mark},
+            {plan.targets.get("map room"), new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}, here}};
+        int marked = 0;
+        // Round 8: each mark keeps a one-cell ring of open ground round it, so a dark mark never runs into dark rock and
+        // two marks never touch. A mark whose spot is taken moves to the nearest free spot, at most three cells away.
+        boolean[][] taken = new boolean[mw][mh];
+        for (Object[] m : marks) {
+            int[] t = (int[]) m[0];
+            if (t == null) continue;
+            int[][] shape = (int[][]) m[1];
+            int ci0 = (int) Math.floor((t[0] - minX) * (double) mw / (maxX - minX + 1));
+            int cj0 = (int) Math.floor((maxZ + 1 - t[2]) * (double) mh / (maxZ - minZ + 1));
+            int ci = -1, cj = -1;
+            search:
+            for (int r = 0; r <= 3; r++) for (int di = -r; di <= r; di++) for (int dj = -r; dj <= r; dj++) {
+                if (Math.max(Math.abs(di), Math.abs(dj)) != r) continue;
+                int a = ci0 + di, c = cj0 + dj;
+                boolean ok = true;
+                for (int[] d : shape) {
+                    int i = a + d[0], j = c + d[1];
+                    // Inside the frame with room for the ring, and clear of every earlier mark and its ring.
+                    if (i < 1 || j < 1 || i > mw - 2 || j > mh - 2 || taken[i][j]) { ok = false; break; }
+                }
+                if (ok) { ci = a; cj = c; break search; }
+            }
+            if (ci < 0) { ci = Math.max(1, Math.min(mw - 2, ci0)); cj = Math.max(1, Math.min(mh - 2, cj0)); }
+            java.util.Set<Long> cells = new java.util.HashSet<>();
+            for (int[] d : shape) cells.add((long) (ci + d[0]) * 1000 + cj + d[1]);
+            for (int[] d : shape) for (int ri = -1; ri <= 1; ri++) for (int rj = -1; rj <= 1; rj++) {
+                int i = ci + d[0] + ri, j = cj + d[1] + rj;
+                if (i < 0 || j < 0 || i >= mw || j >= mh) continue;
+                taken[i][j] = true;
+                if (!cells.contains((long) i * 1000 + j) && px[i][j].equals(rock)) px[i][j] = open;
+            }
+            for (int[] d : shape) px[ci + d[0]][cj + d[1]] = (String) m[2];
+            marked++;
+        }
+        plan.facts.put("map marks", marked);
         mapCells.clear();
         for (int i = -1; i <= mw; i++) for (int j = -1; j <= mh; j++) {
-            int x = mx0 + i, y = my0 + j;
-            String c;
-            if (i < 0 || j < 0 || i == mw || j == mh) c = frame;
-            else {
-                // Pixel (i, j) covers a patch of the caverns; north is up, east to the right, as the viewer faces north.
-                double sx0 = minX + (maxX - minX + 1) * i / (double) mw, sx1 = minX + (maxX - minX + 1) * (i + 1) / (double) mw;
-                double sz1 = maxZ + 1 - (maxZ - minZ + 1) * j / (double) mh, sz0 = maxZ + 1 - (maxZ - minZ + 1) * (j + 1) / (double) mh;
-                int total = 0, cave = 0, route = 0;
-                c = null;
-                for (int k = 0; k < special.length && c == null; k++) if (special[k] != null && special[k][0] >= sx0 && special[k][0] < sx1 && special[k][2] >= sz0 && special[k][2] < sz1) c = specialC[k];
-                if (c == null && pool != null && pool[0] >= sx0 && pool[0] < sx1 && pool[2] >= sz0 && pool[2] < sz1) c = water;
-                if (c == null) {
-                    for (int sx = (int) Math.floor(sx0); sx < sx1; sx++) for (int sz = (int) Math.floor(sz0); sz < sz1; sz++) {
-                        if (sx < 0 || sz < 0 || sx >= W || sz >= D) continue;
-                        total++;
-                        if (kind[sx][sz] == 0 || plan.isProtected(sx, fM, sz)) continue;
-                        cave++;
-                        if (kind[sx][sz] == 2 || kind[sx][sz] == 3) route++;
-                    }
-                    c = cave * 3 < total ? rock : route * 4 >= cave ? path : open;
-                }
-            }
-            mapCells.add(new String[] {String.valueOf(x), String.valueOf(y), c});
+            String c = i < 0 || j < 0 || i == mw || j == mh ? frame : px[i][j];
+            mapCells.add(new String[] {String.valueOf(mx0 + i), String.valueOf(my0 + j), c});
         }
         for (String[] m : mapCells) plan.set(Integer.parseInt(m[0]), Integer.parseInt(m[1]), wz, m[2]);
         // The floor in front of the map stays open: nothing hanging, nothing planted.
@@ -1144,9 +1485,42 @@ public final class CaveGen {
             int c = ceil[x][z0 + 4];
             plan.set(x, c, z0 + 4, mc("lantern") + "[hanging=true,waterlogged=false]");
         }
+        // Round 7: the room grew to as much as 24 by 11, and the two ceiling lanterns hang ten blocks up. Lanterns stand on
+        // the floor along the side and south walls, about every six blocks, so the room is lit by light a player can see.
+        int lamps = 0;
+        int z1 = mapRoomBox[3];
+        List<int[]> spots = new ArrayList<>();
+        // Round 8: the map's marks no longer glow (they read by shape and contrast), so the first side lanterns move a
+        // block closer to the map, four blocks out from its wall: near enough to light it, far enough not to glare on it.
+        for (int z = z0 + 3; z <= z1; z += 5) { spots.add(new int[] {x0, z}); spots.add(new int[] {x1, z}); }
+        for (int x = x0 + 4; x <= x1 - 4; x += 6) spots.add(new int[] {x, z1});
+        for (int[] q : spots) {
+            int fy = floor[q[0]][q[1]];
+            if (kind[q[0]][q[1]] == 0 || Math.abs(fy - fM) > 1 || !open(q[0], fy + 1, q[1]) || !open(q[0], fy + 2, q[1])) continue;
+            // Level ground all round, as for path lanterns, so the lantern's top is never a step toward a drop.
+            boolean level = true;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                if (kind[q[0] + dx][q[1] + dz] != 0) {
+                    String under = plan.get(q[0] + dx, fy, q[1] + dz);
+                    // The floor block itself must be solid: a dip with a sea pickle in it is lower than the floor map says.
+                    if (floor[q[0] + dx][q[1] + dz] != fy || under.equals(Blocks.AIR) || Blocks.passable(under)) level = false;
+                }
+            if (!level) continue;
+            if (Blocks.passable(plan.get(q[0], fy + 2, q[1]))) plan.set(q[0], fy + 2, q[1], Blocks.AIR); // a plant there gives way
+            plan.set(q[0], fy + 1, q[1], mc("lantern") + "[hanging=false,waterlogged=false]");
+            lamps++;
+        }
+        plan.facts.put("map room lamps", lamps);
         plan.labels.add(new CavePlan.Label(lx + 0.5, my0 + mh + 1.6, z0 + 0.6, "Map of the caverns"));
-        plan.labels.add(new CavePlan.Label(lx + 0.5, fM + 1.4, z0 + 3.5, "The gold light shows where you are"));
+        plan.labels.add(new CavePlan.Label(lx + 0.5, fM + 1.4, z0 + 3.5, "You are here: the yellow cross"));
+        plan.labels.add(new CavePlan.Label(lx + 0.5, my0 - 0.9, z0 + 0.6, "Ring: start   Triangle: lookout   Bars: the gate, one per world"));
         plan.facts.put("map", mw + " by " + mh + " on the north wall");
+    }
+
+    /** Air, or a small plant a lantern can stand in place of. */
+    boolean open(int x, int y, int z) {
+        String b = plan.get(x, y, z);
+        return b.equals(Blocks.AIR) || (Blocks.passable(b) && !b.contains("lantern") && !b.contains("water") && !b.contains("dripstone"));
     }
 
 }

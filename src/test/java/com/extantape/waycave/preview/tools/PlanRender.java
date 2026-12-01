@@ -148,16 +148,21 @@ public final class PlanRender {
             int peak0 = ((Number) p.facts.getOrDefault("peak above lowest floor", 40)).intValue();
             if (com.extantape.waycave.preview.Garden.ON) {
                 // With a garden the highest stand is often a planted bank: pick a high spot with an open view instead.
-                double bestScore = -1e9;
+                // Round 8: aim a little down at the signature tree's middle from a stand well above its base, so the
+                // picture shows the floor, the tree and the far wall the way a player arriving up high sees them.
+                String[] sc = String.valueOf(p.facts.getOrDefault("signature center", "")).split(",");
+                double base = sc.length == 3 ? Double.parseDouble(sc[1]) : -1;
+                double bestScore = -1e9, bestTy = 0;
                 for (Checks.Stand s : r.reached().values()) {
                     double d = Math.hypot(s.x() - lx, s.z() - lz);
-                    if (d < 18 || d > 34 || s.x() >= p.protectedFromX - 8) continue;
-                    // scratch (round 5): also reward open space around the eye, so the view isn't taken from a nook under the rock.
-                    double score = s.sh() * 0.5 + airLine(s.x() + 0.5, s.sh() + 1.62, s.z() + 0.5, lx, s.sh() + peak0 * 0.2, lz) * 40
-                        + roomAround(s.x() + 0.5, s.sh() + 1.62, s.z() + 0.5) * 30;
-                    if (score > bestScore) { bestScore = score; best = s; }
+                    if (d < 18 || d > 40 || s.x() >= p.protectedFromX - 8) continue;
+                    double ty = base >= 0 ? base + 7 : s.sh() + peak0 * 0.2;
+                    double ex = s.x() + 0.5, ey = s.sh() + 1.62, ez = s.z() + 0.5;
+                    double score = (base >= 0 ? Math.min(14, s.sh() - base) * 2.0 : s.sh() * 0.5) + airLine(ex, ey, ez, lx, ty, lz) * 40
+                        + roomAround(ex, ey, ez) * 30 + viewOpen(ex, ey, ez, lx, ty, lz) * 90;
+                    if (score > bestScore) { bestScore = score; best = s; bestTy = ty; }
                 }
-                if (best != null) return look(best.x() + 0.5, best.sh() + 1.62, best.z() + 0.5, lx, best.sh() + peak0 * 0.2, lz, 78);
+                if (best != null) return look(best.x() + 0.5, best.sh() + 1.62, best.z() + 0.5, lx, bestTy, lz, 78);
             }
             for (Checks.Stand s : r.reached().values()) {
                 double d = Math.hypot(s.x() - lx, s.z() - lz);
@@ -183,7 +188,10 @@ public final class PlanRender {
             for (Checks.Stand s : r.reached().values()) {
                 double d = Math.hypot(s.x() - sx, s.z() - sz);
                 if (d < 15 || d > 30 || s.x() >= p.protectedFromX - 8) continue;
-                double score = s.sh() * 0.6 - Math.abs(d - 21) + clearLine(s.x() + 0.5, s.sh() + 1.62, s.z() + 0.5, sx, sy, sz) * 30;
+                // round 8: also reward room around the eye and a clear near field, so the view isn't taken from under a lip or overhang.
+                double ex = s.x() + 0.5, ey = s.sh() + 1.62, ez = s.z() + 0.5;
+                double score = s.sh() * 0.4 - Math.abs(d - 21) + clearLine(ex, ey, ez, sx, sy, sz) * 30 + clearLine(ex, ey, ez, sx, sy + 8, sz) * 20
+                    + roomAround(ex, ey, ez) * 40;
                 if (score > bestScore) { bestScore = score; best = s; }
             }
             if (best == null) best = new Checks.Stand(p.spawn[0], p.spawn[2], p.spawn[1]);
@@ -212,6 +220,18 @@ public final class PlanRender {
             return open / (double) n;
         }
 
+        /** Share of rays across a 78-degree frame that stay in open space for their first 8 blocks. */
+        double viewOpen(double x, double y, double z, double tx, double ty, double tz) {
+            double yaw = Math.atan2(tx - x, tz - z), pitch = Math.atan2(ty - y, Math.hypot(tx - x, tz - z));
+            int open = 0, n = 0;
+            for (int a = -3; a <= 3; a++) for (int b = -2; b <= 2; b++) {
+                double ya = yaw + a * 0.2, pi = pitch + b * 0.17;
+                double dx = Math.sin(ya) * Math.cos(pi), dy = Math.sin(pi), dz = Math.cos(ya) * Math.cos(pi);
+                for (int i = 1; i <= 8; i++, n++) if (Blocks.passable(p.get((int) Math.floor(x + dx * i), (int) Math.floor(y + dy * i), (int) Math.floor(z + dz * i)))) open++;
+            }
+            return open / (double) n;
+        }
+
         /** Share of a sight line that passes through open space. */
         double clearLine(double x0, double y0, double z0, double x1, double y1, double z1) {
             int steps = 40, open = 0;
@@ -224,6 +244,8 @@ public final class PlanRender {
         }
 
         Cam floor() {
+            String[] c0 = String.valueOf(p.facts.getOrDefault("signature center", p.facts.get("landmark at") + ",20")).split(",");
+            double tx0 = Double.parseDouble(c0[0]) + 0.5, tz0 = Double.parseDouble(c0[2]) + 0.5;
             Checks.Result r = Checks.reach(Checks.of(p), p.spawn, false, 1, p.h - 2);
             Checks.Stand best = null;
             double bestScore = -1;
@@ -232,19 +254,25 @@ public final class PlanRender {
                 // With a garden, stand where a player walks: on the path, looking over the planting.
                 if (com.extantape.waycave.preview.Garden.ON) {
                     String under = Blocks.name(p.get(s.x(), s.fy(), s.z())), below = Blocks.name(p.get(s.x(), s.fy() - 1, s.z()));
-                    java.util.Set<String> paved = java.util.Set.of(com.extantape.waycave.preview.Garden.PATH, com.extantape.waycave.preview.Garden.SLAB);
+                    java.util.Set<String> paved = new java.util.HashSet<>(java.util.List.of("sandstone", "smooth_sandstone"));
+                    paved.add(com.extantape.waycave.preview.Garden.PATH); paved.add(com.extantape.waycave.preview.Garden.SLAB);
+                    paved.add("sandstone_slab"); paved.add("smooth_sandstone_slab");
                     if (!paved.contains(under) && !paved.contains(below)) continue;
                 }
-                // Out in the open, with a clear view toward the cavern's middle.
-                boolean open = true;
-                for (int dx = -3; dx <= 3 && open; dx++) for (int dz = -3; dz <= 3 && open; dz++)
-                    if (!Blocks.passable(p.get(s.x() + dx, s.fy() + 2, s.z() + dz))) open = false;
-                if (!open) continue;
+                // Out in the open, with a clear view toward the cavern's middle. Round 8: lamp posts are fences now and
+                // block a cell, so allow a few blocked cells rather than demanding a perfectly empty square.
+                int blocked = 0;
+                for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++)
+                    if (!Blocks.passable(p.get(s.x() + dx, s.fy() + 2, s.z() + dz))) blocked++;
+                if (blocked > 3) continue;
+                // Round 8: wall-light clusters made corners of the paved spawn room score highest. Ask for a clear sight
+                // line toward the signature and count only growth, so the view stands among plants looking into the cave.
+                double ex = s.x() + 0.5, ey = s.sh() + 1.62, ez = s.z() + 0.5;
+                if (clearLine(ex, ey, ez, tx0, s.sh() + 4.5, tz0) < 0.8 || roomAround(ex, ey, ez) < 0.6) continue;
                 int plants = 0;
                 for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) for (int dy = -1; dy <= 8; dy++) {
                     String b = p.get(s.x() + dx, s.fy() + dy, s.z() + dz);
                     if (Blocks.passable(b) && !b.equals(Blocks.AIR) && !Blocks.name(b).equals("light")) plants++;
-                    else if (Blocks.glow(b) > 0 && !Blocks.name(b).equals("light")) plants += 3;
                 }
                 if (plants > bestScore) { bestScore = plants; best = s; }
             }
@@ -347,6 +375,7 @@ public final class PlanRender {
                 glow[i] = col[3]; glow[i + 1] = col[4]; glow[i + 2] = col[5];
             }
         });
+        sprites(p, c, glow, w, h, fx, fyv, fz, rx, rz, ux, uy, uz, tan, aspect, daylight);
         bloom(glow, w, h);
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
@@ -466,7 +495,8 @@ public final class PlanRender {
             else if (data.contains("facing=south")) boxes.add(new double[] {0, y0, .5, 1, y1, 1});
             else if (data.contains("facing=east")) boxes.add(new double[] {.5, y0, 0, 1, y1, 1});
             else boxes.add(new double[] {0, y0, 0, .5, y1, 1});
-        } else if (n.endsWith("lantern")) boxes.add(data.contains("hanging=true") ? new double[] {.3125, .0625, .3125, .6875, .5625, .6875} : new double[] {.3125, 0, .3125, .6875, .5, .6875});
+        } else if (n.endsWith("_fence")) boxes.add(new double[] {.375, 0, .375, .625, 1, .625});
+        else if (n.endsWith("lantern")) boxes.add(data.contains("hanging=true") ? new double[] {.3125, .0625, .3125, .6875, .5625, .6875} : new double[] {.3125, 0, .3125, .6875, .5, .6875});
         else if (n.equals("water")) boxes.add(new double[] {0, 0, 0, 1, .875, 1});
         else if (n.endsWith("_carpet") || n.equals("leaf_litter") || n.equals("pink_petals") || n.equals("wildflowers") || n.equals("lily_pad")) boxes.add(new double[] {0, 0, 0, 1, .0625, 1});
         else boxes.add(new double[] {0, 0, 0, 1, 1, 1});
@@ -591,6 +621,7 @@ public final class PlanRender {
             return "pointed_dripstone_down_" + th;
         }
         if (n.equals("water")) return "water_still";
+        if (n.endsWith("_fence")) return n.replace("_fence", "_planks");
         if (n.equals("pitcher_plant")) return data.contains("half=upper") ? "pitcher_crop_top_stage_4" : "pitcher_crop_bottom_stage_4";
         if (n.equals("large_fern") || n.equals("tall_grass") || n.equals("rose_bush") || n.equals("peony") || n.equals("lilac"))
             return n + (data.contains("half=upper") ? "_top" : "_bottom");
@@ -638,6 +669,52 @@ public final class PlanRender {
         } catch (Exception e) { px = null; }
         cache.put(name, px);
         return px;
+    }
+
+    /**
+     * Round 7: glow sprites. Each point the plan lists is projected, skipped when a solid block stands between it and
+     * the camera, and drawn as a small soft dot of the palette's sprite color into the glow buffer, so bloom spreads it
+     * the way a particle reads in game. Sprites give no light: they never change the light the checks measure.
+     */
+    static void sprites(CavePlan p, Cam c, float[] glow, int w, int h, double fx, double fy, double fz, double rx, double rz,
+                        double ux, double uy, double uz, double tan, double aspect, boolean daylight) {
+        if (p.sprites.isEmpty()) return;
+        float cr = ((p.spriteRgb >> 16) & 255) / 255f, cg = ((p.spriteRgb >> 8) & 255) / 255f, cb = (p.spriteRgb & 255) / 255f;
+        float k = daylight ? 0.6f : 1.6f;
+        for (double[] s : p.sprites) {
+            double vx = s[0] - c.x(), vy = s[1] - c.y(), vz = s[2] - c.z();
+            double depth = vx * fx + vy * fy + vz * fz;
+            if (depth < 0.5 || depth > 90) continue;
+            double sx = (vx * rx + vz * rz) / depth / (tan * aspect), sy = (vx * ux + vy * uy + vz * uz) / depth / tan;
+            if (Math.abs(sx) > 1.05 || Math.abs(sy) > 1.05) continue;
+            if (blocked(p, c.x(), c.y(), c.z(), s[0], s[1], s[2])) continue;
+            double px = (sx + 1) / 2 * w, py = (1 - sy) / 2 * h;
+            double rad = Math.max(1.6, 0.16 / depth / tan * h / 2);
+            float pulse = (float) (0.75 + 0.25 * Math.sin(s[3] * Math.PI * 2));
+            int r0 = (int) Math.ceil(rad * 2.5);
+            for (int yy = (int) py - r0; yy <= (int) py + r0; yy++) for (int xx = (int) px - r0; xx <= (int) px + r0; xx++) {
+                if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                double d2 = ((xx + 0.5 - px) * (xx + 0.5 - px) + (yy + 0.5 - py) * (yy + 0.5 - py)) / (rad * rad);
+                float a = (float) Math.exp(-d2 * 1.4) * k * pulse;
+                if (a < 0.01f) continue;
+                int i = (yy * w + xx) * 3;
+                glow[i] += cr * a; glow[i + 1] += cg * a; glow[i + 2] += cb * a;
+            }
+        }
+    }
+
+    static boolean blocked(CavePlan p, double x0, double y0, double z0, double x1, double y1, double z1) {
+        double d = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0));
+        int steps = (int) Math.ceil(d / 0.2);
+        for (int i = 1; i < steps; i++) {
+            double t = i / (double) steps;
+            int bx = (int) Math.floor(x0 + (x1 - x0) * t), by = (int) Math.floor(y0 + (y1 - y0) * t), bz = (int) Math.floor(z0 + (z1 - z0) * t);
+            if (bx < 0 || bz < 0 || bx >= p.w || bz >= p.d) continue;
+            String b = p.get(bx, by, bz);
+            if (b.equals(Blocks.AIR) || b.startsWith("minecraft:light") || Blocks.passable(b) || Blocks.water(b)) continue;
+            return true;
+        }
+        return false;
     }
 
     static void bloom(float[] glow, int w, int h) {

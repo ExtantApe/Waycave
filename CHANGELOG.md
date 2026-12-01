@@ -2,9 +2,20 @@
 
 ## 0.10.0 (not released)
 
+- **The preview can load the four round 8 looks** (Wartwood A and B, Amberhive A and B) from a `palettes.yml` in the
+  plugin's folder, with their `sig:`, `garden:` and `gates:` settings, through the new `PaletteStyle`. The looks are
+  in `src/test/resources/palettes-v8-plugin.yml`, which the owner's preview launcher copies in. Their colors and light
+  are as designed; the misses their design notes list still stand. The settings are shared while a cave builds, so only
+  one build runs at a time. Known: two art tests for the two earlier looks fail (`bothPalettesAreLitAndGlowAlike`,
+  Waymaple glow 28 against Waywillow's 38 on seed 42; `hangingGrowthFallsInUnevenCurtains`, sd/mean 0.38 against 0.4
+  on seed 1), because round 8's garden and crown changes apply to every garden.
+
+- **Hidden players come back.** Anyone hidden by the cave when they or the other player left now shows again. This
+  covers the cave's crowd hiding as well as the preview.
 - **The preview can't hurt anyone.** Players take no damage in the preview worlds, so a visit can't end in a death or
-  lost things. Falling out of the world puts you back at the start. `/kill` still works. A rebuild is refused while
-  anyone is inside, so the ground never changes under a player. Tested: `test/preview.mjs` 55/55 on 26.1.2 and 54/54 on
+  lost things. Falling out of a preview world puts you back at that world's start. `/kill` still works. A rebuild is
+  refused while anyone is inside. While blocks are being placed, teleports in are refused, and anyone who gets in
+  another way is moved to the start when it finishes. A player who logged out inside comes back at the start. Tested: `test/preview.mjs` 55/55 on 26.1.2 and 54/54 on
   26.2 and 26.3, with a check that the same damage does hurt outside the preview. Not tested in a real client.
 - **New: the cave preview, `/cavepreview`** (admins with `waycave.preview`). A first section of the new cave, built in
   worlds of its own so the real cave is never touched: one tall cavern (peaks of 44 to 60 blocks over its lowest floor),

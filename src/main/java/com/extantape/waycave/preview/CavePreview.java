@@ -95,6 +95,8 @@ public final class CavePreview implements Listener, BasicCommand {
     final Logger log;
     final NamespacedKey tag;
     Map<String, Palette> palettes = Map.of();
+    /** The whole palettes.yml as last read, for each palette's garden:, sig: and gates: style (round 8). */
+    Map<String, Object> paletteRoot = Map.of();
     boolean particles = true, sounds = true;
     CavePlan plan, gallery;
     long seed = DEFAULT_SEED;
@@ -171,6 +173,7 @@ public final class CavePreview implements Listener, BasicCommand {
             Map<String, Object> root = new org.yaml.snakeyaml.Yaml().load(r);
             if (root == null) root = Map.of();
             palettes = Palette.readAll(root, problems);
+            paletteRoot = root;
             particles = !Boolean.FALSE.equals(root.get("ambient-particles"));
             sounds = !Boolean.FALSE.equals(root.get("ambient-sounds"));
         } catch (IOException | RuntimeException e) {
@@ -236,7 +239,10 @@ public final class CavePreview implements Listener, BasicCommand {
         return new Prepared(CaveGen.generate(s, chosen), Gallery.generate(s, all));
     }
 
-    void prepare(long s, String pal) { apply(s, pal, compute(s, palettes.get(pal), new ArrayList<>(palettes.values()))); }
+    void prepare(long s, String pal) {
+        PaletteStyle.use(paletteRoot, pal, s);
+        apply(s, pal, compute(s, palettes.get(pal), new ArrayList<>(palettes.values())));
+    }
 
     void apply(long s, String pal, Prepared r) {
         seed = s; paletteId = pal;
@@ -262,6 +268,9 @@ public final class CavePreview implements Listener, BasicCommand {
         Palette chosen = palettes.get(pal);
         List<Palette> all = new ArrayList<>(palettes.values());
         by.sendMessage("Laying out seed " + s + " in " + pal + " and checking every walk. This takes a few seconds.");
+        // The palette's garden, signature and gate style are shared statics, set here before the layout starts. Only one
+        // build runs at a time (building), so nothing else changes them while it lays out.
+        PaletteStyle.use(paletteRoot, pal, s);
         java.util.concurrent.CompletableFuture.supplyAsync(() -> compute(s, chosen, all)).whenComplete((r, err) -> {
             if (!plugin.isEnabled()) return;
             Bukkit.getScheduler().runTask(plugin, () -> {
@@ -327,6 +336,8 @@ public final class CavePreview implements Listener, BasicCommand {
                 try { y.save(new File(plugin.getDataFolder(), "preview.yml")); } catch (IOException e) { log.warning("Cave preview: can't save preview.yml: " + e.getMessage()); }
                 building = false;
                 finish(true);
+                // Anyone who got in while the blocks were being placed starts again on finished ground.
+                for (Player p : Bukkit.getOnlinePlayers()) if (preview(p.getWorld())) p.teleport(startIn(p.getWorld()));
                 String done = "Cave preview built in " + (System.currentTimeMillis() - started) / 1000 + " s: seed " + s + ", palette " + pal + ", " + plan.facts;
                 log.info(done);
                 if (by instanceof Player pl && pl.isOnline()) pl.sendMessage("Cave preview built. /cavepreview tp takes you in.");
@@ -361,8 +372,14 @@ public final class CavePreview implements Listener, BasicCommand {
         ready = true;
         startTasks();
         if (System.getProperty("waycave.preview.autostart") != null)
-            for (Player p : Bukkit.getOnlinePlayers()) if (!p.getWorld().equals(w) && !p.getWorld().equals(m)) p.teleport(caveSpawn());
+            for (Player p : Bukkit.getOnlinePlayers()) if (visits(p) && !preview(p.getWorld())) p.teleport(caveSpawn());
     }
+
+    /** The test-only autostart flag moves preview admins and nobody else. */
+    boolean visits(Player p) { return p.hasPermission(ADMIN); }
+
+    /** Where someone already in a preview world is put back to. */
+    Location startIn(World w) { return CAVE.equals(w.getName()) && plan != null ? caveSpawn() : w.getSpawnLocation(); }
 
     /**
      * Labels and gate glass aren't saved with the world (so an old one can never linger); they are put back whenever their
@@ -529,6 +546,14 @@ public final class CavePreview implements Listener, BasicCommand {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent e) {
+        // Closed while its blocks are being placed, whatever command or plugin is doing the teleporting.
+        if (building && !ready) {
+            if (preview(e.getTo().getWorld()) && !preview(e.getFrom().getWorld())) {
+                e.setCancelled(true);
+                e.getPlayer().sendMessage("The cave preview is being built. Try again in a minute.");
+            }
+            return;
+        }
         if (!ready || !onHiddenSide(e.getTo())) return;
         if (!hasAccess(e.getPlayer())) {
             e.setCancelled(true);
@@ -572,14 +597,22 @@ public final class CavePreview implements Listener, BasicCommand {
             a.setPermission(PASSAGE, true);
             attachments.put(p.getUniqueId(), a);
         }
-        if (ready && System.getProperty("waycave.preview.autostart") != null && !p.getWorld().getName().startsWith(CAVE))
+        if (preview(p.getWorld())) {
+            // The ground may have been rebuilt while they were away, so they never come back where they left. With no
+            // finished preview to put them in, they go to the server's first world.
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (p.isOnline() && preview(p.getWorld())) p.teleport(ready ? startIn(p.getWorld()) : Bukkit.getWorlds().get(0).getSpawnLocation());
+            });
+        } else if (ready && System.getProperty("waycave.preview.autostart") != null && visits(p)) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) p.teleport(caveSpawn()); }, 10);
+        }
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         UUID id = e.getPlayer().getUniqueId();
-        hiddenPairs.removeIf(k -> k.contains(id.toString()));
+        // Undo every hide involving them now, while both players can still be looked up, so none can outlast this visit.
+        for (String k : new ArrayList<>(hiddenPairs)) if (k.contains(id.toString())) { hiddenPairs.remove(k); pair(k, false); }
         shownRockfall.remove(id);
         cooldown.remove(id);
         PermissionAttachment a = attachments.remove(id);
@@ -597,9 +630,11 @@ public final class CavePreview implements Listener, BasicCommand {
         if (!(e.getEntity() instanceof Player p) || !preview(p.getWorld()) || e.getCause() == EntityDamageEvent.DamageCause.KILL) return;
         e.setCancelled(true);
         if (e.getCause() != EntityDamageEvent.DamageCause.VOID) return;
-        // Cancelling alone would leave them falling for good. Move them on the next tick, outside the damage call.
-        Location back = p.getWorld().getName().equals(CAVE) && plan != null ? caveSpawn() : p.getWorld().getSpawnLocation();
-        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) { p.setFallDistance(0); p.teleport(back); } });
+        // Cancelling alone would leave them falling for good. Move them on the next tick, outside the damage call, and
+        // only if they are still in the preview by then.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline() && preview(p.getWorld())) { p.setFallDistance(0); p.teleport(startIn(p.getWorld())); }
+        });
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

@@ -24,42 +24,10 @@ import javax.imageio.ImageIO;
  *   ConceptRender <concepts.yml> <palettes.yml> <texdir> <out> [seed]
  */
 public final class ConceptRender {
-    static final String[] DEF = {Features.W_BARK, Features.W_LIGHT_A, Features.W_LIGHT_B, Features.W_LEAF_A, Features.W_LEAF_B,
-        Features.W_TOP_A, Features.W_TOP_B, Features.W_STRAND, Features.M_BARK, Features.M_KNOT, Features.M_LIGHT, Features.M_LEAF, Features.M_TOP};
-    static final double DEF_BERRY = Features.W_BERRY;
 
-    static void reset() {
-        Features.W_BARK = DEF[0]; Features.W_LIGHT_A = DEF[1]; Features.W_LIGHT_B = DEF[2]; Features.W_LEAF_A = DEF[3];
-        Features.W_LEAF_B = DEF[4]; Features.W_TOP_A = DEF[5]; Features.W_TOP_B = DEF[6]; Features.W_STRAND = DEF[7];
-        Features.M_BARK = DEF[8]; Features.M_KNOT = DEF[9]; Features.M_LIGHT = DEF[10]; Features.M_LEAF = DEF[11]; Features.M_TOP = DEF[12];
-        Features.W_BERRY = DEF_BERRY;
-        Garden.reset();
-        com.extantape.waycave.preview.GateDesign.OVERRIDE = null;
-    }
+    static void reset() { com.extantape.waycave.preview.PaletteStyle.reset(); }
 
-    static void apply(Map<?, ?> sig) {
-        if (sig == null) return;
-        for (var e : sig.entrySet()) {
-            String k = String.valueOf(e.getKey()), v = String.valueOf(e.getValue());
-            switch (k) {
-                case "bark" -> { Features.W_BARK = v; Features.M_BARK = v; }
-                case "lightA" -> Features.W_LIGHT_A = v;
-                case "lightB" -> Features.W_LIGHT_B = v;
-                case "leafA" -> Features.W_LEAF_A = v;
-                case "leafB" -> Features.W_LEAF_B = v;
-                case "topA" -> Features.W_TOP_A = v;
-                case "topB" -> Features.W_TOP_B = v;
-                case "strand" -> Features.W_STRAND = v;
-                case "berry" -> Features.W_BERRY = Double.parseDouble(v);
-                case "mbark" -> Features.M_BARK = v;
-                case "knot" -> Features.M_KNOT = v;
-                case "light" -> Features.M_LIGHT = v;
-                case "leaf" -> Features.M_LEAF = v;
-                case "top" -> Features.M_TOP = v;
-                default -> throw new IllegalArgumentException("sig key " + k);
-            }
-        }
-    }
+    static void apply(Map<?, ?> sig) { com.extantape.waycave.preview.PaletteStyle.apply(sig); }
 
     @SuppressWarnings("unchecked")
     static Map<String, Object> yaml(String path) throws Exception {
@@ -637,11 +605,7 @@ public final class ConceptRender {
 
     static int enc(double v) { return (int) Math.round(255 * Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2)); }
 
-    static com.extantape.waycave.preview.GateDesign.Signature gate(Map<?, ?> m) {
-        return new com.extantape.waycave.preview.GateDesign.Signature(String.valueOf(m.get("world")), String.valueOf(m.get("shape")),
-            String.valueOf(m.get("main")), String.valueOf(m.get("accent")), String.valueOf(m.get("keystone")),
-            String.valueOf(m.get("detail")), String.valueOf(m.get("glass")));
-    }
+    static com.extantape.waycave.preview.GateDesign.Signature gate(Map<?, ?> m) { return com.extantape.waycave.preview.PaletteStyle.gate(m); }
 
     /**
      * Walk-through cameras: from the start, on toward each place in turn, standing 7 to 13 blocks short of it with a
@@ -826,9 +790,12 @@ public final class ConceptRender {
         List<String> summary = new ArrayList<>();
         Map<String, List<BufferedImage[]>> shots = new LinkedHashMap<>();
         Map<String, List<Long>> shotSeeds = new LinkedHashMap<>();
-        tsv.add("palette\tseed\tok\tmissing\ttargetsMissedWalking\thazards\tdarkSpots\tzoneProblems\tdrops\tlookout\tmapRoom\tfacts\tchecks");
+        tsv.add("palette\tseed\tok\tmissing\ttargetsMissedWalking\thazards\tdarkSpots\tzoneProblems\tdrops\tvisibleWalkMean\tlookout\tmapRoom\tfacts\tchecks");
+        String onlyPal = System.getProperty("only", ""); // debug: rerun named palettes only
         for (Palette p : concepts.values()) {
+            if (!onlyPal.isBlank() && !java.util.Arrays.asList(onlyPal.split(",")).contains(p.id())) continue;
             int ok = 0, built = 0;
+            List<Double> visAll = new ArrayList<>();
             Map<String, Integer> fails = new LinkedHashMap<>();
             List<BufferedImage[]> sl = new ArrayList<>();
             List<Long> ss = new ArrayList<>();
@@ -859,12 +826,16 @@ public final class ConceptRender {
                 if (String.valueOf(plan.facts.get("signature")).startsWith("none")) missing.add("signature");
                 boolean pass = missing.isEmpty() && v.getOrDefault("targetsMissedWalking", 1) == 0 && v.getOrDefault("hazards", 1) == 0
                     && v.getOrDefault("darkSpots", 1) == 0 && v.getOrDefault("zoneProblems", 1) == 0 && v.getOrDefault("drops", 1) == 0;
+                // Round 7: walkways keep the shipped rule, a mean of 6 or more from light a player can see.
+                double vis = Census.of(plan).visibleWalkMean();
+                if (vis < 6) { pass = false; fails.merge("visible walk light < 6", 1, Integer::sum); }
+                visAll.add(vis);
                 if (pass) ok++;
                 for (String t : missing) fails.merge("no " + t, 1, Integer::sum);
                 for (var e : v.entrySet()) if (e.getValue() > 0) fails.merge(e.getKey() + " > 0", 1, Integer::sum);
                 tsv.add(String.join("\t", p.id(), "" + seed, pass ? "yes" : "no", String.join(",", missing),
                     "" + v.get("targetsMissedWalking"), "" + v.get("hazards"), "" + v.get("darkSpots"), "" + v.get("zoneProblems"), "" + v.get("drops"),
-                    String.valueOf(plan.facts.get("lookout at")), String.valueOf(plan.facts.get("map room")), String.valueOf(plan.facts), c));
+                    String.format("%.2f", vis), String.valueOf(plan.facts.get("lookout at")), String.valueOf(plan.facts.get("map room")), String.valueOf(plan.facts), c));
                 if (sl.size() < 3) {
                     PlanRender.Views vw = new PlanRender.Views(plan);
                     PlanRender.Cam lc = lookoutCam(plan, vw), mc = mapCam(plan, vw);
@@ -875,7 +846,8 @@ public final class ConceptRender {
                 }
                 System.out.println(p.id() + " seed " + seed + (pass ? " pass" : " FAIL " + missing + " " + v));
             }
-            summary.add(String.format("%s: %d seeds, %d built, %d passed every check. Failures: %s", p.label(), n, built, ok, fails.isEmpty() ? "none" : fails));
+            summary.add(String.format("%s: %d seeds, %d built, %d passed every check. Visible walk light min %.2f, mean %.2f. Failures: %s", p.label(), n, built, ok,
+                visAll.stream().mapToDouble(d -> d).min().orElse(0), visAll.stream().mapToDouble(d -> d).average().orElse(0), fails.isEmpty() ? "none" : fails));
             shots.put(p.id(), sl);
             shotSeeds.put(p.id(), ss);
         }

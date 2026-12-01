@@ -5,6 +5,7 @@
 //   - the hidden passage: a player without access is shown fallen rock and can't get past it, by walking or by teleport;
 //     one found on the hidden side anyway is moved back to the start; a player with access is hidden from a player
 //     without it only after turning out of sight, and seen again on the way back,
+//   - a player who leaves while hidden comes back at the start and is seen again,
 //   - labels: the welcome sign, the gate's world name in the cave and "Into the Waycave" in the world,
 //   - /summon in the preview worlds makes nothing,
 //   - no damage reaches a player in the preview worlds (void puts them back at the start; /kill still works), and a
@@ -126,7 +127,8 @@ try {
   const w = json(await ask('cavepreview where', /PREVIEW-WHERE/))
   const [nx, nz] = w.niche, f = w.mouth[1], bx = w.protectedFromX - 4
 
-  const path1 = await bot('Pathfinder'), watcher = await bot('Watcher'), visitor = await bot('Visitor')
+  let path1 = await bot('Pathfinder')
+  const watcher = await bot('Watcher'), visitor = await bot('Visitor')
   send('cavepreview access Pathfinder on')
   for (const b of ['Pathfinder', 'Watcher', 'Visitor']) send(`gamemode creative ${b}`)
   await sleep(1000)
@@ -159,6 +161,16 @@ try {
   check('the player with access can stand in the hidden chamber', await near('Pathfinder', w, w.chamberTwo[0], w.chamberTwo[1], w.chamberTwo[2]))
   tp('Pathfinder', w, bx, f, nz + 3); await sleep(2000)
   check('back in the shared bend, seen again', sees(watcher, 'Pathfinder'))
+
+  // Someone hidden when they leave must not stay hidden after they come back.
+  tp('Pathfinder', w, w.chamberTwo[0], w.chamberTwo[1], w.chamberTwo[2]); await sleep(1500)
+  const hiddenAtQuit = !sees(watcher, 'Pathfinder')
+  path1.quit(); await sleep(2000)
+  path1 = await bot('Pathfinder'); await sleep(2000)
+  send('gamemode creative Pathfinder')
+  check('rejoining inside the preview starts at the start, away from where they left', await near('Pathfinder', w, w.spawn[0], w.spawn[1], w.spawn[2]))
+  tp('Watcher', w, w.spawn[0], w.spawn[1], w.spawn[2], -90); await sleep(3500)
+  check('a player who left while hidden is seen again after rejoining', hiddenAtQuit && sees(watcher, 'Pathfinder'), `hidden at quit: ${hiddenAtQuit}`)
 
   // Without access: refused by teleport, and moved back when found on the hidden side some other way.
   tp('Visitor', w, w.chamberTwo[0], w.chamberTwo[1], w.chamberTwo[2]); await sleep(1500)

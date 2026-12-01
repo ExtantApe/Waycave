@@ -54,6 +54,7 @@ public final class GateDesign {
         {"resin_bricks", "resin_brick_stairs", "resin_brick_slab", "resin_brick_wall"},
         {"prismarine_bricks", "prismarine_brick_stairs", "prismarine_brick_slab", "prismarine_wall"},
         {"polished_diorite", "polished_diorite_stairs", "polished_diorite_slab", "diorite_wall"},
+        {"cut_sandstone", "smooth_sandstone_stairs", "cut_sandstone_slab", "sandstone_wall"},
     };
     /** Scratch (round 5): when set, every preview gate uses this signature. */
     public static Signature OVERRIDE = null;

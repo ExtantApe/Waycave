@@ -35,6 +35,13 @@ public final class CavePlan {
     public int protectedFromX = -1;
     /** Air cells where the server lets a glow swell and fade slowly. */
     public final List<int[]> breathe = new ArrayList<>();
+    /**
+     * Round 7: glow sprites, points in the air round elaborate trees and giant mushrooms where the plugin shows a small
+     * drifting light (a particle, or a tiny glowing display entity). x, y, z in block units, then a phase 0 to 1.
+     * They are not blocks: they give no light and block nothing. The color is the palette's sprite color.
+     */
+    public final List<double[]> sprites = new ArrayList<>();
+    public int spriteRgb = 0xFFE7A0;
     /** Points a walk from the spawn must reach: name to feet cell. */
     public final Map<String, int[]> targets = new java.util.LinkedHashMap<>();
     /** Facts for the notes and renders. */

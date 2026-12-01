@@ -47,7 +47,11 @@ public record Palette(String id, String label,
         // Scratch (round 5): new rock, wood and leaf blocks for the Waygrove palettes. None burns forever, falls, flows or hurts.
         "warped_hyphae", "stripped_warped_hyphae", "bamboo_block", "stripped_bamboo_block", "jungle_wood", "cherry_wood", "acacia_wood",
         "jungle_leaves", "mangrove_leaves", "end_stone_bricks", "red_nether_bricks", "resin_bricks", "polished_blackstone_bricks",
-        "bamboo_mosaic", "smooth_quartz");
+        "bamboo_mosaic", "smooth_quartz",
+        // Scratch (round 7): birch for the autumn crowns and stripped cherry for honey trunks.
+        "birch_leaves", "stripped_birch_wood", "stripped_cherry_wood", "tuff_bricks",
+        // Round 8: pale oak for the turning crowns of Amberhive B, cut sandstone for gates, plain sculk ground.
+        "pale_oak_leaves", "cut_sandstone", "stripped_spruce_wood");
     /** Lips: walls are 1.5 blocks high, so nobody jumps over one. */
     public static final Set<String> SAFE_LIP = Set.of("cobblestone_wall", "mossy_cobblestone_wall", "tuff_wall",
         "cobbled_deepslate_wall", "blackstone_wall", "andesite_wall", "diorite_wall", "granite_wall", "end_stone_brick_wall",
@@ -67,7 +71,7 @@ public record Palette(String id, String label,
         "warped_roots", "nether_sprouts", "warped_fungus", "pink_petals", "wildflowers", "lily_of_the_valley", "blue_orchid",
         "cornflower", "allium", "azure_bluet", "oxeye_daisy", "dandelion", "peony", "lilac", "pitcher_plant", "dead_bush", "tall_dry_grass");
     /** Signature features a palette may name. */
-    public static final Set<String> FEATURES = Set.of("willow", "maple");
+    public static final Set<String> FEATURES = Set.of("willow", "maple", "greatcap", "broadcrown");
     /** Color families the census knows; see {@link Census#family}. */
     public static final Set<String> FAMILIES = Set.of("grey", "green", "pale", "lavender", "tan", "rust", "brown", "accent");
 

@@ -55,6 +55,35 @@ public final class Garden {
     public static Map<String, Double> LAWN = new java.util.LinkedHashMap<>();
     /** Lawn blocks that only appear where the warmth field is high (crimson nylium near the warm spots, for example). */
     public static String WARM_LAWN = null;
+    /** Round 7: a third whole-crown tone for trees between the cool and warm fields (null: those trees keep the cool crown). */
+    public static String TURN_CROWN = null;
+    /** Round 7: light zones. 0 spreads light evenly; 1 gathers it into bright groves with calm, dimmer stretches between. */
+    public static double GLOW_ZONES = 0;
+    /** Round 7: lanterns standing on the ground beside paths, about every LAMP_GAP blocks (fewer in calm zones). Empty: none. */
+    public static List<String> PATH_LAMPS = List.of();
+    public static double LAMP_GAP = 9;
+    /** Round 8: hidden light under the cave roof (level, 0 for none) about every CEILING_GAP blocks, skipped in calm stretches, so a dark roof never reads as a black void. */
+    public static int CEILING_WASH = 0;
+    public static double CEILING_GAP = 6;
+    /** Round 7: small patches of other ground through the lawn (gravel, coarse dirt, moss and the like), and how much. */
+    public static Map<String, Double> GROUND_PATCHES = new java.util.LinkedHashMap<>();
+    public static double GROUND_PATCH_COVER = 0;
+    /** Round 7: glow sprites (particles or display entities in game) round elaborate trees and giant mushrooms. */
+    public static int SPRITE_RGB = 0xFFE7A0;
+    public static double SPRITES = 0;
+    /**
+     * Round 8: path lanterns stand on a two-high fence post (LAMP_POST) instead of the ground; exposed nylium sides and
+     * nylium under a block become NYLIUM_RISER; the wall behind the gate becomes GATE_BACKDROP; a five-deep apron of
+     * GATE_APRON in front of the gate carries one concrete bar per world number; wall lights gather in grove clusters.
+     * Crowns: a turning crown can be limited to mushrooms and to TURN_MAX trees, worn on TURN_STEM; a red crown can
+     * have a RED_CORE inside, stand on RED_STEM, and be limited to RED_MAX trees. NEAR_PATH_BAN keeps lawn blocks
+     * three or more from a paved cell.
+     */
+    public static String LAMP_POST = null, NYLIUM_RISER = null, GATE_BACKDROP = null, GATE_APRON = null;
+    public static boolean NEST_CLUSTERS = false, TURN_TREES = true;
+    public static String TURN_STEM = null, RED_CORE = null, RED_STEM = null;
+    public static int TURN_MAX = 999, RED_MAX = 999;
+    public static List<String> NEAR_PATH_BAN = List.of();
 
     // Species by section and layer. Low sits by the path, mid behind it, tall at the back.
     public static final Map<String, Double> FERN_LOW = new java.util.LinkedHashMap<>(Map.of("short_grass", 3.0, "fern", 2.0, "moss_carpet", 1.0));
@@ -73,12 +102,21 @@ public final class Garden {
         // Scratch (round 5). Full blocks and bottom slabs only; none is slippery, soft, hot or falling.
         "polished_diorite", "polished_diorite_slab", "bamboo_mosaic", "bamboo_mosaic_slab", "grass_block", "warped_nylium",
         "crimson_nylium", "soul_soil", "end_stone_bricks", "end_stone_brick_slab", "smooth_quartz", "smooth_quartz_slab",
-        // Waymaple's paving: sandstone doesn't fall the way sand does.
-        "sandstone", "smooth_sandstone", "sandstone_slab", "smooth_sandstone_slab");
+        // Round 7 ground patches. Gravel falls and mud sinks, so both are left out.
+        "mossy_cobblestone", "cobblestone", "tuff", "polished_tuff", "calcite", "pale_moss_block", "dirt", "dirt_path",
+        "smooth_basalt", "blackstone", "end_stone", "diorite", "mycelium", "clay", "andesite", "deepslate",
+        // Round 8: the shared sandstone path (smooth sandstone is the full block, so nothing falls), wart and plain sculk
+        // ground. Sculk alone never spreads or shrieks; only catalysts and shriekers act, and neither is used.
+        "smooth_sandstone", "sandstone", "smooth_sandstone_slab", "sandstone_slab", "warped_wart_block", "sculk");
+    /** Ground a plant can root in (the dirt and nylium families). */
+    static final java.util.Set<String> ROOTS_IN = java.util.Set.of("grass_block", "dirt", "coarse_dirt", "podzol", "rooted_dirt",
+        "moss_block", "pale_moss_block", "mud", "mycelium", "warped_nylium", "crimson_nylium", "soul_soil");
     public static final java.util.Set<String> TWO_HIGH = java.util.Set.of("large_fern", "tall_grass", "rose_bush", "peony", "lilac", "pitcher_plant");
     /** Walls a lantern post may be made of. */
     static final java.util.Set<String> SAFE_POST = java.util.Set.of("mud_brick_wall", "polished_blackstone_wall", "resin_brick_wall",
-        "end_stone_brick_wall", "red_nether_brick_wall", "polished_blackstone_brick_wall");
+        "end_stone_brick_wall", "red_nether_brick_wall", "polished_blackstone_brick_wall",
+        // Round 8: fence posts. A fence is 1.5 high, so a lantern on a two-high post is out of reach of a jump.
+        "warped_fence", "birch_fence", "cherry_fence", "spruce_fence", "mangrove_fence");
     private static final List<Map<String, Double>> SPECIES = new ArrayList<>();
     private static final List<Map<String, Double>> SPECIES_DEFAULT = new ArrayList<>();
     static {
@@ -93,6 +131,10 @@ public final class Garden {
         EDGE = "moss_carpet"; LITTER = "leaf_litter"; GAP = "moss_carpet"; RED_CROWN = "nether_wart_block"; WARM_STRANDS = "weeping_vines";
         POST = "mud_brick_wall"; SOILS = List.of("rooted_dirt", "coarse_dirt"); LAMPS = List.of("lantern"); LAWN = new java.util.LinkedHashMap<>(); WARM_LAWN = null;
         GROWN_TREES = false; TREE_LANTERNS = false; DRIFTS = false; PATH_MIX = new java.util.LinkedHashMap<>(); EDGE_EAT = 0;
+        TURN_CROWN = null; GLOW_ZONES = 0; PATH_LAMPS = List.of(); LAMP_GAP = 9; CEILING_WASH = 0; CEILING_GAP = 6; GROUND_PATCHES = new java.util.LinkedHashMap<>();
+        GROUND_PATCH_COVER = 0; SPRITE_RGB = 0xFFE7A0; SPRITES = 0;
+        LAMP_POST = null; NYLIUM_RISER = null; GATE_BACKDROP = null; GATE_APRON = null; NEST_CLUSTERS = false; TURN_TREES = true;
+        TURN_STEM = null; RED_CORE = null; RED_STEM = null; TURN_MAX = 999; RED_MAX = 999; NEAR_PATH_BAN = List.of();
         for (int i = 0; i < SPECIES.size(); i++) { SPECIES.get(i).clear(); SPECIES.get(i).putAll(SPECIES_DEFAULT.get(i)); }
     }
 
@@ -147,6 +189,28 @@ public final class Garden {
                 case "drifts" -> DRIFTS = Boolean.parseBoolean(v);
                 case "path-mix" -> PATH_MIX = weights(e.getValue());
                 case "edge-eat" -> EDGE_EAT = Double.parseDouble(v);
+                case "turn-crown" -> TURN_CROWN = v;
+                case "glow-zones" -> GLOW_ZONES = Double.parseDouble(v);
+                case "path-lamps" -> PATH_LAMPS = list(e.getValue());
+                case "lamp-gap" -> LAMP_GAP = Double.parseDouble(v);
+                case "ceiling-wash" -> CEILING_WASH = Math.max(0, Math.min(12, Integer.parseInt(v)));
+                case "ceiling-gap" -> CEILING_GAP = Math.max(4, Double.parseDouble(v));
+                case "ground-patches" -> GROUND_PATCHES = weights(e.getValue());
+                case "ground-patch-cover" -> GROUND_PATCH_COVER = Double.parseDouble(v);
+                case "sprite-color" -> SPRITE_RGB = Integer.parseInt(v.replace("#", ""), 16);
+                case "sprites" -> SPRITES = Double.parseDouble(v);
+                case "lamp-post" -> LAMP_POST = v;
+                case "nylium-riser" -> NYLIUM_RISER = v;
+                case "gate-backdrop" -> GATE_BACKDROP = v;
+                case "gate-apron" -> GATE_APRON = v;
+                case "nest-clusters" -> NEST_CLUSTERS = Boolean.parseBoolean(v);
+                case "turn-trees" -> TURN_TREES = Boolean.parseBoolean(v);
+                case "turn-stem" -> TURN_STEM = v;
+                case "turn-max" -> TURN_MAX = Integer.parseInt(v);
+                case "red-core" -> RED_CORE = v;
+                case "red-stem" -> RED_STEM = v;
+                case "red-max" -> RED_MAX = Integer.parseInt(v);
+                case "near-path-ban" -> NEAR_PATH_BAN = list(e.getValue());
                 case "species" -> {
                     // species: {fern: [low, mid, tall], ember: [...], root: [...]}, each a weight map.
                     String[] secs = {"fern", "ember", "root"};
@@ -162,11 +226,15 @@ public final class Garden {
             }
         }
         List<String> ground = new ArrayList<>(List.of(PATH, SLAB, TUNNEL_SLAB, LAWN_BLOCK));
-        ground.addAll(SOILS); ground.addAll(LAWN.keySet()); ground.addAll(PATH_MIX.keySet()); if (WARM_LAWN != null) ground.add(WARM_LAWN);
+        ground.addAll(SOILS); ground.addAll(LAWN.keySet()); ground.addAll(PATH_MIX.keySet()); ground.addAll(GROUND_PATCHES.keySet()); if (WARM_LAWN != null) ground.add(WARM_LAWN);
         for (String b : ground)
             if (!SAFE_PATH.contains(b)) throw new IllegalArgumentException("garden block not on the safe list: " + b);
+        if (LAMP_POST != null && !SAFE_POST.contains(LAMP_POST)) throw new IllegalArgumentException("lamp post not on the safe list: " + LAMP_POST);
+        for (String b : java.util.Arrays.asList(NYLIUM_RISER, GATE_BACKDROP, GATE_APRON, RED_CORE, RED_STEM, TURN_STEM))
+            if (b != null && !Palette.SAFE_SOLID.contains(b)) throw new IllegalArgumentException("garden block not on the safe solid list: " + b);
         if (!SAFE_POST.contains(POST)) throw new IllegalArgumentException("post not on the safe list: " + POST);
         for (String l : LAMPS) if (!l.equals("lantern") && !l.equals("soul_lantern")) throw new IllegalArgumentException("lamp " + l);
+        for (String l : PATH_LAMPS) if (!l.equals("lantern") && !l.equals("soul_lantern")) throw new IllegalArgumentException("path lamp " + l);
         for (var sp : SPECIES) for (String b : sp.keySet())
             if (!Blocks.passable("minecraft:" + b) && !b.equals("leaf_litter") && !TWO_HIGH.contains(b))
                 throw new IllegalArgumentException("garden plant not passable: " + b);
@@ -210,6 +278,17 @@ public final class Garden {
             pull = Math.max(pull, Math.exp(-d * d));
         }
         return CaveGen.clamp(w + WARM_PULL * pull, 0, 1);
+    }
+
+    /**
+     * Round 7 light zones, 0 to 1: a slow field that gathers light into bright groves (high) and leaves calm stretches
+     * between (low). Nests, path lanterns and glow sprites all follow it, so a bright part reads as one place. Light
+     * still never falls under the floor: the hidden fill tops every reachable stand up to Light.MIN wherever this is low.
+     */
+    double glow(double x, double z) {
+        if (GLOW_ZONES <= 0) return 0.5;
+        double v = 0.5 + 0.9 * g.n3.fbm(x / 26.0 + 7, z / 26.0 - 3, 2);
+        return CaveGen.clamp(0.5 + (v - 0.5) * GLOW_ZONES * 1.6, 0, 1);
     }
 
     double earthiness(double x, double z) { return CaveGen.clamp(0.5 + 0.75 * g.n4.fbm(x / SECTION_SCALE + 53, z / SECTION_SCALE - 7, 2), 0, 1); }
@@ -339,6 +418,21 @@ public final class Garden {
 
     /** Lawn block for a column: soft noise patches drawn from the lawn mix, with the warm lawn near warm spots. */
     String lawnAt(int x, int z, String fallback) {
+        String b = lawnPick(x, z, fallback);
+        // Round 8: some ground (podzol's dark top) stays three blocks back from a path, so the path's edge keeps its contrast.
+        if (!NEAR_PATH_BAN.isEmpty() && NEAR_PATH_BAN.contains(Blocks.name(b))) {
+            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+                int nx = x + dx, nz = z + dz;
+                if (nx >= 0 && nz >= 0 && nx < CaveGen.W && nz < CaveGen.D && paved[nx][nz] && dx * dx + dz * dz <= 9) return fallback;
+            }
+        }
+        return b;
+    }
+
+    String lawnPick(int x, int z, String fallback) {
+        // Round 7: small soft patches of other ground, so a lawn reads as ground and not as one carpet.
+        if (!GROUND_PATCHES.isEmpty() && 0.5 + 0.5 * g.n3.get(x / 3.2 + 211, z / 3.2 - 97) + (g.hash(x, 1, z, 78) - 0.5) * 0.15 > 1 - GROUND_PATCH_COVER)
+            return CaveGen.mc(Palette.pick(GROUND_PATCHES, CaveGen.clamp(0.5 + 0.7 * g.n1.fbm(x / 9.0 - 33, z / 9.0 + 71, 2), 0, 0.999)));
         if (WARM_LAWN != null && warmth(x, z) > 0.62 + 0.1 * g.n3.get(x / 3.0 + 11, z / 3.0)) return CaveGen.mc(WARM_LAWN);
         if (LAWN.isEmpty()) return fallback;
         double v = CaveGen.clamp(0.5 + 0.6 * g.n4.fbm(x / 7.0 + 120, z / 7.0 - 40, 2) + (g.hash(x, 0, z, 77) - 0.5) * 0.12, 0, 0.999);
@@ -364,6 +458,9 @@ public final class Garden {
     boolean plant(CaveDress dress, int x, int y, int z) {
         CavePlan plan = g.plan;
         if (paved[x][z] || Blocks.name(plan.get(x, y - 1, z)).endsWith("_slab")) return true; // paths stay clear
+        // Round 7: stone and other patches a plant cannot root in stay bare, as they would in game.
+        String under = Blocks.name(plan.get(x, y - 1, z));
+        if (GROUND_PATCHES.containsKey(under) && !ROOTS_IN.contains(under)) return true;
         double d = edgeD[x][z];
         double hf = g.hash(x, y, z, 71), hs = g.hash(x, y, z, 72), hsec = g.hash(x, y, z, 74);
         int sec = section(x, z, hsec);
@@ -520,7 +617,7 @@ public final class Garden {
     // ---------------------------------------------------------------------------------------------------------------
     // Crowns: what a tall grove tree wears, by the warmth where it stands.
 
-    /** 0 green, 1 turning (red rim, green heart), 2 red. */
+    /** 0 cool crown, 1 turning crown, 2 warm (red) crown. Round 7: each is worn whole by its tree, never mixed in specks. */
     int crown(int x, int z) {
         double w = warmth(x, z) + (g.hash(x, 0, z, 82) - 0.5) * 0.12;
         return w < CROWN_LOW ? 0 : w > CROWN_HIGH ? 2 : 1;
