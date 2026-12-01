@@ -8,15 +8,20 @@
   are as designed; the misses their design notes list still stand. The settings are shared while a cave builds, so only
   one build runs at a time. Known: two art tests for the two earlier looks fail (`bothPalettesAreLitAndGlowAlike`,
   Waymaple glow 28 against Waywillow's 38 on seed 42; `hangingGrowthFallsInUnevenCurtains`, sd/mean 0.38 against 0.4
-  on seed 1), because round 8's garden and crown changes apply to every garden.
+  on seed 1), because round 8's garden and crown changes apply to every garden. Tested: 172 unit tests, 170 passing;
+  `test/preview.mjs` 57/57 on 26.1.2 and 56/56 on 26.2 with the round 8 code. The bot suite builds only Waywillow and
+  Waymaple, so the four new looks haven't been built on a server by a test. 26.3 wasn't rerun: the run was stopped at
+  the Mac's 30 GB free-disk floor.
 
 - **Hidden players come back.** Anyone hidden by the cave when they or the other player left now shows again. This
   covers the cave's crowd hiding as well as the preview.
 - **The preview can't hurt anyone.** Players take no damage in the preview worlds, so a visit can't end in a death or
   lost things. Falling out of a preview world puts you back at that world's start. `/kill` still works. A rebuild is
   refused while anyone is inside. While blocks are being placed, teleports in are refused, and anyone who gets in
-  another way is moved to the start when it finishes. A player who logged out inside comes back at the start. Tested: `test/preview.mjs` 55/55 on 26.1.2 and 54/54 on
-  26.2 and 26.3, with a check that the same damage does hurt outside the preview. Not tested in a real client.
+  another way is moved to the start when it finishes. A player who logged out inside comes back at the start. Tested: `test/preview.mjs` 57/57 on 26.1.2 and 56/56 on
+  26.2, and 54/54 on 26.3 before the round 8 looks, with a check that the same damage does hurt outside the preview.
+  The rejoin check also passes on the build before the hidden-player fix, so it doesn't prove that fix. Not tested in a
+  real client.
 - **New: the cave preview, `/cavepreview`** (admins with `waycave.preview`). A first section of the new cave, built in
   worlds of its own so the real cave is never touched: one tall cavern (peaks of 44 to 60 blocks over its lowest floor),
   a winding passage with a hidden side crevice to a second chamber, and a matched gate pair with a made-up world. Six

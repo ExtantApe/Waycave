@@ -17,7 +17,7 @@ Written 2026-11-30 for the install window on the night of 2026-12-01.
 ## What doesn't change
 
 - The live cave. `Cave.BUILD_VERSION` is untouched, so upgrading the jar rebuilds nothing. The new generator only builds through `/cavepreview`, which is an explicit admin command and writes to its own preview worlds, never the live world, `cave.yml` or `gates.yml`.
-- Gates, spawn points, signs, residents, the arrival menu and `/cave` all run on the existing code, and the full test suite still passes.
+- Gates, spawn points, signs, residents, the arrival menu and `/cave` all run on the existing code. Of 172 unit tests, two art tests for Waywillow and Waymaple fail since the round 8 looks came in (2026-12-01); the rest pass.
 
 ## Not in this iteration
 
