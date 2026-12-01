@@ -182,6 +182,24 @@
   seeds against the test's floor of 150 (their `hang-cover` is 0.18 and 0.14, against 0.55 and 0.5), and Warpglow's
   seed 42 lengths are too even (sd/mean 0.28 against 0.4). The ragged cut doesn't change either look. Both are
   settled in the entry above.
+- **The preview stays apart from a live server's worlds.** Its test flags (`waycave.preview.autostart` and
+  `waycave.preview.admins`) now count only when `server-ip` is a loopback address and the server folder holds a
+  `waycave-throwaway-server` file, which the test suites write and a live server never has; otherwise both are ignored
+  and the log says why. Loopback alone wasn't enough, since a server reached through a tunnel listens on 127.0.0.1
+  too. Anyone without the preview permission is put in adventure mode in the preview worlds and gets their own mode
+  back on leaving (the worlds aren't Multiverse's, so nothing else sets one, and a visitor from a creative group stayed
+  creative). If another plugin, usually Multiverse after an `mv import`, loads a preview world with its own generator,
+  the preview stays closed and the log names the fix. A reopened saved build is now logged. New suite
+  `test/preview-multiverse.mjs`: Multiverse-Core 5.8.2 and Multiverse-Inventories 5.3.6 with two made-up groups, every
+  share on. It found that Multiverse-Inventories already gives each preview world its own inventory, ender chest,
+  experience and effects, so nothing crossed between groups, before or after a restart, and that Multiverse doesn't
+  import the preview worlds by itself. New unit tests `PreviewFlagsTest` and `PreviewIsolationTest`. The owner's
+  preview launcher must write the marker file before this reaches the branch it builds, or its autostart is ignored.
+  Tested: 186 unit tests, 184 passing (the two known art tests fail); `test/preview-multiverse.mjs` 26/26 on 26.1.2;
+  `test/preview.mjs` with the looks file 136/137 on 26.2, where the miss was a fault in the first gamemode restore
+  (a mode set during the visit was undone on leaving), fixed after that run so the latest mode is kept. Not tested:
+  that fix on a server, either suite on 26.3, and the Multiverse suite on 26.2 (stopped at the Mac's 31 GB free-disk
+  floor).
 - **Two round 8 looks ship with the preview, Warpglow and Palebloom** (named Wartwood A and Amberhive B while they were concepts; Wartwood B and Amberhive A were dropped on the owner's choice, 2026-12-01) from a `palettes.yml` in the
   plugin's folder, with their `sig:`, `garden:` and `gates:` settings, through the new `PaletteStyle`. The looks are
   in `src/test/resources/palettes-v8-plugin.yml`, which the owner's preview launcher copies in. Their colors and light

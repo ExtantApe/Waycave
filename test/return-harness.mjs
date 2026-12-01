@@ -82,10 +82,11 @@ export function writeConfig(dir, replacements) {
 
 export class Server {
   log = []
-  constructor(dir, version, port) { Object.assign(this, { dir, version, port }) }
+  /** jvm: extra JVM arguments, such as -D flags, put before -jar. */
+  constructor(dir, version, port, jvm = []) { Object.assign(this, { dir, version, port, jvm }) }
   async start() {
     const from = this.log.length
-    this.proc = spawn(JAVA, ['-Xms1G', '-Xmx1536M', '-Dterminal.jline=false', '-Dterminal.ansi=false', '-jar', 'paper.jar', 'nogui'],
+    this.proc = spawn(JAVA, ['-Xms1G', '-Xmx1536M', '-Dterminal.jline=false', '-Dterminal.ansi=false', ...this.jvm, '-jar', 'paper.jar', 'nogui'],
       { cwd: this.dir, stdio: ['pipe', 'pipe', 'pipe'] })
     this.exited = new Promise(r => this.proc.on('exit', r))
     const proc = this.proc; process.on('exit', () => { if (proc.exitCode === null) proc.kill('SIGKILL') }) // never leave a server behind
