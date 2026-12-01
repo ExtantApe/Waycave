@@ -25,6 +25,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** Wires it all together, and answers the questions several classes share. */
 public final class WaycavePlugin extends JavaPlugin {
     private Settings settings;
+    /** What the cave's guards read. Set even when config.yml can't be used, so they fail closed. */
+    private volatile CaveSafety safety;
     private GateStore store;
     private PlayerData data;
     private Claims claims;
@@ -85,10 +87,10 @@ public final class WaycavePlugin extends JavaPlugin {
         try {
             settings = new Settings(getConfig());
         } catch (RuntimeException e) {
-            getLogger().log(Level.SEVERE, "config.yml has a problem, so Waycave is staying off", e);
-            getServer().getPluginManager().disablePlugin(this);
+            stayOffButKeepTheCaveSafe(e);
             return;
         }
+        safety = CaveSafety.of(settings);
         loadStore();
         if (wordingDone) finishWordingUpdate();
         cave.load();
@@ -389,6 +391,7 @@ public final class WaycavePlugin extends JavaPlugin {
         }
         reloadConfig();
         settings = fresh;
+        safety = CaveSafety.of(fresh);
         loadStore();
         if (!storeReadable) return "gates.yml has a problem. Settings reloaded, but the gates in memory stay as they were.";
         checkEscapeCommand();
@@ -690,6 +693,27 @@ public final class WaycavePlugin extends JavaPlugin {
 
     Travel travel() { return travel; }
     Settings settings() { return settings; }
+    CaveSafety safety() { return safety; }
+
+    /**
+     * config.yml can't be used. Gates, trails and everything else stay off, as before, but the cave's world is still set
+     * up as a harm-free realm, so its guards stay on and fail closed (D371, D381): no harm and no hostile mobs at all,
+     * whatever the file says. Disabling the plugin would leave players in the cave unprotected.
+     */
+    private void stayOffButKeepTheCaveSafe(RuntimeException cause) {
+        safety = CaveSafety.failClosed(getConfig());
+        getServer().getPluginManager().registerEvents(new MobGuard(this), this);
+        haven = new CaveHaven(this);
+        getServer().getPluginManager().registerEvents(haven, this);
+        getLogger().log(Level.SEVERE, "config.yml has a problem, so Waycave is staying off. The cave (world \"" + safety.world()
+            + "\") is still kept safe: nobody there is hurt or gets hungry, and no hostile mobs get in, MobSquad's included."
+            + " Fix the file and restart.", cause);
+        // Once every plugin is up, so Multiverse has loaded the world. The guards work by world name either way.
+        getServer().getScheduler().runTask(this, () -> {
+            org.bukkit.World world = getServer().getWorld(safety.world());
+            if (world != null) haven.apply(world);
+        });
+    }
     GateStore store() { return store; }
     PlayerData data() { return data; }
     Claims claims() {

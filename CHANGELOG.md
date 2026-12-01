@@ -20,6 +20,11 @@
   default). The mob guard now keeps out hostile mobs from `/summon`, other plugins and name tags too, apart from those
   marked by a plugin in `cave.hostile-mobs-from` (MobSquad and Citizens by default). New `harmfree` bot suite; the
   `quickfix` mob guard checks now expect hostile plugin mobs to be stopped.
+- **A broken `config.yml` no longer drops the cave's safety (K945).** Waycave used to switch itself off, guards and all,
+  while the world stayed set up as a harm-free realm. Now gates and the rest stay off, but the harm-free guard and the
+  mob guard keep running and fail closed: no harm or hunger, and every hostile mob kept out, MobSquad's and NPCs
+  included, whatever the file says. Only `cave.world` is still read. A YAML syntax error was already handled
+  differently (Waycave runs on its built-in defaults) and is unchanged.
 - **Trails board.** It already grouped worlds under chamber headings. The only change: a priced world reads "(for sale)",
   and how to buy is said once at the foot.
 
