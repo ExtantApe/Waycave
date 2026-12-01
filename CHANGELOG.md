@@ -23,7 +23,9 @@
   block light on walkable spots, read from the game, and the signature's angle off the arrival axis. Tested: 174 unit
   tests, 172 passing (the two art tests above still fail); `test/preview.mjs` with the looks file 138/138 on 26.1.2,
   where all four looks built and checked on seeds 20261129 and 20348238 with light at least 10 everywhere walkable.
-  Not tested by this change: 26.2 and 26.3 with the looks file, and anything a player sees (bots can't judge looks).
+  On 26.3, the owner's preview launcher built all four looks on both seeds through `/cavepreview build`, and
+  `/cavepreview check` was clean for each (light at least 10, gate ends identical, no creatures). Not tested by this
+  change: the bot suite with the looks file on 26.2 and 26.3, and anything a player sees (bots can't judge looks).
 - **The rejoin check can fail now.** `test/preview.mjs` checked that a player who quits inside the preview is seen
   again, which Paper does by itself, so it passed against the old jar too. It now also checks that the player starts
   at the start after quitting away from it; against commit 8db4421 that check fails (56/57) as it should. The suite
