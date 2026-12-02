@@ -66,6 +66,10 @@ final class Settings {
     final Map<String, WorldEntry> worlds = new LinkedHashMap<>();
 
     final String stationWorld, returnLabel, stationLabel, deadLabel;
+    /** D371: nobody is hurt or gets hungry in the cave, and it's in adventure mode. */
+    final boolean harmFree;
+    /** D381: the plugins whose hostile mobs the server chose to have in the cave, by their marks' namespace. */
+    final Set<String> hostileMobsFrom;
     final BlockData deadFrame;
     final boolean autoWorlds, protectionEnabled, bluemapEnabled, exampleWorlds;
     final String bluemapSetLabel;
@@ -169,6 +173,9 @@ final class Settings {
         wallMap = readWallMap(c);
         sealed = new Sealed(c.getBoolean("sealed-gates.enabled", false), Set.copyOf(c.getStringList("sealed-gates.hidden-groups")));
         stationWorld = c.getString("cave.world", "waycave");
+        harmFree = c.getBoolean("cave.harm-free", true);
+        hostileMobsFrom = c.getStringList("cave.hostile-mobs-from").stream().map(n -> n.trim().toLowerCase(java.util.Locale.ROOT))
+            .filter(n -> !n.isEmpty()).collect(java.util.stream.Collectors.toUnmodifiableSet());
         returnLabel = c.getString("cave.return-label", WordingUpdate.RETURN_LABEL);
         stationLabel = c.getString("cave.station-label", "");
         deadLabel = c.getString("cave.dead-label", "<white><name></white> <gray>(trail closed)");

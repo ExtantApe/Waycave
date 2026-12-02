@@ -98,6 +98,13 @@ cave:
     copper:   [cut_copper, weathered_cut_copper, oxidized_cut_copper, waxed_copper_block, tuff_bricks]
   center: {x: 0, z: 0}   # where the start chamber's middle is
   y: 64                  # floor level of the cave. The world's own ground is far below it
+  # The cave is a harm-free travel realm (D371). Nobody takes damage there apart from /kill, falling into the void
+  # puts them back at the cave's spawn, hunger doesn't drop, and the world is set to adventure mode with PvP off.
+  # false leaves all of that to the world's own settings.
+  harm-free: true
+  # Hostile mobs never come into the cave, however they're made. The only ones let in carry a mark from one of these
+  # plugins: mobsquad for MobSquad's critters, citizens for Citizens NPCs. [] keeps every hostile mob out.
+  hostile-mobs-from: [mobsquad, citizens]
 
 # Trails. Each player sees a path of moss carpet edged with glow lichen from the start chamber to each gate they can
 # use. They are sent to that player only (fake blocks), so another player standing on the same spot sees plain floor.

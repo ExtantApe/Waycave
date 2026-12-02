@@ -113,7 +113,9 @@ writeFileSync(path.join(dir, 'plugins/Multiverse-Inventories/groups.yml'), 'grou
   `  ${g}:\n    worlds:\n${ws.map(w => `    - ${w}\n`).join('')}    shares:\n${SHARES.map(s => `    - ${s}\n`).join('')}`).join(''))
 // GriefPrevention and BlueMap as prepare-copy.sh sets them on a real copy.
 mkdirSync(path.join(dir, 'plugins/GriefPreventionData'), { recursive: true })
-writeFileSync(path.join(dir, 'plugins/GriefPreventionData/config.yml'), 'GriefPrevention:\n  MaxPlayersPerIpAddress: 1000\n  Spam:\n    LoginCooldownSeconds: 0\n  Claims:\n    Mode:\n      flatlands: Disabled\n')
+// Fresh-spawn PvP protection is off so the harmfree suite's PvP control outside the cave can land; with it on, every
+// new bot is shielded and the in-cave PvP check would pass for GriefPrevention's reason.
+writeFileSync(path.join(dir, 'plugins/GriefPreventionData/config.yml'), 'GriefPrevention:\n  MaxPlayersPerIpAddress: 1000\n  Spam:\n    LoginCooldownSeconds: 0\n  Claims:\n    Mode:\n      flatlands: Disabled\n  PvP:\n    ProtectFreshSpawns: false\n')
 const bm = path.join(dir, 'plugins/BlueMap')
 if (existsSync(path.join(bm, 'core.conf'))) {
   const core = path.join(bm, 'core.conf')

@@ -62,6 +62,27 @@ test (bots can't hear, and seeing particles needs a real client); they go on the
 throws is handled as no in code but not provoked in a test (it needs a broken permissions plugin). Walking into the
 gate is bot-tested on 26.1.2 only.
 
+## 2026-12-01: the harm-free cave (0.10.0, not released, K945)
+
+| Promise | Proved by |
+| --- | --- |
+| No damage of any kind in the cave apart from `/kill` | unit `CaveHavenTest` (every damage cause); `harmfree`: generic, fall, lava, fire, drowning, magic, a mob's attack, an explosion and a hit from another player, with generic damage and a player's hit outside the cave as the controls |
+| `/kill` still works in the cave | `harmfree` |
+| The void puts a player back at the cave's spawn, unhurt | `harmfree` |
+| Hunger doesn't drop in the cave, even with the hunger effect | unit `CaveHavenTest`; `harmfree`, with the same effect outside as the control |
+| At start-up a cave left in survival is set to adventure, hunger off and PvP off, and the console says so | `harmfree` (a cave world saved in survival with hunger and PvP on) |
+| Survival players are switched to adventure in the cave and back on the way out to a survival world; others are left alone | `harmfree` |
+| No hostile mob appears in the cave however it is made: `/summon`, another plugin, a name tag, an unknown reason | unit `MobGuardTest`; `harmfree` judges by whether the server spawned the mob at all, with the same spawns outside the cave as the control; `quickfix` |
+| Hostile mobs marked by a plugin in `cave.hostile-mobs-from` (MobSquad, Citizens) are let in and can arrive by teleport | unit `MobGuardTest`; `harmfree` (shulkers, which a peaceful world keeps) |
+| `cave.harm-free: false` leaves damage, hunger and the world's settings alone | `harmfree` |
+| A `config.yml` Waycave can't use keeps the cave harm-free and every hostile mob out, even with `harm-free: false` in the file; it fails closed | unit `CaveSafetyTest`; `harmfree` "A broken config.yml keeps the cave safe" (damage, hunger, a commanded zombie, a MobSquad critter and a zombie sent in, each with a control outside), which fails on db7af83 |
+
+Gaps, and why: real MobSquad and Citizens aren't installed (their marks are imitated by the test hook); a cave world
+Waycave creates is peaceful, so the game removes hostile zombies and the like a tick after they spawn there, and the
+"let in" checks use shulkers, which stay; a wither, thorns and a real fall from a height aren't staged (the same cause rule covers
+them, unit tested); no real client. The test stand-in turns off GriefPrevention's fresh-spawn PvP shield, so the PvP control
+outside the cave can land.
+
 ## 2026-11-29: quick fixes (0.10.0, not released)
 
 | Promise | Proved by |
