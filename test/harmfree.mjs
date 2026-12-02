@@ -116,6 +116,9 @@ const CAVE = `waycave ${spawn[0]} ${spawn[1]} ${spawn[2] - 4}`
 async function spawnMob(where, type, reason, flag) {
   const said = await hook(`hookspawn ${where} ${type} ${reason} ${flag}`)
   const got = said.match(/HOOK spawned ([0-9a-f-]{36}) valid (true|false)/)
+  // The server refused the spawn outright: nothing appeared. The reason is kept in the detail.
+  const refused = said.match(/HOOK refused (.*)/)?.[1]
+  if (refused) return { id: null, valid: false, where: 'gone', refused }
   if (!got) return { id: null, valid: null, where: `error: ${said.replace(/\s+/g, ' ').slice(-300)}` }
   await sleep(300)
   return { id: got[1], valid: got[2] === 'true', where: await find(got[1]) }
@@ -132,7 +135,7 @@ for (const [what, type, reason, flag] of [
   ['another plugin\'s marked zombie', 'ZOMBIE', 'CUSTOM', 'plugin'], ['a named creeper', 'CREEPER', 'SPAWNER_EGG', 'named'],
   ['a zombie spawned a way Waycave doesn\'t know', 'ZOMBIE', 'DEFAULT', 'plain']]) {
   const mob = await spawnMob(CAVE, type, reason, flag)
-  check(`in the cave ${what} never appears`, mob.valid === false && mob.where === 'gone', `valid at spawn ${mob.valid}, ${mob.where}`)
+  check(`in the cave ${what} never appears`, mob.valid === false && mob.where === 'gone', `valid at spawn ${mob.valid}, ${mob.where}${mob.refused ? ', refused: ' + mob.refused : ''}`)
 }
 // The cave's world is peaceful, and peaceful removes a zombie a tick after it appears, whoever let it in. So the blocked
 // spawns above are judged by whether the server spawned them at all, and the hostile mobs that should get in are
@@ -141,7 +144,7 @@ for (const [what, type, reason, flag] of [
   ['a MobSquad critter', 'SHULKER', 'CUSTOM', 'critter'], ['an NPC (Citizens)', 'SHULKER', 'CUSTOM', 'npc'],
   ['a peaceful mob another plugin spawns', 'FOX', 'CUSTOM', 'plugin']]) {
   const mob = await spawnMob(CAVE, type, reason, flag)
-  check(`in the cave ${what} is let in`, mob.valid === true && mob.where === 'waycave', `valid at spawn ${mob.valid}, ${mob.where}`)
+  check(`in the cave ${what} is let in`, mob.valid === true && mob.where === 'waycave', `valid at spawn ${mob.valid}, ${mob.where}${mob.refused ? ', refused: ' + mob.refused : ''}`)
 }
 const summoned = (await s.ask(`execute in waycave run summon minecraft:zombie ${CAVE.split(' ').slice(1).join(' ')}`, 800)).join(' ')
 check('an admin\'s /summon of a zombie in the cave is stopped too', !/Summoned new/.test(summoned), summoned.slice(0, 160))
@@ -176,6 +179,46 @@ const offHurt = await hurt('Visitor', 'generic')
 check('with harm-free off, damage in the cave follows the world\'s own rules', offHurt < offFull, `${offHurt} of ${offFull}`)
 check('no errors from Waycave in the log (off)', s.errors().length === 0, s.errors().slice(0, 3).join(' | '))
 off.end(); await sleep(1000)
+await s.stop(); await sleep(1500)
+
+// A config.yml that can't be used keeps Waycave off, but the cave's world stays set up as a harm-free realm, so the
+// cave's guards must stay on and fail closed: no harm and no hostile mobs at all, MobSquad's included. The file still
+// says harm-free: false from the section above, so passing here also shows a broken file can't turn the guards off.
+console.log('\n# A broken config.yml keeps the cave safe')
+writeFileSync(cfg, readFileSync(cfg, 'utf8').replace(/^  gentle-hearts: \d+/m, '  gentle-hearts: 0'))
+check('control: the config now has a value Waycave refuses', /^  gentle-hearts: 0/m.test(readFileSync(cfg, 'utf8')))
+mark = s.log.length
+await s.start(); await sleep(8000)
+check('the log says Waycave is off but still keeping the cave safe',
+  s.log.slice(mark).some(l => /config\.yml has a problem, so Waycave is staying off\. The cave \(world "waycave"\) is still kept safe/.test(l)))
+const bv = await join('Visitor'); await sleep(1500)
+await to('Visitor', 'meadow'); await s.ask('gamemode survival Visitor', 400); await heal('Visitor')
+const bOutFull = await health('Visitor')
+const bOutside = await hurt('Visitor', 'generic')
+check('control (broken config): damage does hurt outside the cave', bOutside < bOutFull, `${bOutside} of ${bOutFull}`)
+await to('Visitor', 'waycave'); await s.ask('gamemode survival Visitor', 400); await heal('Visitor')
+const bFull = await health('Visitor')
+for (const type of ['generic', 'fall', 'lava']) {
+  const left = await hurt('Visitor', type)
+  check(`broken config: no ${type} damage in the cave`, left === bFull, `${left} of ${bFull}`)
+}
+await s.ask(`effect give Visitor minecraft:hunger 4 255`, 200); await sleep(4500)
+const bFed = await food('Visitor')
+check('broken config: hunger doesn\'t drop in the cave', bFed === 20, `food ${bFed}`)
+await s.ask('gamemode spectator Visitor', 300)
+const bControl = await spawnMob(MEADOW, 'ZOMBIE', 'COMMAND', 'plain')
+check('control (broken config): outside the cave a zombie from a command appears', bControl.where === 'meadow', bControl.where)
+const bZombie = await spawnMob(CAVE, 'ZOMBIE', 'COMMAND', 'plain')
+check('broken config: a zombie from a command never appears in the cave', bZombie.valid === false && bZombie.where === 'gone', `valid at spawn ${bZombie.valid}, ${bZombie.where}${bZombie.refused ? ', refused: ' + bZombie.refused : ''}`)
+const bCritter = await spawnMob(CAVE, 'SHULKER', 'CUSTOM', 'critter')
+check('broken config: even a MobSquad critter is kept out, since whose mobs are chosen can\'t be read', bCritter.valid === false && bCritter.where === 'gone', `valid at spawn ${bCritter.valid}, ${bCritter.where}${bCritter.refused ? ', refused: ' + bCritter.refused : ''}`)
+const bSent = await spawnMob(MEADOW, 'ZOMBIE', 'CUSTOM', 'plain')
+await s.ask(`execute in waycave run tp ${bSent.id} ${CAVE.split(' ').slice(1).join(' ')}`, 900)
+const bSentWhere = await find(bSent.id)
+check('broken config: a zombie sent into the cave stays where it was', bSentWhere === 'meadow', bSentWhere)
+const unexpected = s.log.slice(mark).filter(l => /Waycave/.test(l) && /(ERROR|Exception|SEVERE)/.test(l) && !/config\.yml has a problem|gentle-hearts|IllegalArgumentException/.test(l))
+check('no other errors from Waycave in the log (broken config)', unexpected.length === 0, unexpected.slice(0, 3).join(' | '))
+bv.end(); await sleep(1000)
 await s.stop()
 rmSync(RUN, { recursive: true, force: true })
 check('clean-up: the run folder this test made is gone', !existsSync(RUN))

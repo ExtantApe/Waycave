@@ -57,11 +57,13 @@ final class CaveHaven implements Listener {
     }
 
     private boolean on() {
-        return plugin.settings() != null && plugin.settings().harmFree;
+        CaveSafety safety = plugin.safety();
+        return safety != null && safety.harmFree();
     }
 
     private boolean cave(World world) {
-        return world != null && world.getName().equals(plugin.settings().stationWorld);
+        CaveSafety safety = plugin.safety();
+        return world != null && safety != null && world.getName().equals(safety.world());
     }
 
     /** At start-up and after a reload: sets the world's own settings and moves anyone already inside to adventure. */

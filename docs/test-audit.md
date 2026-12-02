@@ -15,6 +15,7 @@ What Waycave (called Waystation before 0.8.0) promises, and the tests that prove
 | No hostile mob appears in the cave however it is made: `/summon`, another plugin, a name tag, an unknown reason | unit `MobGuardTest`; `harmfree` judges by whether the server spawned the mob at all, with the same spawns outside the cave as the control; `quickfix` |
 | Hostile mobs marked by a plugin in `cave.hostile-mobs-from` (MobSquad, Citizens) are let in and can arrive by teleport | unit `MobGuardTest`; `harmfree` (shulkers, which a peaceful world keeps) |
 | `cave.harm-free: false` leaves damage, hunger and the world's settings alone | `harmfree` |
+| A `config.yml` Waycave can't use keeps the cave harm-free and every hostile mob out, even with `harm-free: false` in the file; it fails closed | unit `CaveSafetyTest`; `harmfree` "A broken config.yml keeps the cave safe" (damage, hunger, a commanded zombie, a MobSquad critter and a zombie sent in, each with a control outside), which fails on db7af83 |
 
 Gaps, and why: real MobSquad and Citizens aren't installed (their marks are imitated by the test hook); a cave world
 Waycave creates is peaceful, so the game removes hostile zombies and the like a tick after they spawn there, and the

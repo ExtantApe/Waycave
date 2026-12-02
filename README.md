@@ -60,6 +60,9 @@ whom in the cave).
   to adventure mode with hunger and PvP off through Multiverse, and the console says what it changed. A player found in
   survival in the cave is switched to adventure, and back to survival on the way out to a survival world.
   `cave.harm-free: false` leaves all of this to the world's own settings. Difficulty is left as it is.
+  If `config.yml` has a mistake Waycave can't use, gates and everything else stay off, but the cave is still kept
+  safe: no harm, no hunger and no hostile mobs at all, MobSquad's and NPCs included, whatever the file says. Only
+  `cave.world` is read, to know which world that is. The console says so. Fix the file and restart.
 - **The mob guard.** In the cave's world, mobs from nature, eggs, spawners and breeding don't appear, and a hostile mob,
   a stray, a named mob or a pet sent in from another world stays where it was. No hostile mob appears at all, however
   it is made: from `/summon`, another plugin or a name tag. The only hostile mobs let in carry a mark from a plugin
@@ -402,7 +405,7 @@ Bots on throwaway servers, 127.0.0.1 only. Run `./gradlew shadowJar hookJar` and
 | `return` | the return command, and running without Multiverse-Core, on a fresh empty server | see below |
 | `surface` | return gates on the surface: buried and powder snow spawns, a cave just under the ground, no surface at all, trees, an indoor spawn, a platform in the air, a Nether world, an indoor lobby, tributes, and (with the 0.9.0 jar) upgrading and placing a gate again | see below |
 | `quickfix` | upgrading from 0.9.1 (wording, backups, no rebuild), arrival titles, `clearview` dry run, apply and undo with the server's own light, a new cave, and the mob guard, on the small made-up server | `WAYCAVE_TEST_OLD_JAR` (0.9.1), `WAYCAVE_TEST_OLD_CONFIG` (its `config.yml`), a Vault jar in `WAYCAVE_TEST_JARS/plugins` |
-| `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, hostile mobs from commands and plugins kept out, MobSquad critters and NPCs let in, and `harm-free: false`, each with a control outside the cave | `./gradlew hookJar` |
+| `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, hostile mobs from commands and plugins kept out, MobSquad critters and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
 | `handover` | `hand-over`, `LandingService`, and a death that respawns at the landing spot, on a small made-up server | see below |
 
 All but `return`, `handover` and `surface` need `WAYCAVE_TEST_BASE`, a folder holding a copy made by `test/prepare-copy.sh` from a 26.x server that

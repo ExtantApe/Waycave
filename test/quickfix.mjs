@@ -78,12 +78,32 @@ const clearview = async action => {
   return (await s.waitFor(/Dry run|Took \d+|Put back|Nothing to change|Nothing changed|nothing to undo|failed/i, 90000, from)).replace(/^\[[^\]]*\]:? */, '')
 }
 /** The block's chunk is loaded first: a test on an unloaded block fails whatever is there. */
+const blockTest = async (at, what) => {
+  // A forceload only asks for the chunk, which loads a little later. Asked before then, the answer is "not loaded".
+  for (let i = 0; i < 20; i++) {
+    const said = (await s.ask(`execute in waycave if block ${at} ${what}`, 400)).join(' ')
+    if (/Test passed/.test(said)) return 'passed'
+    if (/Test failed/.test(said)) return 'failed'
+    if (!/not loaded/i.test(said)) return 'no answer: ' + said.slice(0, 120)
+    await sleep(250)
+  }
+  return 'still not loaded'
+}
+const misses = []
 const isBlock = async (at, what) => {
   const [x, , z] = at.split(' ')
   await s.ask(`execute in waycave run forceload add ${x} ${z}`, 500)
-  const ok = (await s.ask(`execute in waycave if block ${at} ${what}`, 400)).some(l => /Test passed/.test(l))
+  const answer = await blockTest(at, what)
+  if (answer !== 'passed') {
+    // Say what is there instead, so a miss shows its cause.
+    let there = '?'
+    for (const guess of ['air', 'cave_air', 'light', 'cave_vines', 'cave_vines_plant', 'hanging_roots', 'pointed_dripstone', 'water', 'glow_lichen']) {
+      if (await blockTest(at, guess) === 'passed') { there = guess; break }
+    }
+    misses.push(`${at} wanted ${what}: ${answer}, found ${there}`)
+  }
   await s.ask(`execute in waycave run forceload remove ${x} ${z}`, 150)
-  return ok
+  return answer === 'passed'
 }
 const record = () => read('clearview-undo.yml').split('\n').filter(l => /^- /.test(l)).map(l => {
   const [at, before, after] = l.slice(2).replace(/^['"]|['"]$/g, '').split('|'); return { at, before, after }
@@ -191,7 +211,7 @@ check('only hanging blocks and air were changed', changes.every(c => /cave_vines
 const picked = sample(changes, 30)
 let ok = 0
 for (const c of picked) if (await isBlock(c.at, c.after)) ok++
-check('control: sampled blocks now hold what the record says', ok === picked.length, `${ok}/${picked.length}`)
+check('control: sampled blocks now hold what the record says', ok === picked.length, `${ok}/${picked.length}; ${misses.splice(0).join('; ')}`)
 const second = await clearview('apply')
 check('a second apply finds nothing to change', /Nothing to change/.test(second), second)
 alice.end()
@@ -203,7 +223,7 @@ const undone = await clearview('undo')
 check('undo says it put every block back', undone.includes(`Put back ${changes.length} blocks.`) && !/Left \d/.test(undone), undone)
 ok = 0
 for (const c of picked) if (await isBlock(c.at, c.before)) ok++
-check('sampled blocks are what they were before', ok === picked.length, `${ok}/${picked.length}`)
+check('sampled blocks are what they were before', ok === picked.length, `${ok}/${picked.length}; ${misses.splice(0).join('; ')}`)
 const dryBack = await clearview('preview')
 check('and a dry run finds exactly what it found the first time', dryBack.includes(`${dryRemove} hanging blocks`) && dryBack.includes(`${dryLights} invisible lights`), dryBack)
 check('there is nothing left to undo', /nothing to undo/i.test(await clearview('undo')))

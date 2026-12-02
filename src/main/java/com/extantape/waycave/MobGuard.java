@@ -77,7 +77,8 @@ final class MobGuard implements Listener {
     }
 
     private boolean cave(Location at) {
-        return at != null && at.getWorld() != null && at.getWorld().getName().equals(plugin.settings().stationWorld);
+        CaveSafety safety = plugin.safety();
+        return at != null && at.getWorld() != null && safety != null && at.getWorld().getName().equals(safety.world());
     }
 
     static Facts facts(Mob mob, Set<String> chosenFrom) {
@@ -98,7 +99,7 @@ final class MobGuard implements Listener {
     public void onSpawn(CreatureSpawnEvent event) {
         if (!(event.getEntity() instanceof Mob mob) || !cave(event.getLocation())) return;
         String reason = event.getSpawnReason().name();
-        Verdict verdict = spawn(reason, facts(mob, plugin.settings().hostileMobsFrom));
+        Verdict verdict = spawn(reason, facts(mob, plugin.safety().hostileMobsFrom()));
         if (verdict == Verdict.BLOCK) event.setCancelled(true);
         note(verdict, mob, "spawn (" + reason + ")");
     }
@@ -116,7 +117,7 @@ final class MobGuard implements Listener {
 
     private void trip(org.bukkit.event.Cancellable event, Entity entity, Location from, Location to, String how) {
         if (!(entity instanceof Mob mob) || !cave(to) || cave(from)) return;
-        Verdict verdict = arrival(facts(mob, plugin.settings().hostileMobsFrom));
+        Verdict verdict = arrival(facts(mob, plugin.safety().hostileMobsFrom()));
         if (verdict == Verdict.BLOCK) event.setCancelled(true);
         note(verdict, mob, how);
     }
