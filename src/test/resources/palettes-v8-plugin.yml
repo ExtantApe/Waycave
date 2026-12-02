@@ -36,7 +36,7 @@ palettes:
   waywillow:
     label: Waywillow
     # Garden paths: paved S-curves with a slab at every rise, so every target is a gentle walk.
-    garden: {path: rooted_dirt, path-mix: {rooted_dirt: 3, moss_block: 1}, slab: mossy_cobblestone_slab, tunnel-slab: tuff_slab,
+    garden: {mushroom-caps: classic, path: rooted_dirt, path-mix: {rooted_dirt: 3, moss_block: 1}, slab: mossy_cobblestone_slab, tunnel-slab: tuff_slab,
              soils: [rooted_dirt, moss_block], lawn-block: moss_block, lawn: {moss_block: 1}, post: polished_blackstone_wall,
              lamps: [lantern], stems: [pale_oak_wood], edge: moss_carpet, litter: pale_moss_carpet, gap: moss_carpet,
              red-crown: flowering_azalea_leaves, warm-strands: pale_hanging_moss,
@@ -72,7 +72,7 @@ palettes:
     ambient: {particles: [spore_blossom_air, falling_water, dripping_water], sounds: [trickle, drip, rustle]}
   waymaple:
     label: Waymaple
-    garden: {path: smooth_sandstone, path-mix: {smooth_sandstone: 3, packed_mud: 1}, slab: smooth_sandstone_slab, tunnel-slab: sandstone_slab,
+    garden: {mushroom-caps: classic, path: smooth_sandstone, path-mix: {smooth_sandstone: 3, packed_mud: 1}, slab: smooth_sandstone_slab, tunnel-slab: sandstone_slab,
              soils: [coarse_dirt, podzol], lawn-block: coarse_dirt, lawn: {coarse_dirt: 2, podzol: 1}, post: mud_brick_wall,
              lamps: [lantern], stems: [acacia_wood], edge: short_dry_grass, litter: leaf_litter, gap: short_dry_grass,
              red-crown: nether_wart_block, warm-strands: weeping_vines,
@@ -102,7 +102,9 @@ palettes:
     nest-trim: {hanging_roots: 2}
     nest-density: 0.08
     cracks: ochre_froglight
-    crack-width: 0.08
+    # Wider since round 8: a layout with few groves still glows like Waywillow, and the glow cap closes cracks where it
+    # would glow more.
+    crack-width: 0.14
     brackets: {cap: red_mushroom_block, light: shroomlight}
     grove: {stem: mushroom_stem, caps: [red_mushroom_block, brown_mushroom_block], light: shroomlight}
     dripstone: true

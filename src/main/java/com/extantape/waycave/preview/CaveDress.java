@@ -193,7 +193,10 @@ final class CaveDress {
         // Longest near the middle of a curtain, shorter toward its edges, and every strand a little different.
         double grow = Math.pow(g.hash(x, y, z, 6), 1.7);
         int len = 1 + (int) Math.round((2 + 15 * dens) * (0.15 + 0.85 * grow));
-        len = Math.min(len, room + 2);
+        // A strand longer than the head room allows stops short of it by a seeded 0 to 2, so a curtain under a low ceiling
+        // ends in a ragged edge instead of a row of strands all cut to the same height.
+        int cap = room + 2;
+        if (len > cap) len = cap - (int) (g.hash(x, y, z, 11) * Math.min(3, cap));
         if (len < 1) return;
         String kind = Palette.pick(pal.hang(), CaveGen.clamp(0.5 + 0.5 * g.n3.get(x / 8.0, z / 8.0) + 0.12 * (g.hash(x, y, z, 7) - 0.5), 0, 0.999));
         if (pal.wallMoss() != null && g.paletteRock(plan.get(x, y + 1, z))) plan.set(x, y + 1, z, leafy(pal.wallMoss()));
@@ -537,11 +540,12 @@ final class CaveDress {
         int crown = g.garden != null && tall ? g.garden.crown(x, z) : 0;
         String red = g.garden != null ? leafy(Garden.RED_CROWN) : "minecraft:nether_wart_block";
         // Round 7: a crown is worn whole. A turning cap is the turn tone all over (or the cool cap when there is none).
-        // The shipped palettes (no garden) keep their red rim on a turning cap, as they ship today.
+        // Classic caps (Garden.CLASSIC_CAPS) and looks with no garden keep their red rim on a turning cap.
         if (crown == 2 && redCount >= Garden.RED_MAX) crown = 1;
         if (crown == 1 && turned >= Garden.TURN_MAX) crown = 0;
         String stemBlock = g.garden != null ? g.garden.stem(x, z, pal.groveStem()) : CaveGen.mc(pal.groveStem());
-        if (crown == 1 && g.garden != null) {
+        boolean classic = Garden.CLASSIC_CAPS;
+        if (crown == 1 && g.garden != null && !classic) {
             if (Garden.TURN_CROWN != null) capBlock = leafy(Garden.TURN_CROWN);
             if (Garden.TURN_STEM != null) stemBlock = CaveGen.mc(Garden.TURN_STEM);
             turned++; crown = 0;
@@ -575,6 +579,16 @@ final class CaveDress {
             if (d2 > r * r + 1) continue;
             boolean rimCell = d2 > (r - 1) * (r - 1);
             plan.set(x + dx, cy, z + dz, crown == 2 || (crown == 1 && rimCell && g.hash(x + dx, cy, z + dz, 86) < 0.8) ? red : capBlock);
+            if (classic) {
+                // Classic: glowing gills under the rim, or, where the look has strands, light held in the rim with cap over it.
+                boolean rimLight = tall && d2 >= 1 && (r == 1 || rimCell) && g.hash(x + dx, f, z + dz, 13) < 0.75;
+                if (rimLight && pal.groveStrands() == null) plan.set(x + dx, cy - 1, z + dz, CaveGen.mc(pal.groveLight()));
+                else if (rimLight && g.hash(x + dx, f, z + dz, 12) < 0.9) {
+                    plan.set(x + dx, cy, z + dz, CaveGen.mc(pal.groveLight()));
+                    plan.set(x + dx, cy + 1, z + dz, crown == 2 ? red : capBlock);
+                }
+                continue;
+            }
             // Round 8: the light sits in the cap's inner ring, in the cap layer with cap over it, so it shows only from
             // below as glowing gills. None on the top and none in the stem.
             boolean ring = r == 1 ? d2 >= 1 : d2 > (r - 2) * (r - 2) && d2 <= (r - 1) * (r - 1);
@@ -588,9 +602,22 @@ final class CaveDress {
         String topBlock = crown == 2 ? red : capBlock;
         if (r >= 1) plan.set(x, cy + 1, z, topBlock);
         if (r >= 2) for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) plan.set(x + d[0], cy + 1, z + d[1], topBlock);
+        // Classic: strands from the rim where the look has them, a small willow, in lengths that follow the stem. A
+        // turning cap mixes the look's own strands with the warm ones.
+        if (classic && strands != null && tall) for (int dx = -r - 1; dx <= r + 1; dx++) for (int dz = -r - 1; dz <= r + 1; dz++) {
+            int xx = x + dx, zz = z + dz;
+            if (!air(xx, cy, zz) || g.inZone(xx, cy, zz)) continue;
+            boolean rim = false;
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (caps.contains(plan.get(xx + d[0], cy, zz + d[1]))) rim = true;
+            if (!rim || g.hash(xx, cy, zz, 24) > 0.7) continue;
+            plan.set(xx, cy, zz, crown >= 1 ? red : capBlock);
+            int len = Math.min(cy - 1 - (Math.max(f, g.highestFloorNear(xx, zz, 1)) + 4), 2 + (int) (g.hash(xx, cy, zz, 25) * (stem - 3)));
+            if (len >= 1) strand(xx, cy - 1, zz, len, crown == 1 && g.hash(xx, cy, zz, 87) < 0.5 ? pal.groveStrands() : strands, 0.5);
+        }
+        if (classic && !tall && stem >= 2 && pal.groveStrands() == null) plan.set(x, f + stem, z, CaveGen.mc(pal.groveLight())); // lit stem top
         // Round 8: the rim droops one block lower round most of the outer ring, so the cap reads as a dome; strands hang
         // from some of the droop.
-        if (tall && r >= 2) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+        if (!classic && tall && r >= 2) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             int d2 = dx * dx + dz * dz, xx = x + dx, zz = z + dz;
             if (d2 > r * r + 1 || d2 <= (r - 1) * (r - 1) || !air(xx, cy - 1, zz) || g.inZone(xx, cy - 1, zz)) continue;
             if (g.hash(xx, cy, zz, 24) > 0.6 || cy - 1 < g.highestFloorNear(xx, zz, 1) + 5) continue;

@@ -84,6 +84,14 @@ public final class Garden {
     public static String TURN_STEM = null, RED_CORE = null, RED_STEM = null;
     public static int TURN_MAX = 999, RED_MAX = 999;
     public static List<String> NEAR_PATH_BAN = List.of();
+    /**
+     * Giant mushroom caps. "dome" (round 8, the default): light in the cap's inner ring, seen only from below, and a
+     * drooping rim with a few short strands. "classic": the caps Waywillow and Waymaple were designed and tested with,
+     * with glowing gills under the rim (or light held in the rim where the look has strands), a lit stem top on small
+     * mushrooms, longer strands from the rim and a red rim on a turning cap. Both keep strands out of zones and clear of
+     * the head room over the nearest floor.
+     */
+    public static boolean CLASSIC_CAPS = false;
 
     // Species by section and layer. Low sits by the path, mid behind it, tall at the back.
     public static final Map<String, Double> FERN_LOW = new java.util.LinkedHashMap<>(Map.of("short_grass", 3.0, "fern", 2.0, "moss_carpet", 1.0));
@@ -135,6 +143,7 @@ public final class Garden {
         GROUND_PATCH_COVER = 0; SPRITE_RGB = 0xFFE7A0; SPRITES = 0;
         LAMP_POST = null; NYLIUM_RISER = null; GATE_BACKDROP = null; GATE_APRON = null; NEST_CLUSTERS = false; TURN_TREES = true;
         TURN_STEM = null; RED_CORE = null; RED_STEM = null; TURN_MAX = 999; RED_MAX = 999; NEAR_PATH_BAN = List.of();
+        CLASSIC_CAPS = false;
         for (int i = 0; i < SPECIES.size(); i++) { SPECIES.get(i).clear(); SPECIES.get(i).putAll(SPECIES_DEFAULT.get(i)); }
     }
 
@@ -211,6 +220,11 @@ public final class Garden {
                 case "red-stem" -> RED_STEM = v;
                 case "red-max" -> RED_MAX = Integer.parseInt(v);
                 case "near-path-ban" -> NEAR_PATH_BAN = list(e.getValue());
+                case "mushroom-caps" -> CLASSIC_CAPS = switch (v) {
+                    case "classic" -> true;
+                    case "dome" -> false;
+                    default -> throw new IllegalArgumentException("mushroom-caps must be classic or dome, not " + v);
+                };
                 case "species" -> {
                     // species: {fern: [low, mid, tall], ember: [...], root: [...]}, each a weight map.
                     String[] secs = {"fern", "ember", "root"};
