@@ -2,8 +2,8 @@
 # Every crown is worn whole (one block family per tree), no red flowers under green, varied ground patches, light zones,
 # lanterns beside paths, glow sprites round elaborate trees and giant mushrooms. No lantern posts.
 palettes:
-  wartwood_a:
-    label: "Wartwood A, teal and amber"
+  warpglow:
+    label: "Warpglow, teal and amber"
     idea: "Teal fungus trees in grey basalt, amber light under them. Blue against gold, so it reads the same for red-green color blindness."
     swatch: [smooth_basalt, tuff, basalt, dripstone_block, warped_hyphae, stripped_warped_hyphae, warped_wart_block, brown_mushroom_block, honeycomb_block, "moss_block:top", "warped_nylium:top", "rooted_dirt:top", warped_roots, nether_sprouts, blue_orchid, torchflower, wildflowers, shroomlight, ochre_froglight, sea_lantern, dark_prismarine, mud_bricks]
     layer-width: 0.9
@@ -146,8 +146,8 @@ palettes:
                        ember: [{wildflowers: 3, dandelion: 2, short_dry_grass: 1}, {firefly_bush: 2, wildflowers: 2, orange_tulip: 1}, {tall_dry_grass: 2, dandelion: 1}],
                        root: [{leaf_litter: 3, short_dry_grass: 2}, {bush: 1, dead_bush: 1, tall_dry_grass: 1}, {leaf_litter: 2, brown_mushroom: 1}]}}
     colors: {tan: 35, pale: 30, rust: 15, accent: 20}
-  amberhive_b:
-    label: "Amberhive B, honey and sky"
+  palebloom:
+    label: "Palebloom, pink and sky"
     idea: "Pale calcite and end stone, pink cherry crowns, honey trunks, sky-blue light and flowers, a few whole red crowns."
     swatch: [calcite, end_stone, diorite, end_stone_bricks, cherry_wood, stripped_cherry_wood, cherry_leaves, nether_wart_block, honeycomb_block, "moss_block:top", "rooted_dirt:top", "calcite:top", "grass_block:top", pink_petals, cornflower, blue_orchid, wildflowers, lily_of_the_valley, sea_lantern, pearlescent_froglight, glowstone, prismarine_bricks]
     layer-width: 0.9
@@ -194,7 +194,7 @@ palettes:
                        root: [{pink_petals: 2, short_grass: 2}, {bush: 2, short_grass: 1}, {fern: 1, lily_of_the_valley: 1}]}}
     colors: {pale: 35, accent: 30, tan: 20, green: 15}
 gates:
-  wartwood_a:
+  warpglow:
     - {world: "world one", shape: moon, main: tuff_bricks, accent: polished_blackstone, keystone: shroomlight, detail: lantern, glass: cyan}
     - {world: "world two", shape: root, main: mud_bricks, accent: warped_hyphae, keystone: ochre_froglight, detail: lantern, glass: yellow}
     - {world: "world three", shape: twin, main: prismarine_bricks, accent: stripped_warped_hyphae, keystone: sea_lantern, detail: lantern, glass: orange}
@@ -206,7 +206,7 @@ gates:
     - {world: "world one", shape: lancet, main: resin_bricks, accent: stripped_birch_wood, keystone: chiseled_resin_bricks, detail: lantern, glass: orange}
     - {world: "world two", shape: hex, main: end_stone_bricks, accent: tuff_bricks, keystone: ochre_froglight, detail: lantern, glass: light_blue}
     - {world: "world three", shape: fan, main: mud_bricks, accent: jungle_wood, keystone: glowstone, detail: lantern, glass: yellow}
-  amberhive_b:
+  palebloom:
     - {world: "world one", shape: lancet, main: end_stone_bricks, accent: honeycomb_block, keystone: pearlescent_froglight, detail: lantern, glass: pink}
     - {world: "world two", shape: hex, main: prismarine_bricks, accent: calcite, keystone: sea_lantern, detail: lantern, glass: light_blue}
     - {world: "world three", shape: fan, main: polished_diorite, accent: stripped_cherry_wood, keystone: glowstone, detail: lantern, glass: white}

@@ -50,7 +50,7 @@ public record Palette(String id, String label,
         "bamboo_mosaic", "smooth_quartz",
         // Scratch (round 7): birch for the autumn crowns and stripped cherry for honey trunks.
         "birch_leaves", "stripped_birch_wood", "stripped_cherry_wood", "tuff_bricks",
-        // Round 8: pale oak for the turning crowns of Amberhive B, cut sandstone for gates, plain sculk ground.
+        // Round 8: pale oak for the turning crowns of Palebloom, cut sandstone for gates, plain sculk ground.
         "pale_oak_leaves", "cut_sandstone", "stripped_spruce_wood");
     /** Lips: walls are 1.5 blocks high, so nobody jumps over one. */
     public static final Set<String> SAFE_LIP = Set.of("cobblestone_wall", "mossy_cobblestone_wall", "tuff_wall",

@@ -51,7 +51,7 @@ class ConceptPaletteTest {
         List<String> problems = new ArrayList<>();
         Map<String, Palette> all = Palette.readAll(root(), problems);
         assertEquals(List.of(), problems);
-        assertEquals(List.of("wartwood_a", "wartwood_b", "amberhive_a", "amberhive_b"), List.copyOf(all.keySet()));
+        assertEquals(List.of("warpglow", "wartwood_b", "amberhive_a", "palebloom"), List.copyOf(all.keySet()));
     }
 
     @SuppressWarnings("unchecked")
@@ -77,7 +77,7 @@ class ConceptPaletteTest {
         List<String> problems = new ArrayList<>();
         Map<String, Palette> all = Palette.readAll(plugin, problems);
         assertEquals(List.of(), problems);
-        assertEquals(List.of("waywillow", "waymaple", "wartwood_a", "wartwood_b", "amberhive_a", "amberhive_b"), List.copyOf(all.keySet()));
+        assertEquals(List.of("waywillow", "waymaple", "warpglow", "wartwood_b", "amberhive_a", "palebloom"), List.copyOf(all.keySet()));
         Map<String, Palette> mine = Palette.readAll(concepts, new ArrayList<>());
         for (String id : mine.keySet()) {
             long seed = SEEDS[1];
@@ -286,7 +286,7 @@ class ConceptPaletteTest {
     void trunksNameAnAxisOnlyWhereTheBlockHasOne() {
         Map<String, Object> plugin = pluginRoot();
         Map<String, Palette> all = Palette.readAll(plugin, new ArrayList<>());
-        for (String id : List.of("wartwood_a", "wartwood_b", "amberhive_a", "amberhive_b")) for (long seed : new long[] {20261129L, 20348238L}) {
+        for (String id : List.of("warpglow", "wartwood_b", "amberhive_a", "palebloom")) for (long seed : new long[] {20261129L, 20348238L}) {
             com.extantape.waycave.preview.PaletteStyle.use(plugin, id, seed);
             for (String k : CaveGen.generate(seed, all.get(id)).kinds()) {
                 if (!k.contains("axis=")) continue;

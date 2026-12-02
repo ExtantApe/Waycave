@@ -111,8 +111,8 @@ palettes:
     colors: {tan: 34, rust: 30, brown: 24, accent: 12}
     ambient: {particles: [crimson_spore, falling_dripstone_water], sounds: [drip, rustle]}
   # Round 8 concepts (scratch): both Wartwood and both Amberhive variants. /cavepreview build <seed> <id>
-  wartwood_a:
-    label: "Wartwood A, teal and amber"
+  warpglow:
+    label: "Warpglow, teal and amber"
     idea: "Teal fungus in grey tuff and basalt, amber light under the caps, a warm sandstone path. Blue against gold, so it reads the same for red-green color blindness."
     swatch: [tuff, smooth_basalt, basalt, dripstone_block, polished_tuff, warped_hyphae, stripped_warped_hyphae, warped_wart_block, brown_mushroom_block, mushroom_stem, "warped_nylium:top", "rooted_dirt:top", "sculk:top", smooth_sandstone, cut_sandstone, warped_roots, nether_sprouts, blue_orchid, torchflower, shroomlight, ochre_froglight, sea_lantern]
     layer-width: 0.9
@@ -255,8 +255,8 @@ palettes:
                        ember: [{wildflowers: 3, dandelion: 2, short_dry_grass: 1}, {firefly_bush: 2, wildflowers: 2}, {tall_dry_grass: 2, dandelion: 1}],
                        root: [{leaf_litter: 3, short_dry_grass: 2}, {dead_bush: 1, tall_dry_grass: 1}, {leaf_litter: 2, short_dry_grass: 1}]}}
     colors: {tan: 35, pale: 30, rust: 15, accent: 20}
-  amberhive_b:
-    label: "Amberhive B, honey and sky"
+  palebloom:
+    label: "Palebloom, pink and sky"
     idea: "Pale calcite, pink cherry crowns on honey trunks, one silver-white crown, sky-blue light and flowers on pale moss."
     swatch: [calcite, diorite, tuff, polished_tuff_wall, cherry_wood, stripped_cherry_wood, pale_oak_wood, cherry_leaves, pale_oak_leaves, "pale_moss_block:top", "grass_block:top", "rooted_dirt:top", clay, smooth_sandstone, tuff_bricks, pink_petals, lily_of_the_valley, cornflower, blue_orchid, sea_lantern, pearlescent_froglight, pale_hanging_moss]
     layer-width: 0.9
@@ -310,7 +310,7 @@ gates:
     - {world: "world one", shape: moon, main: cut_sandstone, accent: mangrove_wood, keystone: shroomlight, detail: lantern, glass: light_blue}
     - {world: "world two", shape: lancet, main: cut_sandstone, accent: mangrove_wood, keystone: ochre_froglight, detail: lantern, glass: orange}
     - {world: "world three", shape: twin, main: cut_sandstone, accent: mangrove_wood, keystone: shroomlight, detail: lantern, glass: white}
-  wartwood_a:
+  warpglow:
     - {world: "world one", shape: moon, main: cut_sandstone, accent: polished_blackstone, keystone: shroomlight, detail: lantern, glass: light_blue}
     - {world: "world two", shape: lancet, main: cut_sandstone, accent: polished_blackstone, keystone: ochre_froglight, detail: lantern, glass: orange}
     - {world: "world three", shape: twin, main: cut_sandstone, accent: polished_blackstone, keystone: sea_lantern, detail: lantern, glass: white}
@@ -318,7 +318,7 @@ gates:
     - {world: "world one", shape: moon, main: mud_bricks, accent: spruce_wood, keystone: ochre_froglight, detail: lantern, glass: light_blue}
     - {world: "world two", shape: lancet, main: mud_bricks, accent: spruce_wood, keystone: glowstone, detail: lantern, glass: orange}
     - {world: "world three", shape: twin, main: mud_bricks, accent: spruce_wood, keystone: ochre_froglight, detail: lantern, glass: white}
-  amberhive_b:
+  palebloom:
     - {world: "world one", shape: moon, main: tuff_bricks, accent: stripped_cherry_wood, keystone: sea_lantern, detail: lantern, glass: light_blue}
     - {world: "world two", shape: lancet, main: tuff_bricks, accent: stripped_cherry_wood, keystone: pearlescent_froglight, detail: lantern, glass: orange}
     - {world: "world three", shape: twin, main: tuff_bricks, accent: stripped_cherry_wood, keystone: sea_lantern, detail: lantern, glass: white}
