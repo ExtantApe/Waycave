@@ -51,7 +51,7 @@ class ConceptPaletteTest {
         List<String> problems = new ArrayList<>();
         Map<String, Palette> all = Palette.readAll(root(), problems);
         assertEquals(List.of(), problems);
-        assertEquals(List.of("warpglow", "wartwood_b", "amberhive_a", "palebloom"), List.copyOf(all.keySet()));
+        assertEquals(List.of("warpglow", "palebloom"), List.copyOf(all.keySet()));
     }
 
     @SuppressWarnings("unchecked")
@@ -68,7 +68,7 @@ class ConceptPaletteTest {
     }
 
     /**
-     * Round 8: the drop-in palettes.yml for the preview plugin (palettes-v8-plugin.yml, the shipped two plus all four concepts), and /cavepreview build (PaletteStyle.use on the
+     * Round 8: the drop-in palettes.yml for the preview plugin (palettes-v8-plugin.yml, the shipped two plus Warpglow and Palebloom), and /cavepreview build (PaletteStyle.use on the
      * plugin file) builds exactly the cave the renders build from concepts-v8.yml. The plain palettes stay plain.
      */
     @Test
@@ -77,7 +77,7 @@ class ConceptPaletteTest {
         List<String> problems = new ArrayList<>();
         Map<String, Palette> all = Palette.readAll(plugin, problems);
         assertEquals(List.of(), problems);
-        assertEquals(List.of("waywillow", "waymaple", "warpglow", "wartwood_b", "amberhive_a", "palebloom"), List.copyOf(all.keySet()));
+        assertEquals(List.of("waywillow", "waymaple", "warpglow", "palebloom"), List.copyOf(all.keySet()));
         Map<String, Palette> mine = Palette.readAll(concepts, new ArrayList<>());
         for (String id : mine.keySet()) {
             long seed = SEEDS[1];
@@ -286,7 +286,7 @@ class ConceptPaletteTest {
     void trunksNameAnAxisOnlyWhereTheBlockHasOne() {
         Map<String, Object> plugin = pluginRoot();
         Map<String, Palette> all = Palette.readAll(plugin, new ArrayList<>());
-        for (String id : List.of("warpglow", "wartwood_b", "amberhive_a", "palebloom")) for (long seed : new long[] {20261129L, 20348238L}) {
+        for (String id : List.of("warpglow", "palebloom")) for (long seed : new long[] {20261129L, 20348238L}) {
             com.extantape.waycave.preview.PaletteStyle.use(plugin, id, seed);
             for (String k : CaveGen.generate(seed, all.get(id)).kinds()) {
                 if (!k.contains("axis=")) continue;

@@ -475,7 +475,7 @@ public final class ConceptRender {
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
         PlanRender.fill(img, 0, 0, W, H, 0xFF17171C);
         File f = new File(out, "concepts-sheet.png");
-        PlanRender.text(f, pad, 60, 46, true, "ffffff", "Waycave shared palette: four concepts");
+        PlanRender.text(f, pad, 60, 46, true, "ffffff", "Waycave shared palette: two concepts");
         PlanRender.text(f, pad, 100, 26, false, "c8c8c8", "Renders from the block plan, not game screenshots. Same cave and seed for all four.");
         int y = 120;
         for (Palette p : concepts.values()) {

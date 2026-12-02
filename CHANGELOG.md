@@ -2,7 +2,7 @@
 
 ## 0.10.0 (not released)
 
-- **The preview can load the four round 8 looks** (Warpglow, Wartwood B, Amberhive A and Palebloom; Warpglow and Palebloom were Wartwood A and Amberhive B) from a `palettes.yml` in the
+- **Two round 8 looks ship with the preview, Warpglow and Palebloom** (named Wartwood A and Amberhive B while they were concepts; Wartwood B and Amberhive A were dropped on the owner's choice, 2026-12-01) from a `palettes.yml` in the
   plugin's folder, with their `sig:`, `garden:` and `gates:` settings, through the new `PaletteStyle`. The looks are
   in `src/test/resources/palettes-v8-plugin.yml`, which the owner's preview launcher copies in. Their colors and light
   are as designed; the misses their design notes list still stand. The settings are shared while a cave builds, so only
