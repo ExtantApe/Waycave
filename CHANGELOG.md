@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Cave rebuild, first pass (K986, D358): gate places, the backup and the checks, with no command yet.** Plain Java in
+  `com.extantape.waycave.rebuild`, with the design and build list in `docs/waycave-rebuild.md`. `GateSites` finds a safe
+  place for every gate in a seeded cave, or refuses and places none. `Snapshot` is the block backup: written, read back
+  and compared before it counts, and refused on a changed checksum, a cut-short or padded file, or an unlisted block.
+  `Preflight` lists every reason a rebuild or undo must not run, with any unknown fact counted as a refusal.
+  `SwapCheck` compares built blocks with the plan and walks the gates again. Nothing calls these yet, so nothing in the
+  plugin's behaviour changes. **Tested:** 23 unit tests (every `Preflight` and `Snapshot` refusal, gate places over all
+  six looks and two seeds with 31 gates, a blocked gate failing the check). With 31 gates, 8 of the 12 seed and look
+  pairs place every gate and 4 refuse (gates side by side cut off another gate's front). **Not tested:** no server,
+  no bot run (stopped at the disk floor), and none of it on 26.1.2, 26.2 or 26.3.
+
 ## 0.10.0 (2026-12-02)
 
 - **Four round 8 looks: Warpglow and Palebloom as picked, and a full-curtain copy of each** (owner, 2026-12-01: "two

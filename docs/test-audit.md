@@ -2,6 +2,23 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
+## 2026-12-02: cave rebuild first pass (K986, unreleased)
+
+| Promise | Covered by |
+| --- | --- |
+| A rebuild runs only when every fact is good; each bad fact refuses with its reason | `PreflightTest.refusesEachBadFact`, `goesAheadOnlyWhenEveryFactIsGood` |
+| An unknown fact (null) is always a refusal | `PreflightTest.anUnknownFactIsARefusal` |
+| Disk must hold twice the backup plus 512 MB | `PreflightTest.diskMustHoldTwiceTheBackupAndAMargin` |
+| Undo needs a rebuilt cave, a whole backup, nobody inside, nothing else running | `PreflightTest.undoGoesAheadOnlyWithAWholeBackupAndNobodyInside` |
+| The backup reads back exactly; a changed, swapped, cut-short, padded or foreign file is refused | `SnapshotTest` (11 tests) |
+| Every gate gets a safe place, or none does | `GateSitesTest.everyGateGetsASafePlaceOrNoneDoes`, `refusesWhenThereIsNoRoomForEveryGate` |
+| Duplicate ids, impossible sizes and a plan with no spawn refuse | `GateSitesTest.refusesTwoGatesWithOneIdAndAnImpossibleSize`, `refusesALayoutWithNoSpawn` |
+| The check after a swap refuses a gate whose place is blocked, and names differing blocks | `GateSitesTest.theCheckAfterASwapRefusesAGateWhoseFloorIsBlocked`, `theBlockCheckNamesWhatDiffers` |
+
+Gaps, all for the next pass because the code doesn't exist yet: the swap command, the seeded state in `Cave` and
+`Station`, and the bot test (`test/rebuild.mjs`) that proves a dry run changes nothing, apply refuses with a player
+inside, and undo restores every block. Those safety rules need a bot test before release.
+
 ## 2026-12-01: four round 8 looks, two as picked and two with full curtains (0.10.0, not released)
 
 | Promise | Covered by |
