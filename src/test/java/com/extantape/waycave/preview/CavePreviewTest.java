@@ -113,6 +113,21 @@ class CavePreviewTest {
     }
 
     @Test
+    void mushroomCapsAreClassicOrDomeAndNothingElse() {
+        try {
+            Garden.reset(); Garden.apply(Map.of("mushroom-caps", "classic"));
+            assertTrue(Garden.CLASSIC_CAPS);
+            Garden.reset(); Garden.apply(Map.of("mushroom-caps", "dome"));
+            assertFalse(Garden.CLASSIC_CAPS);
+            Garden.reset();
+            assertFalse(Garden.CLASSIC_CAPS, "dome is the default");
+            Garden.reset();
+            var e = assertThrows(IllegalArgumentException.class, () -> Garden.apply(Map.of("mushroom-caps", "round")));
+            assertTrue(e.getMessage().contains("round"), e.getMessage());
+        } finally { Garden.reset(); }
+    }
+
+    @Test
     void lightsSitInTheRockNotOnIt() {
         for (Palette p : palettes(new ArrayList<>()).values()) for (long seed : ART_SEEDS) {
             CavePlan plan = plan(seed, p);

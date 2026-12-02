@@ -2,6 +2,21 @@
 
 ## 0.10.0 (not released)
 
+- **Waymaple glows like Waywillow again, and its curtains stay uneven.** Over 16 seeds, round 8 had dropped Waymaple's
+  visible glow from about 38 to 31 per thousand (Waywillow stayed at 37). Two causes: round 8 changes which layout
+  passes its checks for a seed, and Waymaple's glow leaned on how many mushroom groves a layout fits (9 to 45); and the
+  round 8 dome caps hold less visible light than the caps Waymaple was designed with. Waywillow and Waymaple now set
+  `mushroom-caps: classic` (the default stays `dome`, so the round 8 looks are unchanged), and Waymaple's cracks are
+  wider (`crack-width` 0.08 to 0.14), with the glow cap closing the extra cracks in layouts that already glow enough.
+  The curtain test failed on seed 1 because strands under a low ceiling were all cut to the same length; such a strand
+  now stops a seeded 0 to 2 blocks short, never longer than before. No test was loosened. Tested: 175 unit tests, all
+  passing (174 with two failing before), and a 16-seed check of glow (ratio 0.85 to 1.17, Waymaple 32 to 41) and strand
+  variation (0.41 or more). Not tested: the bot suite and anything a player sees in a game client.
+  On this branch, with Warpglow and Palebloom: 175 tests, 174 passing. `hangingGrowthFallsInUnevenCurtains` fails for
+  both round 8 looks, hidden until now because the loop stopped at Waymaple: they hang 8 to 52 strands on the art
+  seeds against the test's floor of 150 (their `hang-cover` is 0.18 and 0.14, against 0.55 and 0.5), and Warpglow's
+  seed 42 lengths are too even (sd/mean 0.28 against 0.4). The ragged cut doesn't change either look. Still open:
+  thicker curtains on the two looks, or a rule for how the art test treats sparse looks.
 - **Two round 8 looks ship with the preview, Warpglow and Palebloom** (named Wartwood A and Amberhive B while they were concepts; Wartwood B and Amberhive A were dropped on the owner's choice, 2026-12-01) from a `palettes.yml` in the
   plugin's folder, with their `sig:`, `garden:` and `gates:` settings, through the new `PaletteStyle`. The looks are
   in `src/test/resources/palettes-v8-plugin.yml`, which the owner's preview launcher copies in. Their colors and light
