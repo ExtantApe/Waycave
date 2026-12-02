@@ -24,7 +24,7 @@ which depends on how that run's cave is laid out. No real game client has walked
 0.9.1 puts return gates on the surface (see [below](#how-it-behaves)). It is tested by the new `surface` bot suite on
 made-up terrain; no real client has looked at where it puts a gate on real terrain.
 
-0.10.0 (not released) adds an arrival title, `/gate clearview`, a mob guard and new wording. It is tested by the new
+0.10.0 adds an arrival title, `/gate clearview`, a mob guard and new wording. It is tested by the new
 `quickfix` bot suite on 26.1.2, 26.2 and 26.3; the other suites were only partly rerun (see `CHANGELOG.md`). No real client
 has seen any of it.
 

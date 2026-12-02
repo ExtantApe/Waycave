@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 (not released)
+## 0.10.0 (2026-12-02)
 
 - **Four round 8 looks: Warpglow and Palebloom as picked, and a full-curtain copy of each** (owner, 2026-12-01: "two
   OG and two thickened, jic"; the ones not needed go in a later round). `warpglow-full` ("Warpglow, full curtains") and
