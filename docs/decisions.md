@@ -137,3 +137,12 @@ Dates are when the decision was made. Those marked "by" were made while the firs
   rockfall is client-side only, so the server also moves anyone without access found past it back to the start, refuses
   teleports there, and treats an access check that errors as no. Drops of two or more get a wall lip (1.5 high, too high to
   jump), two high where a neighbour stands a step above.
+
+## 2026-12-01
+
+- **Round 8 looks: two as picked and two thickened (owner, Head of Games chat, 2026-12-01).** In his words, "two OG and
+  two thickened, jic". Warpglow and Palebloom ship as picked, with sparse curtains (`hang-cover` 0.18 and 0.14), beside
+  `warpglow-full` and `palebloom-full`, which are the same looks with `hang-cover` 0.5 and nothing else changed. The ones
+  not needed are deleted in a later round. The curtain test holds a look under 0.3 cover to a strand floor scaled to its
+  cover (never under 8); unevenness is checked the same way for every look, and the short droops under caps and crowns
+  were made uneven to meet it.

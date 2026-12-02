@@ -190,9 +190,14 @@ final class CaveDress {
         double field = 0.5 + 0.5 * g.n2.get(x / 11.0, z / 11.0) + 0.22 * g.n4.get(x / 3.5, y / 6.0, z / 3.5);
         double dens = CaveGen.smooth(CaveGen.clamp((field - (1 - pal.hangCover())) / 0.3, 0, 1));
         if (hs >= dens * 0.6) return;
-        // Longest near the middle of a curtain, shorter toward its edges, and every strand a little different.
+        // Longest near the middle of a curtain, shorter toward its edges, and every strand a little different. A sparse
+        // look (hang-cover under 0.5) rarely reaches full density, so its strands would all stay two or three long; its
+        // length ramp is narrowed in step with its cover, so its few curtains still run from short edges to long middles.
+        // At 0.5 and over this is the density ramp itself, so those looks build exactly as before.
+        double ramp = 0.3 * Math.min(1, pal.hangCover() / 0.5);
+        double fall = CaveGen.smooth(CaveGen.clamp((field - (1 - pal.hangCover())) / ramp, 0, 1));
         double grow = Math.pow(g.hash(x, y, z, 6), 1.7);
-        int len = 1 + (int) Math.round((2 + 15 * dens) * (0.15 + 0.85 * grow));
+        int len = 1 + (int) Math.round((2 + 15 * fall) * (0.15 + 0.85 * grow));
         // A strand longer than the head room allows stops short of it by a seeded 0 to 2, so a curtain under a low ceiling
         // ends in a ragged edge instead of a row of strands all cut to the same height.
         int cap = room + 2;
@@ -203,6 +208,14 @@ final class CaveDress {
         strand(x, y, z, len, kind, 0.12);
         curtains++;
     }
+
+    /**
+     * How long a strand from a cap's droop or a crown's underside hangs, from a seeded 0..1: mostly one to three, now and
+     * then up to seven. Before, these ran 1 to 3 or 1 to 4 evenly, so a sparse look whose only strands came from its trees
+     * hung an even fringe; curtains are uneven in every look (art rule, 2026-11-29). About two in three are still two or
+     * more long, as before.
+     */
+    static int droopLength(double h) { return 1 + (int) (Math.pow(h, 1.8) * 7); }
 
     /** One hanging strand of a kind, downward from (x, y, z), len long. Berries on about the given share of vine cells. */
     void strand(int x, int y, int z, int len, String kind, double berries) {
@@ -622,7 +635,7 @@ final class CaveDress {
             if (d2 > r * r + 1 || d2 <= (r - 1) * (r - 1) || !air(xx, cy - 1, zz) || g.inZone(xx, cy - 1, zz)) continue;
             if (g.hash(xx, cy, zz, 24) > 0.6 || cy - 1 < g.highestFloorNear(xx, zz, 1) + 5) continue;
             plan.set(xx, cy - 1, zz, crown == 2 ? red : capBlock);
-            int len = Math.min(cy - 2 - (g.highestFloorNear(xx, zz, 1) + 4), 1 + (int) (g.hash(xx, cy, zz, 25) * 3));
+            int len = Math.min(cy - 2 - (g.highestFloorNear(xx, zz, 1) + 4), droopLength(g.hash(xx, cy, zz, 25)));
             if (strands != null && len >= 1 && g.hash(xx, cy, zz, 26) < 0.45) strand(xx, cy - 2, zz, len, strands, 0.5);
         }
         if (crown == 2 && Garden.RED_CORE != null) redCore(x - r - 1, cy - 1, z - r - 1, x + r + 1, cy + 1, z + r + 1, red);
@@ -724,7 +737,7 @@ final class CaveDress {
             int floorNear = g.highestFloorNear(u[0], u[2], 1);
             // Round 7: no light blocks scattered through the underside (they read as random things in the tree).
             if (h < 0.3 && strands != null) {
-                int len = Math.min(u[1] - 1 - (floorNear + 4), 1 + (int) (g.hash(u[0], u[1], u[2], 92) * 4));
+                int len = Math.min(u[1] - 1 - (floorNear + 4), droopLength(g.hash(u[0], u[1], u[2], 92)));
                 if (len >= 1) { strand(u[0], u[1] - 1, u[2], len, strands, 0.5); curtains++; }
             }
         }

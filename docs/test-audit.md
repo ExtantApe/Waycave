@@ -2,6 +2,24 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
+## 2026-12-01: four round 8 looks, two as picked and two with full curtains (0.10.0, not released)
+
+| Promise | Covered by |
+| --- | --- |
+| Six shipped looks, all valid, with their plain labels | `theShippedPalettesAreWaywillowWaymapleAndTheFourRound8Looks` |
+| Each full-curtain look is its original with `hang-cover` 0.5, same gates, three worlds | `eachFullCurtainLookIsItsOriginalWithThickerCurtains` |
+| Ids may join words with a hyphen, never start with one | `aPaletteIdMayJoinWordsWithAHyphenButNotStartWithOne` |
+| Curtains uneven in every look; sparse looks held to a floor scaled to their cover, never under 8 | `hangingGrowthFallsInUnevenCurtains`, `theStrandFloorScalesOnlyForSparseLooks` |
+| Color balance for every look whose aims the census reads (Waywillow, Waymaple); the skipped looks are held to the reason | `eachPaletteShowsItsColorBalance` |
+| The plugin's copies of the looks build like the concept renders | `thePluginBuildsEachConceptLikeTheRenders` (now six) |
+
+Gaps: the four round 8 looks' color aims aren't checked, because the census files their warped, cherry and round 8
+plant blocks as "other" (Warpglow's green aim gets 0 to 1 percent, Palebloom's pale is over the 55 cap); they need new
+aims or a census for round 8 blocks. `CavePreviewTest` builds every look without the garden, sig and gate style the
+server applies; the concept tests build the round 8 looks with it. A one-off probe with the style applied gave the same
+curtain results except Palebloom (16 to 23 strands, unevenness 0.41 to 0.73). Palebloom seed 1 hangs exactly 8
+strands, the floor, so a small generation change there can turn the test red.
+
 ## 2026-11-29: the preview's art pass (0.10.0, not released)
 
 | Promise | Covered by |
