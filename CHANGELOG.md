@@ -2,6 +2,82 @@
 
 ## 0.10.0 (not released)
 
+- **Waymaple glows like Waywillow again, and its curtains stay uneven.** Over 16 seeds, round 8 had dropped Waymaple's
+  visible glow from about 38 to 31 per thousand (Waywillow stayed at 37). Two causes: round 8 changes which layout
+  passes its checks for a seed, and Waymaple's glow leaned on how many mushroom groves a layout fits (9 to 45); and the
+  round 8 dome caps hold less visible light than the caps Waymaple was designed with. Waywillow and Waymaple now set
+  `mushroom-caps: classic` (the default stays `dome`, so the round 8 looks are unchanged), and Waymaple's cracks are
+  wider (`crack-width` 0.08 to 0.14), with the glow cap closing the extra cracks in layouts that already glow enough.
+  The curtain test failed on seed 1 because strands under a low ceiling were all cut to the same length; such a strand
+  now stops a seeded 0 to 2 blocks short, never longer than before. No test was loosened. Tested: 175 unit tests, all
+  passing (174 with two failing before), and a 16-seed check of glow (ratio 0.85 to 1.17, Waymaple 32 to 41) and strand
+  variation (0.41 or more). Not tested: the bot suite and anything a player sees in a game client.
+- **The preview can load the four round 8 looks** (Wartwood A and B, Amberhive A and B) from a `palettes.yml` in the
+  plugin's folder, with their `sig:`, `garden:` and `gates:` settings, through the new `PaletteStyle`. The looks are
+  in `src/test/resources/palettes-v8-plugin.yml`, which the owner's preview launcher copies in. Their colors and light
+  are as designed; the misses their design notes list still stand. The settings are shared while a cave builds, so only
+  one build runs at a time. Known: two art tests for the two earlier looks fail (`bothPalettesAreLitAndGlowAlike`,
+  Waymaple glow 28 against Waywillow's 38 on seed 42; `hangingGrowthFallsInUnevenCurtains`, sd/mean 0.38 against 0.4
+  on seed 1), because round 8's garden and crown changes apply to every garden. Tested: 172 unit tests, 170 passing;
+  `test/preview.mjs` 57/57 on 26.1.2 and 56/56 on 26.2 with the round 8 code. The bot suite builds only Waywillow and
+  Waymaple, so the four new looks haven't been built on a server by a test. 26.3 wasn't rerun: the run was stopped at
+  the Mac's 30 GB free-disk floor.
+- **The four round 8 looks build on a server.** Their first server builds found three faults, now fixed:
+  `palettes-v8-plugin.yml` carried an old copy of Waywillow and Waymaple without their `garden:`, so no Waywillow
+  layout passed its walk checks (a test now holds those two to the shipped `palettes.yml`); a garden trunk named
+  `mushroom_stem[axis=y]`, which the game refuses, and the half-started build then left the preview stuck as building
+  (trunks now name an axis only where the block has one, and every block is read before anything is placed, so a
+  refused block leaves the preview as it was); and the meadow gate ignored a look's own gate, while glow tidying turned
+  a few of the cave gate's lights to rock (the meadow uses the look's gate and the cave gate is laid again after the
+  dressing; a new test compares both ends for all six looks). `/cavepreview check` now also reports the lowest and mean
+  block light on walkable spots, read from the game, and the signature's angle off the arrival axis. Tested: 174 unit
+  tests, 172 passing (the two art tests above still fail); `test/preview.mjs` with the looks file 138/138 on 26.1.2,
+  where all four looks built and checked on seeds 20261129 and 20348238 with light at least 10 everywhere walkable.
+  On 26.3, the owner's preview launcher built all four looks on both seeds through `/cavepreview build`, and
+  `/cavepreview check` was clean for each (light at least 10, gate ends identical, no creatures). Not tested by this
+  change: the bot suite with the looks file on 26.2 and 26.3, and anything a player sees (bots can't judge looks).
+- **The rejoin check can fail now.** `test/preview.mjs` checked that a player who quits inside the preview is seen
+  again, which Paper does by itself, so it passed against the old jar too. It now also checks that the player starts
+  at the start after quitting away from it; against commit 8db4421 that check fails (56/57) as it should. The suite
+  takes `WAYCAVE_TEST_LOOKS` (a `palettes.yml` to install, then builds and checks every look on two seeds) and
+  `WAYCAVE_TEST_PLUGIN_JAR`. Note for reviewers: CI's build and leak-check jobs skip draft pull requests, so a green
+  draft has run no tests.
+
+- **Hidden players come back.** Anyone hidden by the cave when they or the other player left now shows again. This
+  covers the cave's crowd hiding as well as the preview.
+- **The preview can't hurt anyone.** Players take no damage in the preview worlds, so a visit can't end in a death or
+  lost things. Falling out of a preview world puts you back at that world's start. `/kill` still works. A rebuild is
+  refused while anyone is inside. While blocks are being placed, teleports in are refused, and anyone who gets in
+  another way is moved to the start when it finishes. A player who logged out inside comes back at the start. Tested: `test/preview.mjs` 57/57 on 26.1.2 and 56/56 on
+  26.2, and 54/54 on 26.3 before the round 8 looks, with a check that the same damage does hurt outside the preview.
+  The rejoin check also passes on the build before the hidden-player fix, so it doesn't prove that fix. Not tested in a
+  real client.
+- **New: the cave preview, `/cavepreview`** (admins with `waycave.preview`). A first section of the new cave, built in
+  worlds of its own so the real cave is never touched: one tall cavern (peaks of 44 to 60 blocks over its lowest floor),
+  a winding passage with a hidden side crevice to a second chamber, and a matched gate pair with a made-up world. Six
+  palettes in `palettes.yml`, a walkable palette gallery, and rebuilds in any palette and seed. Ambient drips, motes, slow
+  glows and soft sounds near players, with switches. Renders from the plan: `./gradlew previewRenders`. Tested: 13 new
+  unit tests over six seeds and every palette (walking, drops, water, light, clear zones, nothing low, the dead end
+  without access, seeds differ and rebuild the same, gate ends match), and `test/preview.mjs` 37/37 on 26.1.2, 36/36 on
+  26.2 and 26.3 (walking into the gate only on 26.1.2). Not tested: how it looks and feels in a real client, the
+  ambient sounds and particles (bots can't hear or see them), how the tab list shows a hidden player, and an access
+  check that throws (the code treats it as no; not provoked in a test).
+
+- **The preview's art pass: two palettes, Waywillow and Waymaple.** The six trial palettes are gone (their data is in
+  git history). Waywillow is cool and lush: grey rock in flowing layers, moss, silver hanging moss, ferns, azaleas, glow
+  lichen along cracks, froglights and sea lanterns set back in hollows, seep pools with sea pickles, small willows and a
+  great glowing willow. Waymaple is warm: fine sandstone and terracotta layers with sage and teal lenses, glowing cracks
+  in walls and floor, shelf fungi, a forest of glowing mushrooms, fallen leaves and an ember maple whose tiers glow from
+  underneath. The two share no block at all. Light sits in the rock or in growth, never as a cube on a wall; hanging
+  growth comes in uneven curtains; layers and patches are broad, so the cavern reads calm at a distance; passage walls
+  are scalloped and pocketed; the crevice's niche bulges and the rockfall is a heap two or three high against a wall.
+  Places nobody can reach are the most overgrown. Gates now differ in crown (arch, peak, lintel) and some carry accent
+  bands. Tested: 20 preview unit tests (7 new) over six seeds, including the color balance of what you see against each
+  palette's targets, walkway light within one level between the palettes (both evened to 11), visible glow within a
+  quarter of each other, light from visible sources at 6 or more on average, lights set in rock, uneven strands, no
+  shared blocks, and each signature at a seeded place and size; `test/preview.mjs` on 26.3. Not tested: how either looks
+  in a real client (renders only), and 26.1.2 and 26.2 for this pass.
+
 - **Wording.** No "station" or "line" in anything players read. Return gates read **Into the Waycave**, the cave's sign
   reads **Welcome to Waycave, traveler!**, and each waygate keeps its world's name. Old default text still stored in
   `config.yml`, `gates.yml` or the cave's BlueMap file is rewritten once, with a backup and a console line. Custom text

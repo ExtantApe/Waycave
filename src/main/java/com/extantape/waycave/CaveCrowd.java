@@ -1,6 +1,7 @@
 package com.extantape.waycave;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -144,7 +145,14 @@ final class CaveCrowd implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        UUID id = event.getPlayer().getUniqueId();
+        Player gone = event.getPlayer();
+        UUID id = gone.getUniqueId();
+        // Undo every hide involving them now, while both players can still be looked up, so none can outlast this visit.
+        for (UUID other : new ArrayList<>(hidden.getOrDefault(id, Set.of()))) show(gone, Bukkit.getPlayer(other), other);
+        for (Map.Entry<UUID, Set<UUID>> entry : new ArrayList<>(hidden.entrySet())) {
+            Player viewer = Bukkit.getPlayer(entry.getKey());
+            if (viewer != null && entry.getValue().contains(id)) show(viewer, gone, id);
+        }
         hidden.remove(id);
         for (Set<UUID> others : hidden.values()) others.remove(id);
     }

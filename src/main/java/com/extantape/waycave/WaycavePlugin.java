@@ -24,6 +24,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Wires it all together, and answers the questions several classes share. */
 public final class WaycavePlugin extends JavaPlugin {
+    private com.extantape.waycave.preview.CavePreview preview;
+
     private Settings settings;
     /** What the cave's guards read. Set even when config.yml can't be used, so they fail closed. */
     private volatile CaveSafety safety;
@@ -125,6 +127,9 @@ public final class WaycavePlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(buyMenu, this);
 
         registerCommand("gate", "Create, move, link, list, remove and test gates.", new AdminCommand(this));
+        // The cave preview stands apart from the real cave: its own worlds and command, and it does nothing until asked.
+        preview = com.extantape.waycave.preview.CavePreview.start(this);
+        registerCommand("cavepreview", "Builds and walks a throwaway preview of the new cave, in worlds of its own.", preview);
         registerCommand("waygate", "Shows the coordinates of the closest gate you can use.", List.of("nearestgate", "findgate"), playerCommand("waycave.find",
             "Only players can ask for the nearest gate.", (player, args) -> nearest(player)));
         registerCommand("buygate", "Hidden fallback: buy access to a world's gate. Players use the Trails board.", playerCommand("waycave.buy", "Only players can buy gates.", this::buy));
@@ -251,6 +256,7 @@ public final class WaycavePlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (preview != null) preview.stop();
         getServer().getServicesManager().unregisterAll(this);
         if (returns != null) returns.cancelAll();
         if (mover != null) mover.closeAll();

@@ -1,0 +1,111 @@
+# Waycave cave palettes. Only the cave preview (/cavepreview) reads this file for now.
+# Each palette names blocks without the minecraft: prefix. Every block must be on Waycave's safe lists (nothing that
+# falls, burns forever, flows, hurts, spawns, opens a menu, teleports or is worth taking). A palette with any other
+# block is refused as a whole and the console says why. Add your own under palettes: with a new id.
+#
+#   strata:      rock layers, bottom to top, repeated up the walls in thick flowing bands. The seed sets their widths.
+#   layer-width: how thick the layers are (1 is broad, lower is finer).   patch-size: the same for patches.
+#   depths:      rock in the lowest, shadowed parts.          ribbon: a thin pale band high up.
+#   patches:     rock that appears in broad patches across the layers, with a share each.
+#   rare:        small seams, kept sparse.
+#   floor:       floor blocks with weights. carpet and carpet-cover: what lies on the floor and how much of it.
+#   column / landmark: what columns and the big landmark are made of.   lip: the wall that rims every drop.
+#   water:       shape (pool or stream), bed, glints in the bed, a glow in the water and a plant for its edge.
+#   plants / plant-cover: small plants you walk through on reachable floors.
+#   overgrowth:  dense growth on ledges and shelves nobody can reach (azaleas only go there; they're solid).
+#   hang / hang-cover: what hangs from the ceiling, in uneven curtains.
+#   wall-glow:   a glowing sheet that follows cracks in the walls; wall-glow-width sets how much.   wall-moss: a block that creeps over ledges and rims.
+#   nests:       light blocks set back in hollows in the rock, with nest-trim growing round them; nest-density 0..1.
+#   cracks:      a light block deep in thin cracks that run through the walls; crack-width sets how many.
+#   brackets:    shelf growths on walls, a cap with a light under it.
+#   grove:       standing glowing growths in many sizes: stem, caps, the light under them, and strands from the rim.
+#                In garden:, mushroom-caps: classic keeps glowing gills under the cap and long strands from the rim;
+#                dome (the default) holds the light inside the cap and gives the rim a short droop.
+#   dripstone:   true hangs pointed dripstone from the ceiling (never on floors).
+#   signature:   the cavern's one organic centerpiece: willow or maple.
+#   colors:      the color balance the palette aims for, in percent of what you see (checked by the tests).
+#   ambient:     particles and sounds played softly near players (names from Waycave's safe lists).
+#
+# ambient-particles / ambient-sounds switch all ambient life off for every palette.
+ambient-particles: true
+ambient-sounds: true
+palettes:
+  waywillow:
+    label: Waywillow
+    # Garden paths: paved S-curves with a slab at every rise, so every target is a gentle walk.
+    garden: {mushroom-caps: classic, path: rooted_dirt, path-mix: {rooted_dirt: 3, moss_block: 1}, slab: mossy_cobblestone_slab, tunnel-slab: tuff_slab,
+             soils: [rooted_dirt, moss_block], lawn-block: moss_block, lawn: {moss_block: 1}, post: polished_blackstone_wall,
+             lamps: [lantern], stems: [pale_oak_wood], edge: moss_carpet, litter: pale_moss_carpet, gap: moss_carpet,
+             red-crown: flowering_azalea_leaves, warm-strands: pale_hanging_moss,
+             species: {fern: [{fern: 3, short_grass: 2}, {fern: 2, lily_of_the_valley: 1, azure_bluet: 1}, {large_fern: 2, tall_grass: 1}],
+                       ember: [{allium: 2, azure_bluet: 1, short_grass: 1}, {allium: 1, blue_orchid: 1, cornflower: 1}, {lilac: 1, large_fern: 1}],
+                       root: [{short_grass: 2, fern: 1}, {fern: 1, lily_of_the_valley: 1}, {large_fern: 1, tall_grass: 1}]}}
+    strata: [stone, andesite, stone, tuff, stone, andesite, tuff]
+    depths: [deepslate, cobbled_deepslate]
+    ribbon: calcite
+    patches: {mossy_cobblestone: 0.09, cobblestone: 0.04}
+    floor: {moss_block: 5, stone: 4, pale_moss_block: 1}
+    carpet: {moss_carpet: 4, pale_moss_carpet: 1}
+    carpet-cover: 0.45
+    column: [mossy_cobblestone, andesite, tuff]
+    landmark: [andesite, tuff, stone, calcite]
+    lip: mossy_cobblestone_wall
+    water: {shape: pool, bed: tuff, glints: {prismarine: 0.35}, glow: sea_pickle, edge: small_dripleaf}
+    plants: {fern: 4, short_grass: 3, firefly_bush: 1}
+    plant-cover: 0.22
+    overgrowth: {azalea: 3, flowering_azalea: 2, fern: 3, moss_carpet: 2, firefly_bush: 1}
+    hang: {pale_hanging_moss: 3, cave_vines: 2, spore_blossom: 0.3}
+    hang-cover: 0.55
+    wall-glow: glow_lichen
+    wall-glow-width: 0.1
+    wall-moss: moss_block
+    grove: {stem: pale_oak_wood, caps: [azalea_leaves, moss_block], light: verdant_froglight, strands: pale_hanging_moss}
+    nests: {verdant_froglight: 3, pearlescent_froglight: 1, sea_lantern: 1}
+    nest-trim: {pale_hanging_moss: 2, moss_carpet: 1}
+    nest-density: 0.08
+    dripstone: false
+    signature: willow
+    colors: {grey: 45, green: 40, pale: 12, lavender: 3}
+    ambient: {particles: [spore_blossom_air, falling_water, dripping_water], sounds: [trickle, drip, rustle]}
+  waymaple:
+    label: Waymaple
+    garden: {mushroom-caps: classic, path: smooth_sandstone, path-mix: {smooth_sandstone: 3, packed_mud: 1}, slab: smooth_sandstone_slab, tunnel-slab: sandstone_slab,
+             soils: [coarse_dirt, podzol], lawn-block: coarse_dirt, lawn: {coarse_dirt: 2, podzol: 1}, post: mud_brick_wall,
+             lamps: [lantern], stems: [acacia_wood], edge: short_dry_grass, litter: leaf_litter, gap: short_dry_grass,
+             red-crown: nether_wart_block, warm-strands: weeping_vines,
+             species: {fern: [{short_dry_grass: 3, crimson_roots: 1}, {tall_dry_grass: 2, dead_bush: 1}, {pitcher_plant: 1, rose_bush: 1}],
+                       ember: [{orange_tulip: 2, red_tulip: 2, poppy: 1}, {torchflower: 2, orange_tulip: 1}, {rose_bush: 1, peony: 1}],
+                       root: [{short_dry_grass: 2, dead_bush: 1}, {bush: 1, tall_dry_grass: 1}, {pitcher_plant: 1, tall_dry_grass: 1}]}}
+    layer-width: 0.55
+    patch-size: 0.45
+    strata: [sandstone, orange_terracotta, smooth_sandstone, sandstone, white_terracotta, red_terracotta, sandstone, yellow_terracotta, smooth_sandstone, white_terracotta, granite]
+    depths: [brown_terracotta, packed_mud]
+    ribbon: smooth_sandstone
+    patches: {green_terracotta: 0.14, red_sandstone: 0.05}
+    rare: {bone_block: 0.01}
+    floor: {red_sandstone: 2, sandstone: 3, packed_mud: 2}
+    carpet: {leaf_litter: 1}
+    carpet-cover: 0.35
+    column: [granite, red_terracotta, orange_terracotta]
+    landmark: [smooth_sandstone, orange_terracotta, white_terracotta, red_terracotta]
+    lip: red_sandstone_wall
+    water: {shape: stream, bed: cyan_terracotta, glints: {dark_prismarine: 0.35}}
+    plants: {crimson_roots: 4, red_mushroom: 1, brown_mushroom: 1, open_eyeblossom: 1}
+    plant-cover: 0.2
+    overgrowth: {crimson_roots: 3, red_mushroom: 2, brown_mushroom: 2, leaf_litter: 2}
+    hang: {hanging_roots: 4, weeping_vines: 1}
+    hang-cover: 0.5
+    nests: {glowstone: 1, ochre_froglight: 2}
+    nest-trim: {hanging_roots: 2}
+    nest-density: 0.08
+    cracks: ochre_froglight
+    # Wider since round 8: a layout with few groves still glows like Waywillow, and the glow cap closes cracks where it
+    # would glow more.
+    crack-width: 0.14
+    brackets: {cap: red_mushroom_block, light: shroomlight}
+    grove: {stem: mushroom_stem, caps: [red_mushroom_block, brown_mushroom_block], light: shroomlight}
+    dripstone: true
+    signature: maple
+    # Rebalanced for the garden: the lawn is soil, so plants stand on something that holds them.
+    colors: {tan: 34, rust: 30, brown: 24, accent: 12}
+    ambient: {particles: [crimson_spore, falling_dripstone_water], sounds: [drip, rustle]}

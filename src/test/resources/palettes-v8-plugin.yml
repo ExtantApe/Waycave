@@ -1,0 +1,326 @@
+# Drop-in palettes.yml for the cave preview plugin, round 8 scratch: the shipped Waywillow and Waymaple plus the four concepts.
+# Copy over plugins/<preview folder>/palettes.yml on a throwaway test server, then /cavepreview build <seed> <palette>.
+# Waycave cave palettes. Only the cave preview (/cavepreview) reads this file for now.
+# Each palette names blocks without the minecraft: prefix. Every block must be on Waycave's safe lists (nothing that
+# falls, burns forever, flows, hurts, spawns, opens a menu, teleports or is worth taking). A palette with any other
+# block is refused as a whole and the console says why. Add your own under palettes: with a new id.
+#
+#   strata:      rock layers, bottom to top, repeated up the walls in thick flowing bands. The seed sets their widths.
+#   layer-width: how thick the layers are (1 is broad, lower is finer).   patch-size: the same for patches.
+#   depths:      rock in the lowest, shadowed parts.          ribbon: a thin pale band high up.
+#   patches:     rock that appears in broad patches across the layers, with a share each.
+#   rare:        small seams, kept sparse.
+#   floor:       floor blocks with weights. carpet and carpet-cover: what lies on the floor and how much of it.
+#   column / landmark: what columns and the big landmark are made of.   lip: the wall that rims every drop.
+#   water:       shape (pool or stream), bed, glints in the bed, a glow in the water and a plant for its edge.
+#   plants / plant-cover: small plants you walk through on reachable floors.
+#   overgrowth:  dense growth on ledges and shelves nobody can reach (azaleas only go there; they're solid).
+#   hang / hang-cover: what hangs from the ceiling, in uneven curtains.
+#   wall-glow:   a glowing sheet that follows cracks in the walls; wall-glow-width sets how much.   wall-moss: a block that creeps over ledges and rims.
+#   nests:       light blocks set back in hollows in the rock, with nest-trim growing round them; nest-density 0..1.
+#   cracks:      a light block deep in thin cracks that run through the walls; crack-width sets how many.
+#   brackets:    shelf growths on walls, a cap with a light under it.
+#   grove:       standing glowing growths in many sizes: stem, caps, the light under them, and strands from the rim.
+#   dripstone:   true hangs pointed dripstone from the ceiling (never on floors).
+#   signature:   the cavern's one organic centerpiece: willow, maple, greatcap or broadcrown.
+#   garden / sig: round 8 concept style (path, trees, lamps, sprites; signature tree blocks). Optional; see PaletteStyle.
+#     ceiling-wash: hidden light level under the roof (0 off), every ceiling-gap blocks (default 6), skipped in calm zones.
+#   gates:       (top level) per palette, the world gates the preview cycles through by seed.
+#   colors:      the color balance the palette aims for, in percent of what you see (checked by the tests).
+#   ambient:     particles and sounds played softly near players (names from Waycave's safe lists).
+#
+# ambient-particles / ambient-sounds switch all ambient life off for every palette.
+ambient-particles: true
+ambient-sounds: true
+palettes:
+  waywillow:
+    label: Waywillow
+    # Garden paths: paved S-curves with a slab at every rise, so every target is a gentle walk.
+    garden: {mushroom-caps: classic, path: rooted_dirt, path-mix: {rooted_dirt: 3, moss_block: 1}, slab: mossy_cobblestone_slab, tunnel-slab: tuff_slab,
+             soils: [rooted_dirt, moss_block], lawn-block: moss_block, lawn: {moss_block: 1}, post: polished_blackstone_wall,
+             lamps: [lantern], stems: [pale_oak_wood], edge: moss_carpet, litter: pale_moss_carpet, gap: moss_carpet,
+             red-crown: flowering_azalea_leaves, warm-strands: pale_hanging_moss,
+             species: {fern: [{fern: 3, short_grass: 2}, {fern: 2, lily_of_the_valley: 1, azure_bluet: 1}, {large_fern: 2, tall_grass: 1}],
+                       ember: [{allium: 2, azure_bluet: 1, short_grass: 1}, {allium: 1, blue_orchid: 1, cornflower: 1}, {lilac: 1, large_fern: 1}],
+                       root: [{short_grass: 2, fern: 1}, {fern: 1, lily_of_the_valley: 1}, {large_fern: 1, tall_grass: 1}]}}
+    strata: [stone, andesite, stone, tuff, stone, andesite, tuff]
+    depths: [deepslate, cobbled_deepslate]
+    ribbon: calcite
+    patches: {mossy_cobblestone: 0.09, cobblestone: 0.04}
+    floor: {moss_block: 5, stone: 4, pale_moss_block: 1}
+    carpet: {moss_carpet: 4, pale_moss_carpet: 1}
+    carpet-cover: 0.45
+    column: [mossy_cobblestone, andesite, tuff]
+    landmark: [andesite, tuff, stone, calcite]
+    lip: mossy_cobblestone_wall
+    water: {shape: pool, bed: tuff, glints: {prismarine: 0.35}, glow: sea_pickle, edge: small_dripleaf}
+    plants: {fern: 4, short_grass: 3, firefly_bush: 1}
+    plant-cover: 0.22
+    overgrowth: {azalea: 3, flowering_azalea: 2, fern: 3, moss_carpet: 2, firefly_bush: 1}
+    hang: {pale_hanging_moss: 3, cave_vines: 2, spore_blossom: 0.3}
+    hang-cover: 0.55
+    wall-glow: glow_lichen
+    wall-glow-width: 0.1
+    wall-moss: moss_block
+    grove: {stem: pale_oak_wood, caps: [azalea_leaves, moss_block], light: verdant_froglight, strands: pale_hanging_moss}
+    nests: {verdant_froglight: 3, pearlescent_froglight: 1, sea_lantern: 1}
+    nest-trim: {pale_hanging_moss: 2, moss_carpet: 1}
+    nest-density: 0.08
+    dripstone: false
+    signature: willow
+    colors: {grey: 45, green: 40, pale: 12, lavender: 3}
+    ambient: {particles: [spore_blossom_air, falling_water, dripping_water], sounds: [trickle, drip, rustle]}
+  waymaple:
+    label: Waymaple
+    garden: {mushroom-caps: classic, path: smooth_sandstone, path-mix: {smooth_sandstone: 3, packed_mud: 1}, slab: smooth_sandstone_slab, tunnel-slab: sandstone_slab,
+             soils: [coarse_dirt, podzol], lawn-block: coarse_dirt, lawn: {coarse_dirt: 2, podzol: 1}, post: mud_brick_wall,
+             lamps: [lantern], stems: [acacia_wood], edge: short_dry_grass, litter: leaf_litter, gap: short_dry_grass,
+             red-crown: nether_wart_block, warm-strands: weeping_vines,
+             species: {fern: [{short_dry_grass: 3, crimson_roots: 1}, {tall_dry_grass: 2, dead_bush: 1}, {pitcher_plant: 1, rose_bush: 1}],
+                       ember: [{orange_tulip: 2, red_tulip: 2, poppy: 1}, {torchflower: 2, orange_tulip: 1}, {rose_bush: 1, peony: 1}],
+                       root: [{short_dry_grass: 2, dead_bush: 1}, {bush: 1, tall_dry_grass: 1}, {pitcher_plant: 1, tall_dry_grass: 1}]}}
+    layer-width: 0.55
+    patch-size: 0.45
+    strata: [sandstone, orange_terracotta, smooth_sandstone, sandstone, white_terracotta, red_terracotta, sandstone, yellow_terracotta, smooth_sandstone, white_terracotta, granite]
+    depths: [brown_terracotta, packed_mud]
+    ribbon: smooth_sandstone
+    patches: {green_terracotta: 0.14, red_sandstone: 0.05}
+    rare: {bone_block: 0.01}
+    floor: {red_sandstone: 2, sandstone: 3, packed_mud: 2}
+    carpet: {leaf_litter: 1}
+    carpet-cover: 0.35
+    column: [granite, red_terracotta, orange_terracotta]
+    landmark: [smooth_sandstone, orange_terracotta, white_terracotta, red_terracotta]
+    lip: red_sandstone_wall
+    water: {shape: stream, bed: cyan_terracotta, glints: {dark_prismarine: 0.35}}
+    plants: {crimson_roots: 4, red_mushroom: 1, brown_mushroom: 1, open_eyeblossom: 1}
+    plant-cover: 0.2
+    overgrowth: {crimson_roots: 3, red_mushroom: 2, brown_mushroom: 2, leaf_litter: 2}
+    hang: {hanging_roots: 4, weeping_vines: 1}
+    hang-cover: 0.5
+    nests: {glowstone: 1, ochre_froglight: 2}
+    nest-trim: {hanging_roots: 2}
+    nest-density: 0.08
+    cracks: ochre_froglight
+    # Wider since round 8: a layout with few groves still glows like Waywillow, and the glow cap closes cracks where it
+    # would glow more.
+    crack-width: 0.14
+    brackets: {cap: red_mushroom_block, light: shroomlight}
+    grove: {stem: mushroom_stem, caps: [red_mushroom_block, brown_mushroom_block], light: shroomlight}
+    dripstone: true
+    signature: maple
+    # Rebalanced for the garden: the lawn is soil, so plants stand on something that holds them.
+    colors: {tan: 34, rust: 30, brown: 24, accent: 12}
+    ambient: {particles: [crimson_spore, falling_dripstone_water], sounds: [drip, rustle]}
+  # Round 8 concepts (scratch): both Wartwood and both Amberhive variants. /cavepreview build <seed> <id>
+  wartwood_a:
+    label: "Wartwood A, teal and amber"
+    idea: "Teal fungus in grey tuff and basalt, amber light under the caps, a warm sandstone path. Blue against gold, so it reads the same for red-green color blindness."
+    swatch: [tuff, smooth_basalt, basalt, dripstone_block, polished_tuff, warped_hyphae, stripped_warped_hyphae, warped_wart_block, brown_mushroom_block, mushroom_stem, "warped_nylium:top", "rooted_dirt:top", "sculk:top", smooth_sandstone, cut_sandstone, warped_roots, nether_sprouts, blue_orchid, torchflower, shroomlight, ochre_froglight, sea_lantern]
+    layer-width: 0.9
+    patch-size: 0.45
+    strata: [tuff, polished_tuff, tuff, smooth_basalt, tuff, dripstone_block, polished_tuff, tuff, polished_tuff]
+    depths: [tuff, polished_tuff]
+    ribbon: polished_tuff
+    patches: {warped_wart_block: 0.08, polished_tuff: 0.05}
+    floor: {warped_nylium: 4, warped_wart_block: 1}
+    carpet: {nether_sprouts: 1}
+    carpet-cover: 0.12
+    column: [tuff, basalt, smooth_basalt]
+    landmark: [smooth_basalt, tuff, warped_hyphae, basalt]
+    lip: polished_blackstone_wall
+    water: {shape: pool, bed: smooth_basalt, glints: {sea_lantern: 0.12, ochre_froglight: 0.05}, glow: sea_pickle, edge: small_dripleaf}
+    plants: {nether_sprouts: 3, warped_roots: 2}
+    plant-cover: 0.26
+    overgrowth: {warped_fungus: 2, warped_roots: 2, nether_sprouts: 2, blue_orchid: 1, torchflower: 1}
+    hang: {pale_hanging_moss: 2, hanging_roots: 1}
+    hang-cover: 0.18
+    wall-moss: warped_wart_block
+    grove: {stem: warped_hyphae, caps: [warped_wart_block, warped_wart_block], light: shroomlight, strands: pale_hanging_moss}
+    nests: {shroomlight: 3, ochre_froglight: 2, sea_lantern: 1}
+    nest-trim: {warped_roots: 1}
+    nest-density: 0.4
+    dripstone: false
+    signature: greatcap
+    sig: {gstem: "minecraft:warped_hyphae[axis=y]", gband: "minecraft:stripped_warped_hyphae[axis=y]", gcap: "minecraft:warped_wart_block",
+          gunder: "minecraft:warped_wart_block", glight: "minecraft:shroomlight", gstrand: pale_hanging_moss}
+    garden: {path: smooth_sandstone, slab: smooth_sandstone_slab, tunnel-slab: smooth_sandstone_slab, path-mix: {smooth_sandstone: 7, sandstone: 3},
+             grown-trees: true, tree-lanterns: true, drifts: true, edge-eat: 0.6, terrain: 3, terrain-scale: 18, wind: 0.2,
+             clump: 6, empty: 0.3, scatter: 0.14, peak: 0.62, section-scale: 22, warm: 0.4, earth: 0.35, warm-pull: 0.25,
+             accent-radius: 8, posts: 0, trees: 8, stems: [warped_hyphae, warped_hyphae, warped_hyphae, warped_hyphae, warped_hyphae, warped_hyphae, stripped_warped_hyphae], crown-low: 0.55, crown-high: 0.74,
+             lawn-block: warped_nylium, edge: warped_roots, litter: warped_roots, gap: nether_sprouts,
+             turn-crown: brown_mushroom_block, turn-stem: mushroom_stem, turn-trees: false, turn-max: 2, red-max: 0,
+             warm-strands: none, post: polished_blackstone_wall, soils: [rooted_dirt], lamps: [lantern],
+             lawn: {warped_nylium: 4, warped_wart_block: 1}, warm-lawn: rooted_dirt,
+             ground-patches: {tuff: 3, smooth_basalt: 2, rooted_dirt: 2, sculk: 1},
+             ground-patch-cover: 0.16,
+             nylium-riser: warped_wart_block, lamp-post: warped_fence, gate-backdrop: smooth_basalt, gate-apron: polished_blackstone,
+             nest-clusters: true,
+             glow-zones: 0.8, path-lamps: [lantern], lamp-gap: 5, ceiling-wash: 9, sprites: 1.0, sprite-color: "#FFC86A",
+             species: {fern: [{nether_sprouts: 2, warped_roots: 3}, {warped_fungus: 1, blue_orchid: 2, warped_roots: 2}, {warped_fungus: 2, nether_sprouts: 1, blue_orchid: 1}],
+                       ember: [{torchflower: 2, wildflowers: 3, short_dry_grass: 1}, {firefly_bush: 2, torchflower: 1, wildflowers: 2}, {firefly_bush: 2, tall_dry_grass: 1}],
+                       root: [{short_dry_grass: 2, warped_roots: 1}, {dead_bush: 1, tall_dry_grass: 1}, {warped_roots: 2, nether_sprouts: 1}]}}
+    colors: {green: 30, grey: 35, tan: 20, accent: 15}
+  wartwood_b:
+    label: "Wartwood B, rust and slate"
+    idea: "Tan mushroom trees on pale stems in slate and tuff, two whole crimson crowns, dry warm ground and a warm sandstone path. No green under the red."
+    swatch: [tuff, polished_tuff, dripstone_block, smooth_basalt, mushroom_stem, mangrove_wood, brown_mushroom_block, red_mushroom_block, "rooted_dirt:top", "coarse_dirt:top", "podzol:top", smooth_sandstone, cut_sandstone, short_dry_grass, leaf_litter, torchflower, firefly_bush, hanging_roots, shroomlight, ochre_froglight, lantern, polished_blackstone]
+    layer-width: 0.9
+    patch-size: 0.45
+    strata: [tuff, polished_tuff, tuff, dripstone_block, tuff, smooth_basalt, polished_tuff, tuff, dripstone_block]
+    depths: [tuff, polished_tuff]
+    ribbon: dripstone_block
+    patches: {dripstone_block: 0.06, polished_tuff: 0.05, smooth_basalt: 0.03}
+    floor: {rooted_dirt: 3, coarse_dirt: 3, podzol: 1}
+    carpet: {leaf_litter: 1}
+    carpet-cover: 0.12
+    column: [tuff, polished_tuff, dripstone_block]
+    landmark: [tuff, dripstone_block, mangrove_wood, polished_tuff]
+    lip: polished_blackstone_wall
+    water: {shape: pool, bed: tuff, glints: {ochre_froglight: 0.08, shroomlight: 0.06}, glow: sea_pickle, edge: small_dripleaf}
+    plants: {short_dry_grass: 2, leaf_litter: 3, dead_bush: 1}
+    plant-cover: 0.24
+    overgrowth: {firefly_bush: 2, torchflower: 1, tall_dry_grass: 2, brown_mushroom: 1}
+    hang: {hanging_roots: 2}
+    hang-cover: 0.16
+    wall-moss: dripstone_block
+    grove: {stem: mushroom_stem, caps: [brown_mushroom_block, brown_mushroom_block], light: shroomlight, strands: hanging_roots}
+    nests: {shroomlight: 3, ochre_froglight: 2}
+    nest-trim: {short_dry_grass: 1}
+    nest-density: 0.4
+    dripstone: false
+    signature: greatcap
+    sig: {gstem: "minecraft:mushroom_stem", gband: "minecraft:mangrove_wood[axis=y]", gcap: "minecraft:brown_mushroom_block",
+          gunder: "minecraft:brown_mushroom_block", glight: "minecraft:shroomlight", gstrand: hanging_roots}
+    garden: {path: smooth_sandstone, slab: smooth_sandstone_slab, tunnel-slab: smooth_sandstone_slab, path-mix: {smooth_sandstone: 7, sandstone: 3},
+             grown-trees: true, tree-lanterns: true, drifts: true, edge-eat: 0.6, terrain: 3, terrain-scale: 18, wind: 0.2,
+             clump: 6, empty: 0.32, scatter: 0.14, peak: 0.62, section-scale: 22, warm: 0.45, earth: 0.4, warm-pull: 0.25,
+             accent-radius: 8, posts: 0, trees: 8, stems: [mushroom_stem, mushroom_stem, mangrove_wood], crown-low: 0.6, crown-high: 0.7,
+             lawn-block: rooted_dirt, edge: leaf_litter, litter: leaf_litter, gap: dead_bush,
+             red-crown: red_mushroom_block, red-core: nether_wart_block, red-stem: mushroom_stem, red-max: 2, turn-max: 0,
+             warm-strands: none, post: polished_blackstone_wall, soils: [rooted_dirt, coarse_dirt], lamps: [lantern],
+             lawn: {rooted_dirt: 3, coarse_dirt: 3, podzol: 1}, warm-lawn: coarse_dirt, near-path-ban: [podzol],
+             ground-patches: {tuff: 3, polished_tuff: 2, smooth_basalt: 1},
+             ground-patch-cover: 0.16,
+             lamp-post: mangrove_fence, gate-backdrop: smooth_basalt, gate-apron: polished_blackstone,
+             nest-clusters: true,
+             glow-zones: 0.8, path-lamps: [lantern], lamp-gap: 5, ceiling-wash: 9, sprites: 1.0, sprite-color: "#FFB46E",
+             species: {fern: [{short_dry_grass: 2, leaf_litter: 3, brown_mushroom: 1}, {tall_dry_grass: 2, leaf_litter: 1}, {dead_bush: 1, tall_dry_grass: 2}],
+                       ember: [{torchflower: 2, short_dry_grass: 2, leaf_litter: 1}, {firefly_bush: 2, torchflower: 1, leaf_litter: 1}, {tall_dry_grass: 2, torchflower: 1}],
+                       root: [{leaf_litter: 3, brown_mushroom: 1}, {dead_bush: 1, leaf_litter: 2}, {brown_mushroom: 1, tall_dry_grass: 1}]}}
+    colors: {grey: 35, tan: 30, rust: 15, accent: 20}
+  amberhive_a:
+    label: "Amberhive A, autumn"
+    idea: "Pale calcite, gold honeycomb crowns over birch, a few whole red crowns standing against the pale rock. Dry gold ground with blue cornflowers."
+    swatch: [calcite, tuff, diorite, dripstone_block, stripped_birch_wood, spruce_wood, honeycomb_block, orange_terracotta, red_terracotta, nether_wart_block, "coarse_dirt:top", "rooted_dirt:top", "podzol:top", smooth_sandstone, mud_bricks, short_dry_grass, wildflowers, leaf_litter, cornflower, firefly_bush, glowstone, ochre_froglight]
+    layer-width: 0.9
+    patch-size: 0.45
+    strata: [calcite, dripstone_block, calcite, diorite, calcite, tuff, dripstone_block, calcite, calcite]
+    depths: [calcite, diorite]
+    ribbon: tuff
+    patches: {tuff: 0.04, dripstone_block: 0.04, diorite: 0.03}
+    floor: {coarse_dirt: 4, rooted_dirt: 1, podzol: 2}
+    carpet: {leaf_litter: 1}
+    carpet-cover: 0.14
+    column: [calcite, diorite, tuff]
+    landmark: [calcite, diorite, tuff, calcite]
+    lip: mud_brick_wall
+    water: {shape: pool, bed: calcite, glints: {ochre_froglight: 0.08, glowstone: 0.05}, glow: sea_pickle, edge: small_dripleaf}
+    plants: {short_dry_grass: 3, wildflowers: 2, leaf_litter: 2}
+    plant-cover: 0.28
+    overgrowth: {cornflower: 2, wildflowers: 2, dandelion: 1, firefly_bush: 1, tall_dry_grass: 1}
+    hang: {hanging_roots: 1}
+    hang-cover: 0.12
+    wall-moss: orange_terracotta
+    grove: {stem: stripped_birch_wood, caps: [orange_terracotta, honeycomb_block], light: ochre_froglight, strands: hanging_roots}
+    nests: {glowstone: 2, ochre_froglight: 2}
+    nest-trim: {short_dry_grass: 1}
+    nest-density: 0.4
+    dripstone: false
+    signature: broadcrown
+    sig: {bbark: "minecraft:spruce_wood[axis=y]", bleaf: "minecraft:red_terracotta", btop: "minecraft:red_terracotta",
+          bcore: "minecraft:nether_wart_block", blight: "minecraft:shroomlight", bhang: hanging_roots}
+    garden: {path: smooth_sandstone, slab: smooth_sandstone_slab, tunnel-slab: smooth_sandstone_slab, path-mix: {smooth_sandstone: 7, sandstone: 3},
+             grown-trees: true, tree-lanterns: true, drifts: true, edge-eat: 0.6, terrain: 3, terrain-scale: 16, wind: 0.22,
+             clump: 7, empty: 0.28, scatter: 0.14, peak: 0.64, section-scale: 20, warm: 0.5, earth: 0.35, warm-pull: 0.28,
+             accent-radius: 9, posts: 0, trees: 8, stems: [stripped_birch_wood], crown-low: 0.45, crown-high: 0.7,
+             lawn-block: coarse_dirt, edge: short_dry_grass, litter: leaf_litter, gap: short_dry_grass,
+             red-crown: red_terracotta, red-core: nether_wart_block, red-stem: spruce_wood, red-max: 2, turn-max: 0,
+             warm-strands: none, post: mud_brick_wall, soils: [rooted_dirt, coarse_dirt], lamps: [lantern],
+             lawn: {coarse_dirt: 4, rooted_dirt: 1, podzol: 2}, warm-lawn: rooted_dirt, near-path-ban: [podzol],
+             ground-patches: {calcite: 3, tuff: 2},
+             ground-patch-cover: 0.16,
+             lamp-post: birch_fence, gate-backdrop: tuff, gate-apron: mud_bricks,
+             nest-clusters: true,
+             glow-zones: 0.8, path-lamps: [lantern], lamp-gap: 6, ceiling-wash: 8, sprites: 1.0, sprite-color: "#FFE7A0",
+             species: {fern: [{cornflower: 2, short_dry_grass: 2}, {cornflower: 2, wildflowers: 1, firefly_bush: 1}, {tall_dry_grass: 1, cornflower: 1}],
+                       ember: [{wildflowers: 3, dandelion: 2, short_dry_grass: 1}, {firefly_bush: 2, wildflowers: 2}, {tall_dry_grass: 2, dandelion: 1}],
+                       root: [{leaf_litter: 3, short_dry_grass: 2}, {dead_bush: 1, tall_dry_grass: 1}, {leaf_litter: 2, short_dry_grass: 1}]}}
+    colors: {tan: 35, pale: 30, rust: 15, accent: 20}
+  amberhive_b:
+    label: "Amberhive B, honey and sky"
+    idea: "Pale calcite, pink cherry crowns on honey trunks, one silver-white crown, sky-blue light and flowers on pale moss."
+    swatch: [calcite, diorite, tuff, polished_tuff_wall, cherry_wood, stripped_cherry_wood, pale_oak_wood, cherry_leaves, pale_oak_leaves, "pale_moss_block:top", "grass_block:top", "rooted_dirt:top", clay, smooth_sandstone, tuff_bricks, pink_petals, lily_of_the_valley, cornflower, blue_orchid, sea_lantern, pearlescent_froglight, pale_hanging_moss]
+    layer-width: 0.9
+    patch-size: 0.45
+    strata: [calcite, diorite, calcite, tuff, calcite, calcite, diorite, calcite, calcite]
+    depths: [diorite, calcite]
+    ribbon: tuff
+    patches: {tuff: 0.05, diorite: 0.04}
+    floor: {pale_moss_block: 2, grass_block: 2, rooted_dirt: 2}
+    carpet: {pink_petals: 1}
+    carpet-cover: 0.1
+    column: [calcite, diorite, tuff]
+    landmark: [calcite, diorite, tuff, calcite]
+    lip: polished_tuff_wall
+    water: {shape: pool, bed: calcite, glints: {sea_lantern: 0.12, pearlescent_froglight: 0.05}, glow: sea_pickle, edge: small_dripleaf}
+    plants: {short_grass: 2, pink_petals: 2, cornflower: 1}
+    plant-cover: 0.28
+    overgrowth: {cornflower: 2, blue_orchid: 1, lily_of_the_valley: 2, pink_petals: 2}
+    hang: {pale_hanging_moss: 1}
+    hang-cover: 0.14
+    wall-moss: pale_moss_block
+    grove: {stem: cherry_wood, caps: [cherry_leaves, cherry_leaves], light: pearlescent_froglight, strands: pale_hanging_moss}
+    nests: {sea_lantern: 3, pearlescent_froglight: 2}
+    nest-trim: {short_grass: 1}
+    nest-density: 0.4
+    dripstone: false
+    signature: broadcrown
+    sig: {bbark: "minecraft:cherry_wood[axis=y]", bleaf: "minecraft:cherry_leaves", btop: "minecraft:cherry_leaves",
+          blight: "minecraft:pearlescent_froglight", bhang: pale_hanging_moss}
+    garden: {path: smooth_sandstone, slab: smooth_sandstone_slab, tunnel-slab: smooth_sandstone_slab, path-mix: {smooth_sandstone: 7, sandstone: 3},
+             grown-trees: true, tree-lanterns: true, drifts: true, edge-eat: 0.6, terrain: 3, terrain-scale: 16, wind: 0.22,
+             clump: 7, empty: 0.28, scatter: 0.14, peak: 0.64, section-scale: 20, warm: 0.45, earth: 0.35, warm-pull: 0.28,
+             accent-radius: 9, posts: 0, trees: 8, stems: [cherry_wood, stripped_cherry_wood], crown-low: 0.62, crown-high: 0.95,
+             lawn-block: pale_moss_block, edge: pink_petals, litter: pink_petals, gap: short_grass,
+             turn-crown: pale_oak_leaves, turn-stem: pale_oak_wood, turn-max: 1, red-max: 0,
+             warm-strands: none, post: polished_blackstone_wall, soils: [rooted_dirt, grass_block], lamps: [lantern],
+             lawn: {pale_moss_block: 2, grass_block: 2, rooted_dirt: 1}, warm-lawn: rooted_dirt,
+             ground-patches: {calcite: 3, clay: 2},
+             ground-patch-cover: 0.16,
+             lamp-post: cherry_fence, gate-backdrop: calcite, gate-apron: tuff_bricks,
+             nest-clusters: true,
+             glow-zones: 0.8, path-lamps: [lantern], lamp-gap: 6, ceiling-wash: 8, sprites: 1.0, sprite-color: "#BFE4FF",
+             species: {fern: [{cornflower: 2, short_grass: 3, blue_orchid: 1}, {lily_of_the_valley: 2, cornflower: 2, short_grass: 1}, {blue_orchid: 2, short_grass: 1}],
+                       ember: [{pink_petals: 3, short_grass: 1}, {lily_of_the_valley: 2, pink_petals: 2}, {cornflower: 1, short_grass: 1}],
+                       root: [{pink_petals: 2, short_grass: 2}, {short_grass: 2, lily_of_the_valley: 1}, {blue_orchid: 1, lily_of_the_valley: 1}]}}
+    colors: {pale: 35, accent: 30, tan: 20, green: 15}
+
+# Round 8: the gate for each concept palette, one per world; the preview picks world (seed mod 3).
+gates:
+  wartwood_b:
+    - {world: "world one", shape: moon, main: cut_sandstone, accent: mangrove_wood, keystone: shroomlight, detail: lantern, glass: light_blue}
+    - {world: "world two", shape: lancet, main: cut_sandstone, accent: mangrove_wood, keystone: ochre_froglight, detail: lantern, glass: orange}
+    - {world: "world three", shape: twin, main: cut_sandstone, accent: mangrove_wood, keystone: shroomlight, detail: lantern, glass: white}
+  wartwood_a:
+    - {world: "world one", shape: moon, main: cut_sandstone, accent: polished_blackstone, keystone: shroomlight, detail: lantern, glass: light_blue}
+    - {world: "world two", shape: lancet, main: cut_sandstone, accent: polished_blackstone, keystone: ochre_froglight, detail: lantern, glass: orange}
+    - {world: "world three", shape: twin, main: cut_sandstone, accent: polished_blackstone, keystone: sea_lantern, detail: lantern, glass: white}
+  amberhive_a:
+    - {world: "world one", shape: moon, main: mud_bricks, accent: spruce_wood, keystone: ochre_froglight, detail: lantern, glass: light_blue}
+    - {world: "world two", shape: lancet, main: mud_bricks, accent: spruce_wood, keystone: glowstone, detail: lantern, glass: orange}
+    - {world: "world three", shape: twin, main: mud_bricks, accent: spruce_wood, keystone: ochre_froglight, detail: lantern, glass: white}
+  amberhive_b:
+    - {world: "world one", shape: moon, main: tuff_bricks, accent: stripped_cherry_wood, keystone: sea_lantern, detail: lantern, glass: light_blue}
+    - {world: "world two", shape: lancet, main: tuff_bricks, accent: stripped_cherry_wood, keystone: pearlescent_froglight, detail: lantern, glass: orange}
+    - {world: "world three", shape: twin, main: tuff_bricks, accent: stripped_cherry_wood, keystone: sea_lantern, detail: lantern, glass: white}

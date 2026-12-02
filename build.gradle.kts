@@ -54,6 +54,9 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
+    // A many-seed sweep of the cave generator, off by default: ./gradlew test --tests "*SweepProbe*" -Dsweep=40
+    System.getProperty("sweep")?.let { systemProperty("sweep", it) }
+    for (k in listOf("garden", "map", "seed")) System.getProperty(k)?.let { systemProperty(k, it) }
 }
 
 tasks.processResources {
@@ -79,4 +82,25 @@ tasks.register<Jar>("hookJar") {
     destinationDirectory.set(layout.buildDirectory.dir("test-hook"))
     from(hook.output)
     from("test/hook/plugin.yml")
+}
+
+// Pictures of the cave preview made from its block plan, for review without the game. Textures come from a game
+// client's block folder given at run time; nothing from it is copied into the repo.
+//   ./gradlew previewRenders -Ptextures=<.../assets/minecraft/textures/block> -Pout=<folder> [-Pseed=<n>]
+tasks.register<JavaExec>("previewRenders") {
+    description = "Renders the cave preview from its block plan."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.extantape.waycave.preview.tools.PlanRender")
+    jvmArgs("-Xmx3g", "-Djava.awt.headless=true")
+    args(listOf("src/main/resources/palettes.yml", (findProperty("textures") ?: "missing").toString(),
+        (findProperty("out") ?: "build/preview-renders").toString()) + listOfNotNull(findProperty("seed")?.toString()))
+}
+
+tasks.register<JavaExec>("conceptRenders") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.extantape.waycave.preview.tools.ConceptRender")
+    jvmArgs("-Xmx4g", "-Djava.awt.headless=true", "-Dmode=" + (findProperty("mode") ?: "all").toString(),
+        "-Dseed=" + (findProperty("seed") ?: "20261129").toString(), "-Dn=" + (findProperty("n") ?: "40").toString(), "-Dnolookout=" + (findProperty("nolookout") ?: "false").toString(), "-Dseedlist=" + (findProperty("seedlist") ?: "").toString(), "-Donly=" + (findProperty("only") ?: "").toString())
+    args(listOf((findProperty("concepts") ?: "missing").toString(), "src/main/resources/palettes.yml",
+        (findProperty("textures") ?: "missing").toString(), (findProperty("out") ?: "build/concepts").toString()))
 }

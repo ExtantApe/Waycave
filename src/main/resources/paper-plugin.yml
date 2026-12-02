@@ -48,6 +48,12 @@ permissions:
   waycave.admin.seedead:
     description: See dead gates even without access to the world they led to.
     default: false
+  waycave.preview:
+    description: Use /cavepreview, which builds a throwaway preview of the new cave in worlds of its own.
+    default: false
+  waycave.preview.passage:
+    description: In the cave preview, walk through the hidden passage instead of seeing a dead end.
+    default: false
   waycave.buy:
     description: Use /buygate.
     default: true

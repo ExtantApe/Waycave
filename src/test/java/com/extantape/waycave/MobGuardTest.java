@@ -36,6 +36,16 @@ class MobGuardTest {
         }
     }
 
+    /** Only mobs we chose and other plugins' creatures: a named hostile from an egg or a spawner is still stopped. */
+    @Test
+    void aNamedHostileFromAnEggOrSpawnerIsStillStoppedButAnotherPluginsCreatureIsNot() {
+        Facts namedHostile = new Facts(true, false, true, false);
+        for (String reason : MobGuard.BLOCKED_SPAWNS) {
+            assertEquals(Verdict.BLOCK, MobGuard.spawn(reason, namedHostile), reason);
+            assertEquals(Verdict.LEAVE, MobGuard.spawn(reason, PLUGINS), reason);
+        }
+    }
+
     @Test
     void anyOtherWayOfSpawningAPeacefulMobIsLeftAloneAndLogged() {
         for (String reason : List.of("CUSTOM", "COMMAND", "DEFAULT", "SHOULDER_ENTITY", "BUCKET", "CURED", "SOMETHING_NEW")) {
