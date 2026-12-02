@@ -75,6 +75,18 @@ final class MultiverseWorlds implements Worlds {
     }
 
     @Override
+    public List<String> makeHarmFree(World world) {
+        LoadedMultiverseWorld mv = manager().getLoadedWorld(world).getOrNull();
+        if (mv == null) return List.of();
+        List<String> changed = new ArrayList<>();
+        if (mv.getGameMode() != GameMode.ADVENTURE && mv.setGameMode(GameMode.ADVENTURE).isSuccess()) changed.add("adventure mode");
+        if (mv.isHunger() && mv.setHunger(false).isSuccess()) changed.add("hunger off");
+        if (mv.getPvp() && mv.setPvp(false).isSuccess()) changed.add("PvP off");
+        if (!changed.isEmpty()) manager().saveWorldsConfig();
+        return changed;
+    }
+
+    @Override
     public void setSpawn(World world, Location spawn) {
         world.setSpawnLocation(spawn);
         LoadedMultiverseWorld mv = manager().getLoadedWorld(world).getOrNull();

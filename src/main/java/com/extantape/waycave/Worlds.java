@@ -30,6 +30,14 @@ interface Worlds {
     /** Makes the cave's world. Only called when {@link #managesWorlds()} is true. */
     void createStationWorld(String name, int y, Runnable done);
 
+    /**
+     * D371: sets the cave's world to adventure mode with hunger and PvP off, where the world manager keeps those, and
+     * returns what it changed in words (empty when nothing needed changing). Without Multiverse there's no cave.
+     */
+    default List<String> makeHarmFree(World world) {
+        return List.of();
+    }
+
     /** Sets where people arrive in a world with no better instruction: Multiverse keeps its own copy of it. */
     void setSpawn(World world, Location spawn);
 

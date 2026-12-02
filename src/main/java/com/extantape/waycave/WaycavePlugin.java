@@ -31,6 +31,7 @@ public final class WaycavePlugin extends JavaPlugin {
     private SafeSpots safeSpots;
     private Worlds worlds;
     private Station station;
+    private CaveHaven haven;
     private Renderer renderer;
     private Protection protection;
     private Payments payments;
@@ -94,6 +95,8 @@ public final class WaycavePlugin extends JavaPlugin {
         arrivalNotice = new ArrivalNotice(this);
         clearView = new ClearView(this);
         getServer().getPluginManager().registerEvents(new MobGuard(this), this);
+        haven = new CaveHaven(this);
+        getServer().getPluginManager().registerEvents(haven, this);
         getServer().getPluginManager().registerEvents(arrivalNotice, this);
 
         walkIn = new WayportWalkIn(this);
@@ -697,5 +700,6 @@ public final class WaycavePlugin extends JavaPlugin {
     Payments payments() { return payments; }
     BuyMenu buyMenu() { return buyMenu; }
     Station station() { return station; }
+    CaveHaven haven() { return haven; }
     Renderer renderer() { return renderer; }
 }

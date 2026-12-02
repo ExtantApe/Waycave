@@ -84,6 +84,7 @@ final class Station implements Listener {
         world.setGameRule(GameRules.SPAWN_MOBS, false);
         world.setGameRule(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0); // no fire spreads
         world.setGameRule(GameRules.ADVANCE_TIME, false);
+        if (plugin.haven() != null) plugin.haven().apply(world); // D371: harm-free, in adventure mode
         int[] center = center(world);
         world.getWorldBorder().setCenter(center[0] + 0.5, center[1] + 0.5);
         world.getWorldBorder().setSize(s.stationBorder);

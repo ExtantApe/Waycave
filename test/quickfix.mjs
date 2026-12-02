@@ -3,8 +3,9 @@
 //   - stepping out of a gate shows a title and one chat line,
 //   - /gate clearview: a dry run changes nothing, applying clears every gate's zone and keeps the server's own light at 9
 //     or more, undo puts every block back; and a cave built new needs no clearing,
-//   - the mob guard stops hostile and unowned spawns and arrivals, and never removes or blocks pets, named mobs, other
-//     plugins' mobs, NPCs, armor stands or displays. Each rule has the same thing done outside the cave as its control.
+//   - the mob guard stops hostile and unowned spawns and arrivals, hostile mobs from commands and other plugins
+//     included, and never removes or blocks pets, named animals, other plugins' animals, MobSquad critters, NPCs,
+//     armor stands or displays. Each rule has the same thing done outside the cave as its control.
 // Needs WAYCAVE_TEST_BASE (made by test/prepare-small.mjs with a Vault jar), ./gradlew clean shadowJar hookJar, and
 // WAYCAVE_TEST_OLD_JAR (the Waycave 0.9.1 jar) with WAYCAVE_TEST_OLD_CONFIG (its config.yml).
 // Spawns come from the test hook, which asks the server to spawn with a given reason; one real spawner block is used too.
@@ -233,10 +234,19 @@ for (const [type, reason] of [['ZOMBIE', 'NATURAL'], ['ZOMBIE', 'SPAWNER_EGG'], 
   const m = await spawn(CAVE, type, reason, 'plain')
   check(`in the cave a ${reason} ${type.toLowerCase()} never appears`, m.where === 'gone', m.where)
 }
+// The cave is harm-free (D371): a hostile mob never appears, however it is made, unless a plugin chosen in
+// cave.hostile-mobs-from made it.
+for (const [what, type, reason, flag] of [
+  ['a named zombie from an egg', 'ZOMBIE', 'SPAWNER_EGG', 'named'], ['another plugin\'s zombie', 'ZOMBIE', 'CUSTOM', 'plugin'],
+  ['a zombie from a command', 'ZOMBIE', 'COMMAND', 'plain'], ['a creeper another plugin spawns', 'CREEPER', 'CUSTOM', 'plain']]) {
+  const m = await spawn(CAVE, type, reason, flag)
+  check(`in the cave ${what} never appears`, m.where === 'gone', m.where)
+}
 const kept = []
 for (const [what, type, reason, flag] of [
-  ['a tamed wolf bred', 'WOLF', 'BREEDING', 'tame'], ['a named mob from an egg', 'ZOMBIE', 'SPAWNER_EGG', 'named'],
-  ['another plugin\'s companion', 'ZOMBIE', 'CUSTOM', 'plugin'], ['another plugin\'s marked mob by egg', 'PIG', 'SPAWNER_EGG', 'plugin'],
+  ['a tamed wolf bred', 'WOLF', 'BREEDING', 'tame'], ['a named mob from an egg', 'PIG', 'SPAWNER_EGG', 'named'],
+  ['another plugin\'s companion', 'FOX', 'CUSTOM', 'plugin'], ['another plugin\'s marked mob by egg', 'PIG', 'SPAWNER_EGG', 'plugin'],
+  ['a MobSquad critter (a chosen plugin)', 'ZOMBIE', 'CUSTOM', 'critter'],
   ['an NPC', 'VILLAGER', 'SPAWNER_EGG', 'npc'], ['a mob another plugin spawns', 'ALLAY', 'CUSTOM', 'plain'],
   ['a mob spawned a way Waycave doesn\'t know', 'COW', 'DEFAULT', 'plain'], ['an armor stand', 'ARMOR_STAND', 'DEFAULT', 'plain'],
   ['an armor stand placed with an egg', 'ARMOR_STAND', 'SPAWNER_EGG', 'plain'], ['a text display', 'TEXT_DISPLAY', 'CUSTOM', 'plain'],
@@ -265,7 +275,8 @@ await s.ask('execute in waycave run forceload add 0 -6', 800)
 for (const [what, type, flag, comes] of [
   ['a hostile mob', 'ZOMBIE', 'plain', false], ['a stray animal', 'SHEEP', 'plain', false],
   ['someone\'s tamed wolf (turned back)', 'WOLF', 'tame', false], ['a named animal (turned back)', 'COW', 'named', false],
-  ['another plugin\'s mob', 'ZOMBIE', 'plugin', true], ['an armor stand', 'ARMOR_STAND', 'plain', true],
+  ['another plugin\'s animal', 'FOX', 'plugin', true], ['another plugin\'s zombie', 'ZOMBIE', 'plugin', false],
+  ['an armor stand', 'ARMOR_STAND', 'plain', true],
   ['a text display', 'TEXT_DISPLAY', 'plain', true]]) {
   const m = await spawn(MEADOW, type, 'CUSTOM', flag)
   await s.ask(`execute in waycave run tp ${m.id} 0.5 66 -6.5`, 900)
