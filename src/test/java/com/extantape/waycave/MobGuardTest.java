@@ -10,7 +10,16 @@ import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 
 class MobGuardTest {
     static final Facts HOSTILE = new Facts(true, false, false, false), STRAY = new Facts(false, false, false, false),
-        PET = new Facts(false, true, false, false), NAMED = new Facts(false, false, true, false), PLUGINS = new Facts(true, false, false, true);
+        PET = new Facts(false, true, false, false), NAMED = new Facts(false, false, true, false), PLUGINS = new Facts(false, false, false, true),
+        PLUGINS_HOSTILE = new Facts(true, false, false, true), NAMED_HOSTILE = new Facts(true, false, true, false),
+        CRITTER = new Facts(true, true, true, true, true), NPC = new Facts(true, false, true, true, true);
+
+    /** Every way of spawning the server has, plus one it might add later. */
+    static List<String> everyReason() {
+        List<String> all = new java.util.ArrayList<>(java.util.Arrays.stream(SpawnReason.values()).map(Enum::name).toList());
+        all.add("SOMETHING_NEW");
+        return all;
+    }
 
     @Test
     void naturalEggSpawnerAndBreedingSpawnsOfHostileOrUnownedMobsAreStopped() {
@@ -38,10 +47,45 @@ class MobGuardTest {
     }
 
     @Test
-    void anyOtherWayOfSpawningIsLeftAloneAndLogged() {
+    void anyOtherWayOfSpawningAPeacefulMobIsLeftAloneAndLogged() {
         for (String reason : List.of("CUSTOM", "COMMAND", "DEFAULT", "SHOULDER_ENTITY", "BUCKET", "CURED", "SOMETHING_NEW")) {
-            assertEquals(Verdict.LEAVE, MobGuard.spawn(reason, HOSTILE), reason);
+            assertEquals(Verdict.LEAVE, MobGuard.spawn(reason, STRAY), reason);
         }
+    }
+
+    /** D371, D381: never a hostile mob in the cave, whether a command, another plugin or anything else makes it. */
+    @Test
+    void aHostileMobIsStoppedHoweverItIsMadeNamedOrNot() {
+        for (String reason : everyReason()) {
+            for (Facts hostile : List.of(HOSTILE, PLUGINS_HOSTILE, NAMED_HOSTILE, new Facts(true, true, true, true))) {
+                assertEquals(Verdict.BLOCK, MobGuard.spawn(reason, hostile), reason + " " + hostile);
+            }
+        }
+    }
+
+    /** The only hostile mobs let in are the server's chosen ones: MobSquad's critters and NPCs, by default. */
+    @Test
+    void chosenHostileMobsAreLetIn() {
+        for (String reason : everyReason()) {
+            assertNotEquals(Verdict.BLOCK, MobGuard.spawn(reason, CRITTER), reason);
+            assertNotEquals(Verdict.BLOCK, MobGuard.spawn(reason, NPC), reason);
+        }
+        assertEquals(Verdict.LEAVE, MobGuard.arrival(CRITTER));
+        assertEquals(Verdict.LEAVE, MobGuard.arrival(NPC));
+    }
+
+    @Test
+    void hostileMobsSentInFromAnotherWorldAreTurnedBackWhoeverSentThem() {
+        for (Facts hostile : List.of(HOSTILE, PLUGINS_HOSTILE, NAMED_HOSTILE)) assertEquals(Verdict.BLOCK, MobGuard.arrival(hostile), hostile.toString());
+    }
+
+    /** The default config names MobSquad and Citizens, and an older config without the line gets the same. */
+    @Test
+    void theDefaultChosenPluginsAreMobSquadAndCitizens() throws java.io.IOException {
+        var config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+            java.nio.file.Files.newBufferedReader(java.nio.file.Path.of("src/main/resources/config.yml")));
+        assertEquals(List.of("mobsquad", "citizens"), config.getStringList("cave.hostile-mobs-from"));
+        assertTrue(config.getBoolean("cave.harm-free"));
     }
 
     /** A typo in the list would silently let that kind of spawn through. */
@@ -53,7 +97,7 @@ class MobGuardTest {
 
     @Test
     void arrivalsAreTurnedBackUnlessTheyBelongToAnotherPlugin() {
-        for (Facts f : List.of(HOSTILE, STRAY, PET, NAMED)) assertEquals(Verdict.BLOCK, MobGuard.arrival(f), f.toString());
+        for (Facts f : List.of(HOSTILE, STRAY, PET, NAMED, PLUGINS_HOSTILE)) assertEquals(Verdict.BLOCK, MobGuard.arrival(f), f.toString());
         assertEquals(Verdict.LEAVE, MobGuard.arrival(PLUGINS));
     }
 
