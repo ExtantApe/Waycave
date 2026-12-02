@@ -165,7 +165,9 @@ public record Palette(String id, String label,
         if (!(all instanceof Map<?, ?> map)) { problems.add("palettes.yml has no palettes: section"); return out; }
         for (Map.Entry<?, ?> e : map.entrySet()) {
             String id = String.valueOf(e.getKey());
-            if (!id.matches("[a-z0-9_]{1,24}")) { problems.add(id + ": ids are lowercase letters, digits and _"); continue; }
+            // A hyphen joins words (warpglow-full) but never starts an id, so /cavepreview build never mistakes one for a
+            // negative seed.
+            if (!id.matches("[a-z0-9_][a-z0-9_-]{0,23}")) { problems.add(id + ": ids are lowercase letters, digits, _ and - (not first), up to 24"); continue; }
             if (!(e.getValue() instanceof Map<?, ?> body)) { problems.add(id + ": not a section"); continue; }
             Palette p;
             try { p = read(id, (Map<String, Object>) body); } catch (RuntimeException ex) { problems.add(id + ": " + ex.getMessage()); continue; }

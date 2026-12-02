@@ -261,8 +261,8 @@ try {
     const at0 = log.length
     send('cavepreview palettes'); await sleep(2000)
     const listed = log.slice(at0).join(' ')
-    const extra = ['warpglow', 'palebloom'].filter(id => new RegExp(`\\b${id}: `).test(listed))
-    check('the looks file loads both round 8 looks, none refused', extra.length === 2 && !/Palette refused/.test(listed), extra.join(', '))
+    const extra = ['warpglow', 'palebloom', 'warpglow-full', 'palebloom-full'].filter(id => new RegExp(`\\b${id}: `).test(listed))
+    check('the looks file loads all four round 8 looks, none refused', extra.length === 4 && !/Palette refused/.test(listed), extra.join(', '))
     for (const look of extra) for (const seed of LOOK_SEEDS) {
       const start = log.length
       send(`cavepreview build ${seed} ${look}`)

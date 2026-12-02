@@ -2,6 +2,20 @@
 
 ## 0.10.0 (not released)
 
+- **Four round 8 looks: Warpglow and Palebloom as picked, and a full-curtain copy of each** (owner, 2026-12-01: "two
+  OG and two thickened, jic"; the ones not needed go in a later round). `warpglow-full` ("Warpglow, full curtains") and
+  `palebloom-full` ("Palebloom, full curtains") are their originals with `hang-cover` 0.5 instead of 0.18 and 0.14,
+  with the same three gates, in `palettes.yml`, `palettes-v8-plugin.yml` and `concepts-v8.yml`; a test holds them to
+  that. Palette ids may now join words with a hyphen, but never start with one, so `/cavepreview build` can't mistake an
+  id for a negative seed. The curtain test now passes for every look: a look under 0.3 cover needs a strand count
+  scaled to its cover (cubic, never under 8) instead of 150, and the unevenness and neighbour checks are unchanged. To
+  meet them, a sparse look's strands use a length ramp narrowed in step with its cover, and the short droops under caps
+  and crowns run mostly 1 to 3 with an occasional one up to 7 (they were an even 1 to 3 or 1 to 4). Looks at 0.5 cover
+  and over, Waywillow and Waymaple included, build block for block as before. `eachPaletteShowsItsColorBalance`, which
+  had skipped every look since all four had a `garden:`, checks Waywillow and Waymaple again (both within their aims);
+  it still can't check the round 8 looks, because the census files their warped, cherry and new plant blocks as other,
+  and it now fails if that ever stops being true. Tested: 178 unit tests, 0 failing, 1 skipped (the same skip as before; it was 175 with 1 failing). Not tested: the bot suite, and how the longer
+  droops and thicker curtains look in a game client.
 - **Waymaple glows like Waywillow again, and its curtains stay uneven.** Over 16 seeds, round 8 had dropped Waymaple's
   visible glow from about 38 to 31 per thousand (Waywillow stayed at 37). Two causes: round 8 changes which layout
   passes its checks for a seed, and Waymaple's glow leaned on how many mushroom groves a layout fits (9 to 45); and the
@@ -15,8 +29,8 @@
   On this branch, with Warpglow and Palebloom: 175 tests, 174 passing. `hangingGrowthFallsInUnevenCurtains` fails for
   both round 8 looks, hidden until now because the loop stopped at Waymaple: they hang 8 to 52 strands on the art
   seeds against the test's floor of 150 (their `hang-cover` is 0.18 and 0.14, against 0.55 and 0.5), and Warpglow's
-  seed 42 lengths are too even (sd/mean 0.28 against 0.4). The ragged cut doesn't change either look. Still open:
-  thicker curtains on the two looks, or a rule for how the art test treats sparse looks.
+  seed 42 lengths are too even (sd/mean 0.28 against 0.4). The ragged cut doesn't change either look. Both are
+  settled in the entry above.
 - **Two round 8 looks ship with the preview, Warpglow and Palebloom** (named Wartwood A and Amberhive B while they were concepts; Wartwood B and Amberhive A were dropped on the owner's choice, 2026-12-01) from a `palettes.yml` in the
   plugin's folder, with their `sig:`, `garden:` and `gates:` settings, through the new `PaletteStyle`. The looks are
   in `src/test/resources/palettes-v8-plugin.yml`, which the owner's preview launcher copies in. Their colors and light

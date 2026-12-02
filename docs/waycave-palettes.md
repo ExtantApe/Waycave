@@ -7,9 +7,12 @@ note only. Nothing below the "Choosing a palette" heading is built.
 
 A palette is a named look in `plugins/Waycave/palettes.yml`: rock layers, floor and carpets, plants where people walk
 and overgrowth where they can't, hanging curtains, light set in hollows and cracks, shelf growths and groves, the water,
-the signature feature, the color balance it aims for, and the ambient particles and sounds. Two ship with Waycave,
-Waywillow (cool, lush) and Waymaple (warm canyon). A server adds its own by adding a section; the comments at the top of
-the file explain every key.
+the signature feature, the color balance it aims for, and the ambient particles and sounds. Six ship with Waycave:
+Waywillow (cool, lush), Waymaple (warm canyon), the round 8 looks Warpglow and Palebloom with their sparse curtains as
+picked, and `warpglow-full` and `palebloom-full`, the same two with thicker curtains (`hang-cover` 0.5). The owner asked
+for both versions of each (2026-12-01) and will drop the ones not needed later. A server adds its own by adding a
+section; the comments at the top of the file explain every key. An id is lowercase letters, digits, `_` and `-`, up to
+24 characters, and doesn't start with `-`.
 
 Every block must be on Waycave's safe list (`Palette.SAFE_SOLID`, `SAFE_LIP`, `SAFE_DECOR`, with particles and sounds on
 their own lists). Nothing that falls, burns, flows, hurts, spawns, opens a menu, teleports or is worth taking. A palette

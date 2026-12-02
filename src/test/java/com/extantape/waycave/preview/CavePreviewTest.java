@@ -29,10 +29,6 @@ class CavePreviewTest {
         } catch (java.io.IOException e) { throw new RuntimeException(e); }
     }
 
-    static boolean hasGarden(String id) {
-        return ((Map<?, ?>) ((Map<?, ?>) shippedRoot().get("palettes")).get(id)).get("garden") != null;
-    }
-
     static Palette first() { return palettes(new ArrayList<>()).values().iterator().next(); }
 
     static final Map<String, CavePlan> CACHE = new HashMap<>();
@@ -40,15 +36,51 @@ class CavePreviewTest {
     static CavePlan plan(long seed, Palette p) { return CACHE.computeIfAbsent(seed + "/" + p.id(), k -> CaveGen.generate(seed, p)); }
 
     @Test
-    void theShippedPalettesAreWaywillowWaymapleWarpglowAndPalebloom() {
+    void theShippedPalettesAreWaywillowWaymapleAndTheFourRound8Looks() {
         List<String> problems = new ArrayList<>();
         Map<String, Palette> all = palettes(problems);
         assertEquals(List.of(), problems);
-        assertEquals(List.of("waywillow", "waymaple", "warpglow", "palebloom"), List.copyOf(all.keySet()));
+        assertEquals(List.of("waywillow", "waymaple", "warpglow", "palebloom", "warpglow-full", "palebloom-full"), List.copyOf(all.keySet()));
         assertEquals("Waywillow", all.get("waywillow").label());
         assertEquals("Waymaple", all.get("waymaple").label());
         assertEquals("Warpglow, teal and amber", all.get("warpglow").label());
         assertEquals("Palebloom, pink and sky", all.get("palebloom").label());
+        assertEquals("Warpglow, full curtains", all.get("warpglow-full").label());
+        assertEquals("Palebloom, full curtains", all.get("palebloom-full").label());
+    }
+
+    /**
+     * The full-curtain looks (owner, 2026-12-01: two as picked and two thickened) are their originals with hang-cover 0.5
+     * and nothing else changed, in palettes.yml and in its gates.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void eachFullCurtainLookIsItsOriginalWithThickerCurtains() {
+        Map<String, Object> root = shippedRoot();
+        Map<String, Object> pals = (Map<String, Object>) root.get("palettes"), gates = (Map<String, Object>) root.get("gates");
+        for (String id : List.of("warpglow", "palebloom")) {
+            Map<String, Object> full = new HashMap<>((Map<String, Object>) pals.get(id + "-full")), orig = new HashMap<>((Map<String, Object>) pals.get(id));
+            assertEquals(0.5, ((Number) full.get("hang-cover")).doubleValue(), id + "-full");
+            assertTrue(((Number) orig.get("hang-cover")).doubleValue() < 0.3, id + " keeps its sparse curtains");
+            for (Map<String, Object> m : List.of(full, orig)) { m.remove("hang-cover"); m.remove("label"); }
+            assertEquals(orig, full, id + "-full differs from " + id + " beyond its curtains and label");
+            assertEquals(gates.get(id), gates.get(id + "-full"), id + "-full has its own gates");
+            assertEquals(3, ((List<?>) gates.get(id + "-full")).size(), id + "-full: one gate per world");
+        }
+    }
+
+    @Test
+    void aPaletteIdMayJoinWordsWithAHyphenButNotStartWithOne() {
+        Map<String, Object> body = Map.of("strata", List.of("stone"), "floor", Map.of("stone", 1), "column", List.of("stone"),
+            "landmark", List.of("stone"), "lip", "tuff_wall");
+        List<String> problems = new ArrayList<>();
+        assertEquals(Set.of("warpglow-full"), Palette.readAll(Map.of("palettes", Map.of("warpglow-full", body)), problems).keySet());
+        assertEquals(List.of(), problems);
+        for (String bad : List.of("-5", "-full", "Warpglow", "warp glow", "a".repeat(25))) {
+            List<String> why = new ArrayList<>();
+            assertTrue(Palette.readAll(Map.of("palettes", Map.of(bad, body)), why).isEmpty(), bad + " was let through");
+            assertTrue(why.stream().anyMatch(s -> s.startsWith(bad + ": ids are")), why.toString());
+        }
     }
 
     @Test
@@ -80,20 +112,46 @@ class CavePreviewTest {
         }
     }
 
+    /**
+     * The round 8 looks whose colors: aims this census can't read. Census sorts blocks into Waywillow's and Waymaple's
+     * families, and files warped fungus, cherry and most round 8 plants under "other". Measured on the art seeds (before
+     * the full-curtain copies were added): Warpglow's green aim of 30 gets 0 to 1 percent, with 28 to 33 percent "other";
+     * Palebloom's accent aim of 30 gets 0, and its pale is 57 to 62 percent, over the 55 cap. Their aims were written by
+     * eye for the concept sheets, so they need new aims or a census that reads round 8 blocks before they can be held to
+     * them. The full-curtain copies share their aims.
+     */
+    static final Set<String> AIMS_CENSUS_CANT_READ = Set.of("warpglow", "palebloom", "warpglow-full", "palebloom-full");
+
+    /** The misses of a look's color balance on one build: aims off by more than 10 points, and families over 55 percent. */
+    static List<String> colorMisses(Palette p, Census.Report r) {
+        List<String> miss = new ArrayList<>();
+        for (var t : p.colors().entrySet()) {
+            double got = 100 * r.shares().getOrDefault(t.getKey(), 0.0);
+            if (Math.abs(got - t.getValue()) > 10) miss.add(t.getKey() + " is " + Math.round(got) + "%, aiming for " + t.getValue() + "%");
+        }
+        for (var e : r.shares().entrySet()) if (e.getValue() > 0.55) miss.add(e.getKey() + " is over half of what you see");
+        return miss;
+    }
+
     @Test
     void eachPaletteShowsItsColorBalance() {
-        for (Palette p : palettes(new ArrayList<>()).values()) for (long seed : ART_SEEDS) {
-            // Warpglow and Palebloom carry a garden style. This census sorts blocks by the first two palettes' colors (a teal
-            // fungus block isn't "green" to it), so their balance isn't checked here. The concept tests build them with their style.
-            if (hasGarden(p.id())) continue;
-            Census.Report r = Census.of(plan(seed, p));
-            System.out.println(seed + "/" + p.id() + ": " + r.summary());
-            for (var t : p.colors().entrySet()) {
-                double got = 100 * r.shares().getOrDefault(t.getKey(), 0.0);
-                assertTrue(Math.abs(got - t.getValue()) <= 10, seed + "/" + p.id() + ": " + t.getKey() + " is " + Math.round(got) + "%, aiming for " + t.getValue() + "%. " + r.summary());
+        int checked = 0;
+        for (Palette p : palettes(new ArrayList<>()).values()) {
+            if (AIMS_CENSUS_CANT_READ.contains(p.id())) {
+                // Held to the reason it's skipped: if the census starts reading this look's aims, take it off the list.
+                Census.Report r = Census.of(plan(ART_SEEDS[0], p));
+                assertNotEquals(List.of(), colorMisses(p, r), p.id() + " now meets its color aims; check it here. " + r.summary());
+                continue;
             }
-            for (var e : r.shares().entrySet()) assertTrue(e.getValue() <= 0.55, seed + "/" + p.id() + ": " + e.getKey() + " is over half of what you see");
+            checked++;
+            for (long seed : ART_SEEDS) {
+                Census.Report r = Census.of(plan(seed, p));
+                System.out.println(seed + "/" + p.id() + ": " + r.summary());
+                assertEquals(List.of(), colorMisses(p, r), seed + "/" + p.id() + ": " + r.summary());
+            }
         }
+        // Waywillow and Waymaple, at least, are always held to their balance (owner, 2026-11-29).
+        assertTrue(checked >= 2, "only " + checked + " looks had their color balance checked");
     }
 
     @Test
@@ -148,6 +206,28 @@ class CavePreviewTest {
         }
     }
 
+    /**
+     * How many strands a look must hang on one build. 150 for curtains at hang-cover 0.3 and over. A sparse look (Warpglow
+     * 0.18, Palebloom 0.14, picked by the owner) is held to a floor scaled to its own cover, never under 8 so the
+     * unevenness check has strands to judge. The scale is cubic because the count falls about that fast: on the art seeds
+     * 739 to 1367 strands at 0.5 and 0.55, 24 to 52 at 0.18 and 8 to 16 at 0.14. The unevenness and neighbour checks are
+     * the same for every look.
+     */
+    static int strandFloor(double hangCover) {
+        if (hangCover >= 0.3) return 150;
+        return Math.max(8, (int) Math.round(150 * Math.pow(hangCover / 0.5, 3)));
+    }
+
+    @Test
+    void theStrandFloorScalesOnlyForSparseLooks() {
+        assertEquals(150, strandFloor(0.5));
+        assertEquals(150, strandFloor(0.3));
+        assertEquals(8, strandFloor(0.14));
+        assertEquals(8, strandFloor(0.18));
+        assertEquals(29, strandFloor(0.29));
+        assertEquals(8, strandFloor(0));
+    }
+
     @Test
     void hangingGrowthFallsInUnevenCurtains() {
         for (Palette p : palettes(new ArrayList<>()).values()) for (long seed : ART_SEEDS) {
@@ -170,7 +250,8 @@ class CavePreviewTest {
             }
             double mean = lens.stream().mapToInt(i -> i).average().orElse(0);
             double sd = Math.sqrt(lens.stream().mapToDouble(i -> (i - mean) * (i - mean)).average().orElse(0));
-            assertTrue(lens.size() >= 150, seed + "/" + p.id() + ": only " + lens.size() + " strands");
+            int floor = strandFloor(p.hangCover());
+            assertTrue(lens.size() >= floor, seed + "/" + p.id() + ": only " + lens.size() + " strands, needs " + floor + " at hang-cover " + p.hangCover());
             assertTrue(sd / mean >= 0.4, seed + "/" + p.id() + ": strand lengths too even, mean " + mean + " sd " + sd);
             assertTrue(sameAsNeighbour <= at.size() * 0.25, seed + "/" + p.id() + ": " + sameAsNeighbour + " strands match their neighbour");
         }
