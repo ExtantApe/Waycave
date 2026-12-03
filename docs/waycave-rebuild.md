@@ -54,8 +54,10 @@ Plain Java with no server calls, in `com.extantape.waycave.rebuild`:
 
 In the plugin:
 
-- `/gate rebuild [status|dry [seed] [look]|apply|undo]`, node `waycave.admin.rebuild`. `waycave.admin` doesn't cover
+- `/gate rebuild [status|dry [seed] [look]|apply|undo|switch <look>]`, node `waycave.admin.rebuild`. `waycave.admin` doesn't cover
   it: the node has to be given on its own. The console can always run it.
+  - **switch** `<look>` changes the look of a rebuilt cave: undo, a dry run of the same seed in the new look, then apply.
+    A refusal at any step stops it and names the step. Between the undo and the apply the old cave stands.
   - **dry** lays the cave out with the preview's own generator, seals the passage, finds every gate a place, stands
     the new cave so its spawn is where the old spawn is, checks the box, reads it and works out the backup's size. It
     changes no block and no file. Any block in the box holding contents (a chest, a sign, a barrel) stops it, named

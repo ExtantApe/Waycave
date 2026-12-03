@@ -279,4 +279,27 @@ class CaveRebuildTest {
             Files.deleteIfExists(dir);
         }
     }
+
+    @Test
+    void switchNeedsARebuiltCaveAndAShippedDifferentLook() {
+        assertTrue(CaveRebuild.switchRefusals("warpglow", "palebloom", false).isEmpty());
+        assertFalse(CaveRebuild.switchRefusals(null, "palebloom", false).isEmpty(), "no rebuilt cave: nothing to switch");
+        assertFalse(CaveRebuild.switchRefusals("warpglow", "warpglow", false).isEmpty(), "same look");
+        assertFalse(CaveRebuild.switchRefusals("warpglow", "nonsense", false).isEmpty(), "unknown look");
+        assertFalse(CaveRebuild.switchRefusals("warpglow", null, false).isEmpty(), "no look named");
+        assertFalse(CaveRebuild.switchRefusals("warpglow", "palebloom", true).isEmpty(), "a cut-short rebuild must be undone first");
+    }
+
+    @Test
+    void aStoppedSwitchSaysWhichStepAndWhatStands() {
+        var no = CaveRebuild.Outcome.no(List.of("Somebody is in the cave."));
+        var out = CaveRebuild.chainStopped("The undo", no, null, "the warpglow cave still stands");
+        assertFalse(out.ok());
+        assertTrue(out.lines().get(0).contains("The undo") && out.lines().get(0).contains("still stands"));
+        assertTrue(out.lines().contains("Somebody is in the cave."));
+        assertFalse(out.lines().contains("Nothing changed."), "the undo step's own line would be wrong for a chain");
+        var err = CaveRebuild.chainStopped("The build in palebloom", null, new IllegalStateException("x"), "the old cave stands");
+        assertFalse(err.ok());
+        assertTrue(err.lines().stream().anyMatch(l -> l.contains("IllegalStateException")));
+    }
 }
