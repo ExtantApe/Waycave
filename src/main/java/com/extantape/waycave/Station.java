@@ -39,7 +39,8 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 /** The cave's gates: which world group each world is in, its chambers, and generating linked pairs. */
 final class Station implements Listener {
     record Platform(String group, int number, String label, List<BlockData> theme, List<Gate> gates, String design, boolean worldBlocks, long seed) {}
-    private record Slot(String world, int x, Integer y, int z, BlockFace facing) {}
+    /** exact: a rebuilt cave's checked place, used as it is with no search for floor nearby. */
+    private record Slot(String world, int x, Integer y, int z, BlockFace facing, boolean exact) {}
 
     static final String UNGROUPED = "Other";
 
@@ -140,7 +141,7 @@ final class Station implements Listener {
     }
 
     /** Each group's worlds on the station, in order, including dead gates, leaving out gates an admin removed. */
-    private Map<String, List<String>> lineup() {
+    Map<String, List<String>> lineup() {
         Map<String, List<String>> byGroup = new LinkedHashMap<>();
         for (String world : liveWorlds()) {
             boolean removedByAdmin = plugin.store().generated(world) && plugin.store().get("station-" + world) == null;
@@ -193,6 +194,7 @@ final class Station implements Listener {
      * has no event for a group change and a world can also go away with nothing announcing it.
      */
     void sync(boolean retry) {
+        if (plugin.rebuild() != null && plugin.rebuild().busy()) return; // the rebuild calls generate itself when it's done
         if (generating) {
             syncAgain = true;
             return;
@@ -315,6 +317,8 @@ final class Station implements Listener {
 
     /** The middle of the start chamber, which is where the monument and the Trails board stand. */
     int[] center(World station) {
+        com.extantape.waycave.rebuild.Seeded.Cave seeded = plugin.cave().seeded();
+        if (seeded != null) return new int[] {(int) Math.floor(seeded.spawn()[0]), (int) Math.floor(seeded.spawn()[2])};
         return new int[] {plugin.cave().originX(), plugin.cave().originZ()};
     }
 
@@ -328,7 +332,7 @@ final class Station implements Listener {
         return sizes;
     }
 
-    private static BlockFace faceOf(char facing) {
+    static BlockFace faceOf(char facing) {
         return switch (facing) {
             case 'N' -> BlockFace.NORTH;
             case 'S' -> BlockFace.SOUTH;
@@ -346,6 +350,17 @@ final class Station implements Listener {
         List<Slot> slots = new ArrayList<>();
         overflow.clear();
         if (!cave.exists()) return slots;
+        if (cave.seeded() != null) {
+            // A rebuilt cave: each gate stands on the place the rebuild checked for it. A world added since has none.
+            for (var entry : lineup().entrySet()) {
+                for (String world : entry.getValue()) {
+                    com.extantape.waycave.rebuild.Seeded.Place p = cave.seeded().places().get("station-" + world);
+                    if (p == null) overflow.add(world);
+                    else slots.add(new Slot(world, p.x(), p.y(), p.z(), faceOf(p.facing()), true));
+                }
+            }
+            return slots;
+        }
         for (var entry : lineup().entrySet()) {
             CaveLayout.Chamber chamber = cave.plan().ofGroup(entry.getKey());
             if (chamber == null) {
@@ -378,7 +393,7 @@ final class Station implements Listener {
                 CaveLayout.Socket socket = chosen.get(world);
                 if (socket == null) continue;
                 int[] at = cave.worldSpot(socket);
-                slots.add(new Slot(world, at[0], at[1], at[2], faceOf(socket.facing())));
+                slots.add(new Slot(world, at[0], at[1], at[2], faceOf(socket.facing()), false));
             }
         }
         return slots;
@@ -387,6 +402,8 @@ final class Station implements Listener {
     /** A short description of the cave, for /gate station. */
     String planName() {
         Cave cave = plugin.cave();
+        if (cave.interrupted()) return "a rebuild that was cut short (/gate rebuild undo puts the old cave back)";
+        if (cave.seeded() != null) return "rebuilt from seed " + cave.seeded().seed() + " in " + cave.seeded().look();
         return cave.exists() ? cave.plan().chambers().size() + " chambers and " + cave.plan().tunnels().size() + " tunnels" : "not planned yet";
     }
 
@@ -395,6 +412,16 @@ final class Station implements Listener {
         Settings s = plugin.settings();
         World station = Bukkit.getWorld(s.stationWorld);
         if (station == null || !plugin.cave().exists()) return;
+        com.extantape.waycave.rebuild.Seeded.Cave seeded = plugin.cave().seeded();
+        if (seeded != null) {
+            // Round the rebuilt box, measured from its centre (the spawn), with the same margin.
+            int[] c = center(station);
+            var b = seeded.box();
+            int far = Math.max(Math.max(Math.abs(b.x0() - c[0]), Math.abs(b.x1() - c[0])), Math.max(Math.abs(b.z0() - c[1]), Math.abs(b.z1() - c[1])));
+            station.getWorldBorder().setCenter(c[0] + 0.5, c[1] + 0.5);
+            station.getWorldBorder().setSize(Math.max(s.stationBorder, (far + 32) * 2));
+            return;
+        }
         int reach = 0;
         for (CaveLayout.Chamber c : plugin.cave().plan().chambers()) reach = Math.max(reach, Math.max(Math.abs(c.x()), Math.abs(c.z())) + c.radius());
         station.getWorldBorder().setSize(Math.max(s.stationBorder, (reach + 32) * 2));
@@ -441,6 +468,10 @@ final class Station implements Listener {
             if (station == null) problems.add("The cave's world isn't loaded: " + s.stationWorld);
             return CompletableFuture.completedFuture(problems);
         }
+        if (plugin.rebuild() != null && plugin.rebuild().busy() && !plugin.rebuild().placingGates()) {
+            problems.add("The cave is being rebuilt, so no gate moves until that's done.");
+            return CompletableFuture.completedFuture(problems);
+        }
         generating = true;
         if (force) {
             gaveUp.clear();
@@ -469,7 +500,9 @@ final class Station implements Listener {
             fitBorder();
             List<Slot> slots = layout(station);
             for (String world : overflow) {
-                problems.add("No place left in its chamber for " + world + "'s gate.");
+                problems.add(plugin.cave().seeded() != null
+                    ? "The rebuilt cave has no place for " + world + "'s gate, since the world came after the rebuild. Place it by hand with /gate move."
+                    : "No place left in its chamber for " + world + "'s gate.");
                 blockedSlots.add("station-" + world);
                 gaveUp.add(world);
             }
@@ -506,10 +539,23 @@ final class Station implements Listener {
             }
             return;
         }
-        List<CaveLayout.Socket> sockets = plugin.cave().plan().socketsOf(0);
-        if (sockets.isEmpty()) return;
-        int[] at = plugin.cave().worldSpot(sockets.getFirst());
-        BlockFace facing = faceOf(sockets.getFirst().facing());
+        int[] at;
+        BlockFace facing;
+        com.extantape.waycave.rebuild.Seeded.Cave seeded = plugin.cave().seeded();
+        if (seeded != null) {
+            com.extantape.waycave.rebuild.Seeded.Place p = seeded.places().get(Gate.WAYPORT_ID);
+            if (p == null) {
+                if (existing != null) plugin.store().remove(existing.id);
+                return;
+            }
+            at = new int[] {p.x(), p.y(), p.z()};
+            facing = faceOf(p.facing());
+        } else {
+            List<CaveLayout.Socket> sockets = plugin.cave().plan().socketsOf(0);
+            if (sockets.isEmpty()) return;
+            at = plugin.cave().worldSpot(sockets.getFirst());
+            facing = faceOf(sockets.getFirst().facing());
+        }
         if (existing == null) {
             plugin.store().put(new Gate(Gate.WAYPORT_ID, plugin.settings().stationWorld, at[0], at[1], at[2], facing, Gate.WAYPORT_DESTINATION));
         } else {
@@ -558,7 +604,8 @@ final class Station implements Listener {
             if (!placing.contains(id)) continue;
             Settings.Look look = lookOf(slot.world());
             int wanted = slot.y() != null ? slot.y() : s.stationY;
-            SafeSpots.Spot spot = plugin.safeSpots().nearLevel(station, slot.x(), wanted, slot.z(), slot.facing(), look, obstacles);
+            SafeSpots.Spot spot = slot.exact() ? new SafeSpots.Spot(slot.x(), wanted, slot.z())
+                : plugin.safeSpots().nearLevel(station, slot.x(), wanted, slot.z(), slot.facing(), look, obstacles);
             Gate gate = plugin.store().get(id);
             if (spot == null) {
                 problems.add("No safe floor for " + id + " near " + slot.x() + " " + wanted + " " + slot.z());

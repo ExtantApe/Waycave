@@ -92,10 +92,17 @@ final class GateStore {
         writeAtomically(file, y.saveToString());
     }
 
+    /**
+     * Writes a temp file, flushes it to disk, then moves it over the target in one step. cave.yml's rebuild journal goes
+     * through here, so a power cut can't leave a half-written file or one the disk never got.
+     */
     static void writeAtomically(File target, String text) throws IOException {
         Files.createDirectories(target.getParentFile().toPath());
         File temp = new File(target.getParentFile(), target.getName() + ".tmp");
-        Files.writeString(temp.toPath(), text, StandardCharsets.UTF_8);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
         Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 

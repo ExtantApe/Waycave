@@ -1,5 +1,60 @@
 # Changelog
 
+## Unreleased
+
+- **`/gate rebuild` swaps the cave for a seeded one, and back (K986, D358).** `dry` lays the new cave out with the
+  preview's generator, finds every gate a checked place, checks the box both caves cover and changes nothing. `apply`
+  needs a dry run from the last 15 minutes with nothing changed since, writes a backup of every block in the box plus
+  `gates.yml` and `cave.yml`, reads it back and checks it, and only then places blocks. It checks every block and every
+  gate's place after, and puts the backup back by itself if anything fails. `undo` checks each backup file's checksum,
+  puts every block back, compares them all, then restores both files. `status` says which cave stands. It needs
+  `waycave.admin.rebuild`, which `waycave.admin` doesn't cover. Nobody may be in the cave while blocks move: teleports
+  in are refused and anyone logging in or respawning there starts in another world, and the same holds while a cut-short
+  rebuild waits for undo. In a seeded cave, gates stand exactly on their places, trails are off, `/gate clearview`
+  refuses, and the Trails board stands in front of the spawn. A block that isn't the cave's in the box stops the dry run,
+  named, and so does any block holding contents (a chest, a sign), since the snapshot keeps block states only. The
+  journal in `cave.yml` (written with a flush to disk) stays until every block and gate has passed, so the cave stays
+  closed and undoable until then. With no other world to send them to, a player starting in the closed cave is kicked
+  with a message. The owner's open choices are `rebuild:` settings in `config.yml` with the design note's defaults (seed
+  20261129, Waywillow, no gate in the arch, passage sealed, board at the spawn, no monument or wall map, undo always).
+  Gate places now work for all 12 seed and look pairs tried with 31 gates at the largest shipped gate size, 3 by 5, in
+  three groupings (eight uneven groups, one group, 31 groups of one): each gate goes in only where it cuts no walk off. Details and the decision list are in `docs/waycave-rebuild.md`. **Tested:** unit tests (`./gradlew build`, counts in the PR) for the preflight refusals, the snapshot, gate places,
+  the box check, the settings, the permission, the undo window, the 15-minute dry-run expiry, a changed `gates.yml`
+  or `cave.yml`, a changed block in the box, blocks with contents, the journal in `cave.yml` (written before blocks
+  move, kept until the gates pass, read back after a restart, refusing a second rebuild and the cave build), and the
+  closed-cave rule the join, respawn and teleport guards share. The bot suite `test/rebuild.mjs` runs on a small
+  made-up server: dry run changes no block or file, refusals for no dry run, a bad look, a foreign block, a chest in the
+  box and a player inside, apply builds and every gate stands at its place, a changed backup makes undo refuse and
+  change nothing, undo puts back the marker block, 111 sampled blocks, `cave.yml` and every gate. The bot suite
+  `test/rebuild-fail.mjs` makes steps fail on purpose through test faults that only the test-only hook plugin can turn
+  on (see the design note): a failed block check puts the old cave back by itself and it opens again, a throw while
+  placing stops once and puts it back, a put-back that fails partway and an undo that fails partway both leave the cave
+  closed (a teleport in is refused) until an undo passes, and a server stopped partway through apply comes back closed,
+  isn't built over, and undo restores it (123 sampled blocks, both files, every gate). `rebuild.mjs` runs with the
+  fault property set and no hook plugin, and passes with no fault fired. Both suites pass on 26.1.2, 26.2 and 26.3
+  (42/42 and 47/47 on each). The test hook now only soft-depends on Vault, which the small test server doesn't have.
+  **Not tested:** the live group sizes in a real game client, a bot walking through a gate in the rebuilt cave (bots
+  can't walk on 26.2 and 26.3, and walking isn't part of these suites), the join and respawn guards as wired (the
+  teleport guard is bot-tested, the rule all three share is unit-tested), and the kick with no other world.
+- **Rebuild: fixes from the safety and QA reviews (K986).** Undo now writes the journal into `cave.yml` before its first
+  block and the old `cave.yml`, written last, clears it, so a stop mid-undo, even between the two files, leaves the
+  cave closed and a second undo finishes. Before any block moves, undo keeps today's `gates.yml` and `cave.yml` as
+  `.pre-undo` copies in the backup folder (read back and checked, never overwritten by a later undo) and says how many
+  gates it will drop. Apply reads its copied files back from disk and flushes the backup folder, and refuses if the
+  cave's world changed since the dry run. Placing stops for the tick after 25 ms (40,000 blocks stays the cap). A step
+  that throws where no code expected it still answers and, if blocks had moved, keeps the cave closed for undo. The
+  cave is closed while `cave.yml` can't be read. The dry run refuses on entities the backup would lose (pets, leashed
+  or named mobs, mobs that never despawn, item frames, paintings, armor stands, boats, minecarts), named. Anyone who
+  logs in, arrives from another world or steps back out of a fargate onto a spot in the cave that isn't safe to stand
+  on goes to the cave spawn. The closed cave sends people to their own respawn point or the main world, never some
+  other world, and the log counts kicks without naming anyone. The guards run at the highest priority. A failed file
+  write removes its own `.tmp`. **Tested:** unit tests for undo's journal across a restart, an unreadable `cave.yml`,
+  the entity rule and refusal, the gate drop count, unsafe arrivals and where the closed cave sends people; bot tests
+  for an armor stand in the box, a teleport from the lobby into rock in the rebuilt cave, and a server stopped
+  mid-undo (comes back closed, teleport refused, `.pre-undo` copies present, a second undo restores it). **Not
+  tested:** the 25 ms budget under real load (the rehearsal measures tick times), the fargate return check (needs a
+  second server), a step throwing outside the fault points, and the folder flush beyond not throwing.
+
 ## 0.10.0 (2026-12-02)
 
 - **Four round 8 looks: Warpglow and Palebloom as picked, and a full-curtain copy of each** (owner, 2026-12-01: "two

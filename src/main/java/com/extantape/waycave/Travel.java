@@ -235,8 +235,10 @@ final class Travel implements Listener {
         boolean there = gate != null && gate.world.equals(cave.getName()) && !gate.leavesServer();
         boolean canUse = there && plugin.canEnter(player, gate);
         Location front = canUse ? frontOf(gate, cave) : null;
-        boolean safe = front != null && SafeSpots.safeToStand(front) && plugin.cave().exists()
-            && plugin.cave().shape().walkable(front.getBlockX() - plugin.cave().originX(), front.getBlockZ() - plugin.cave().originZ());
+        // In a rebuilt cave every gate's front was checked walkable by the rebuild; the old shape no longer applies.
+        boolean safe = front != null && SafeSpots.safeToStand(front) && plugin.cave().exists() && !plugin.cave().interrupted()
+            && (plugin.cave().seeded() != null
+                || plugin.cave().shape().walkable(front.getBlockX() - plugin.cave().originX(), front.getBlockZ() - plugin.cave().originZ()));
         boolean last = CaveArrival.choose(plugin.data().lastTrail(player.getUniqueId()) != null, there, canUse, safe) == CaveArrival.Spot.LAST_TRAIL;
         if (last) return front;
         return plugin.cave().exists() ? plugin.cave().spawn(cave) : plugin.spawnOf(cave);
@@ -454,8 +456,15 @@ final class Travel implements Listener {
         if (back != null && back.getWorld().equals(player.getWorld())) {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!player.isOnline()) return;
-                plugin.arrivalNotice().expect(player, back.getWorld().getName()); // stepping back out of the fargate
-                player.teleportAsync(back).thenAccept(moved -> {
+                // The spot was stored before they left. If the cave was rebuilt since, it may be inside rock now.
+                Location to = back;
+                if (!SafeSpots.safeToStand(to)) {
+                    if (!to.getWorld().getName().equals(plugin.settings().stationWorld)) return; // stay where the server put them
+                    to = plugin.cave().spawn(to.getWorld());
+                }
+                Location dest = to;
+                plugin.arrivalNotice().expect(player, dest.getWorld().getName()); // stepping back out of the fargate
+                player.teleportAsync(dest).thenAccept(moved -> {
                     if (moved) plugin.arrivalNotice().check(player);
                 });
             });

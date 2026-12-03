@@ -52,9 +52,21 @@ public final class WaycavePlugin extends JavaPlugin {
     private BuyMenu buyMenu;
     private ArrivalNotice arrivalNotice;
     private ClearView clearView;
+    private CaveRebuild rebuild;
     private final java.util.Set<java.util.UUID> buying = new java.util.HashSet<>();
 
     Cave cave() { return cave; }
+    /** The cave rebuild, or null before it starts (other parts ask whether it's busy). */
+    CaveRebuild rebuild() { return rebuild; }
+    boolean storeReadable() { return storeReadable; }
+
+    /** Reads gates.yml again after a rebuild undo put the old file back, and redraws. Returns whether it read cleanly. */
+    boolean reloadStore() {
+        loadStore();
+        if (storeReadable) afterGateChange();
+        return storeReadable;
+    }
+    com.extantape.waycave.preview.CavePreview preview() { return preview; }
     ArrivalNotice arrivalNotice() { return arrivalNotice; }
     ClearView clearView() { return clearView; }
     Trails trails() { return trails; }
@@ -98,6 +110,8 @@ public final class WaycavePlugin extends JavaPlugin {
         cave.load();
         arrivalNotice = new ArrivalNotice(this);
         clearView = new ClearView(this);
+        rebuild = new CaveRebuild(this);
+        getServer().getPluginManager().registerEvents(rebuild, this);
         getServer().getPluginManager().registerEvents(new MobGuard(this), this);
         haven = new CaveHaven(this);
         getServer().getPluginManager().registerEvents(haven, this);
@@ -257,6 +271,7 @@ public final class WaycavePlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (preview != null) preview.stop();
+        if (rebuild != null) rebuild.stop();
         getServer().getServicesManager().unregisterAll(this);
         if (returns != null) returns.cancelAll();
         if (mover != null) mover.closeAll();

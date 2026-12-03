@@ -108,10 +108,11 @@ export function installJar({ testConfig = true } = {}) {
 export class Server {
   log = []
   /** dir and java default to the main copy; a second, smaller server passes its own. */
-  constructor({ dir = DIR, java = JAVA, memory = '3G' } = {}) { Object.assign(this, { dir, java, memory }) }
+  /** args: extra JVM options, such as a -D property a suite needs. */
+  constructor({ dir = DIR, java = JAVA, memory = '3G', args = [] } = {}) { Object.assign(this, { dir, java, memory, args }) }
   async start() {
     const from = this.log.length
-    this.proc = spawn(this.java, [`-Xms${this.memory}`, `-Xmx${this.memory}`, '-Dterminal.jline=false', '-Dterminal.ansi=false', '-Dwaycave.test.deny=meadow', '-jar', 'paper.jar', 'nogui'],
+    this.proc = spawn(this.java, [`-Xms${this.memory}`, `-Xmx${this.memory}`, '-Dterminal.jline=false', '-Dterminal.ansi=false', '-Dwaycave.test.deny=meadow', ...this.args, '-jar', 'paper.jar', 'nogui'],
       { cwd: this.dir, stdio: ['pipe', 'pipe', 'pipe'] })
     this.exited = new Promise(r => this.proc.on('exit', r))
     const proc = this.proc; process.on('exit', () => { if (proc.exitCode === null) proc.kill('SIGKILL') }) // never leave a server behind

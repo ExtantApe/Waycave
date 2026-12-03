@@ -47,7 +47,15 @@ final class TrailsBoard implements Listener {
     Location spot() {
         Settings s = plugin.settings();
         World station = Bukkit.getWorld(s.stationWorld);
-        if (station == null || !plugin.cave().exists()) return null;
+        if (station == null || !plugin.cave().exists() || plugin.cave().interrupted()) return null;
+        com.extantape.waycave.rebuild.Seeded.Cave seeded = plugin.cave().seeded();
+        if (seeded != null) {
+            // A rebuilt cave: in front of where players arrive, facing them (rebuild.board).
+            if (!s.rebuild.boardAtSpawn()) return null;
+            double[] sp = seeded.spawn();
+            double yaw = Math.toRadians(sp[3]);
+            return new Location(station, sp[0] - Math.sin(yaw) * s.board.distance(), sp[1] + 2.2, sp[2] + Math.cos(yaw) * s.board.distance());
+        }
         int[] c = plugin.station().center(station);
         return new Location(station, c[0] + 0.5, s.stationY + 2.2, c[1] + 0.5 + s.board.distance());
     }

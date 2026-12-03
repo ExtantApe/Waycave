@@ -2,6 +2,61 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
+## 2026-12-02: cave rebuild command (K986, unreleased)
+
+| Promise | Covered by |
+| --- | --- |
+| A rebuild runs only when every fact is good; each bad fact refuses with its reason; unknown is a refusal | `PreflightTest` (6 tests) |
+| Disk must hold twice the backup plus 512 MB | `PreflightTest.diskMustHoldTwiceTheBackupAndAMargin` |
+| The backup reads back exactly; a changed, swapped, cut-short, padded or foreign file is refused | `SnapshotTest` (11 tests) |
+| Every gate gets a safe place in all six looks, or none does, at the largest shipped gate size (3x5, read from `config.yml`) and in three groupings | `GateSitesTest.everyShippedLookPlacesAll31GatesSafely`, `theSizeIsTheLargestShippedLook`, `refusesWhenThereIsNoRoomForEveryGate` |
+| Duplicate ids, impossible sizes and a plan with no spawn refuse | `GateSitesTest.refusesTwoGatesWithOneIdAndAnImpossibleSize`, `refusesALayoutWithNoSpawn` |
+| The check after a swap refuses a blocked gate and names differing blocks | `GateSitesTest.theCheckAfterASwapRefusesAGateWhoseFloorIsBlocked`, `theBlockCheckNamesWhatDiffers` |
+| The hidden passage is sealed, or the rebuild refuses | `LivePlanTest` (5 tests) |
+| A block outside the old cave in the box refuses, named; unreadable refuses; height limits refuse | `BoxCheckTest` (6 tests); bot: `rebuild.mjs` foreign block |
+| cave.yml's rebuild record reads back exactly; anything missing or malformed makes it unreadable | `SeededTest` (3 tests) |
+| `waycave.admin` alone can't rebuild; the rebuild node can | `CaveRebuildTest` (3 tests); bot: `rebuild.mjs` |
+| Rebuild settings refuse unknown words; defaults match the design note | `CaveRebuildTest` (3 tests) |
+| Undo window: 0 is always, past it refuses, unreadable or future dates refuse, a cut-short rebuild always undoes | `CaveRebuildTest` (6 tests) |
+| Apply refuses a dry run older than 15 minutes, or dated ahead of the clock | `CaveRebuildTest.aDryRunIsGoodForFifteenMinutesAndNoLonger` |
+| Apply refuses when `gates.yml` or `cave.yml` changed, or can't be read | `CaveRebuildTest.applyRefusesWhenGatesYmlOrCaveYmlChanged` |
+| Apply refuses when one block in the box changed since the dry run | `CaveRebuildTest.applyRefusesWhenOneBlockInTheBoxChanged` |
+| A block with contents in the box refuses the dry run, named with its place | `CaveRebuildTest` (3 tests); bot: `rebuild.mjs` chest |
+| The journal is on disk before blocks move, stays until the gates pass, and survives a restart | `CaveJournalTest` (3 tests) |
+| A cut-short rebuild refuses a second rebuild and the cave build | `CaveJournalTest.aSecondRebuildCantStartOverAJournal`, `ensureBuiltRefusesOverACutShortRebuild`, `finishWithoutAJournalOrASeededCaveRefuses` |
+| The cave is closed while blocks move, after a cut-short rebuild and after a failed put-back; open during a dry run | `CaveRebuildTest` (2 tests), `CaveJournalTest` |
+| While closed, nobody arrives from another world; with nowhere else to go they're kicked | `CaveRebuildTest` (4 guard tests, the rule all three handlers use) |
+| A dry run changes no block or file | bot: `rebuild.mjs` (marker block, both files, no backup folder) |
+| Apply refuses without a dry run, after a refused one, a second time, and with a player inside | bot: `rebuild.mjs` |
+| Apply builds, and every gate stands at its checked place | bot: `rebuild.mjs` |
+| A changed backup makes undo refuse and change nothing | bot: `rebuild.mjs` |
+| Undo puts back every block and the old gates | bot: `rebuild.mjs` (plugin's own full compare, marker, 111 samples against the backup file, gate list) |
+
+| A failed block check puts the old cave back by itself, and it opens again | bot: `rebuild-fail.mjs` (test fault `verify`) |
+| A throw while placing stops once, is logged once, and the put-back runs | bot: `rebuild-fail.mjs` (test fault `place`) |
+| A put-back that fails partway keeps the cave closed (teleport refused, status cut short) until undo restores it | bot: `rebuild-fail.mjs` (`verify,putback`) |
+| An undo that fails partway keeps the cave closed; a second undo restores it | bot: `rebuild-fail.mjs` (`restore-place`) |
+| A server stopped partway through apply comes back closed, isn't built over, and undo restores every block | bot: `rebuild-fail.mjs` (`slow`, stop, start; samples against the backup file, gate list) |
+| Test faults can't be reached from a live server: they need the test-only plugin as well as a JVM property | `CaveRebuildTest` (2 tests: the property's parsing, no shipped file names it or the plugin); bot: `rebuild.mjs` runs with the property set and no plugin, and passes with no fault fired |
+| Undo writes its journal before its first block; a stop mid-undo restarts closed and a second undo picks up the same backup | `CaveJournalTest.undoOfAFinishedRebuildWritesItsJournalBeforeAnyBlockMoves`; bot: `rebuild-fail.mjs` (`slow`, undo, stop, start, teleport refused, second undo, `.pre-undo` copies present) |
+| An unreadable cave.yml keeps the cave closed and refuses undo's journal | `CaveJournalTest.undoRefusesWhenCaveYmlCantBeRead` |
+| An entity the backup would lose (pet, leashed or named mob, frame, armor stand, boat) refuses the dry run, named; despawning mobs and players don't | `CaveRebuildTest` (2 tests); bot: `rebuild.mjs` armor stand |
+| Undo counts the gates it will drop | `CaveRebuildTest.undoCountsTheGatesItWillDrop` |
+| An arrival in the cave at a spot that isn't safe goes to the cave spawn; spectators don't | `CaveRebuildTest.unsafeArrivalsInTheCaveGoToItsSpawn`; bot: `rebuild.mjs` (tp from the lobby into rock) |
+| The closed cave sends people to their own respawn point or the main world, never another world; else kick | `CaveRebuildTest.theClosedCaveSendsPeopleHomeOrToTheMainWorldNeverElsewhere` |
+
+Gaps: the kick with no other world (the bot server always has one), the join and respawn guards as wired (the teleport
+guard is now bot-tested in the closed cave; the shared rule all three use is unit-tested), and a bot walking through a
+rebuilt gate (26.1.2 only). Added 2026-12-02 after review: the expiry, file and box fingerprint tests, the journal
+tests, the guard rule, blocks with contents, and gate places at 3x5. Added later the same day: the test faults and
+`rebuild-fail.mjs`, which close the gaps for the automatic put-back, a put-back or undo failing partway, a throw in the
+place timer and a stop partway through apply. Skipped as overkill: `CaveRebuild`'s chunk tickets and batching, which
+the bot run exercises end to end. Added after the safety and QA reviews the same evening: undo's journal and its
+mid-undo stop, the unreadable cave.yml, entities, the gate drop count, unsafe arrivals and where the closed cave sends
+people. Still gaps: the 25 ms tick budget and the fargate return check (both need a real server under load or a second
+server; the rehearsal measures the first), a step throwing where no code expected it (no fault reaches those spots),
+and the folder flush, which is best effort and only checked not to throw.
+
 ## 2026-12-01: four round 8 looks, two as picked and two with full curtains (0.10.0, not released)
 
 | Promise | Covered by |

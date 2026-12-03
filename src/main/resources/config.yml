@@ -224,6 +224,19 @@ sealed-gates:
   enabled: false
   hidden-groups: []
 
+# Rebuilding the cave from a seed, with /gate rebuild (K986). Nothing happens until an admin runs a dry run and then
+# apply, with nobody in the cave. The whole box is backed up first, and /gate rebuild undo puts it all back.
+# Each setting below is one of the owner's open choices, set to what the design note recommends.
+rebuild:
+  seed: 20261129           # the seed /gate rebuild dry uses when none is given
+  look: waywillow          # the look it uses when none is given: waywillow, waymaple, warpglow, palebloom, warpglow-full or palebloom-full
+  arch-gate: none          # the cave's designed gate arch: none (left empty) or wayport (the Wayport gate stands in it)
+  passage: sealed          # the hidden passage: sealed (real rock, nobody gets in) or open (anyone can walk in)
+  board: spawn             # the Trails board: spawn (in front of where players arrive) or off
+  monument: false          # the old start chamber's monument and welcome label, at the new spawn
+  wall-map: false          # the wall of maps, at the new spawn (it also needs wall-map.enabled)
+  undo-days: 0             # how long undo stays possible after a rebuild, in days. 0: always
+
 # Walking through a gate.
 travel:
   cooldown-ticks: 40     # after arriving, a gate won't fire again for this long

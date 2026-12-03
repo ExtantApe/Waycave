@@ -29,9 +29,10 @@ import org.bukkit.entity.Player;
  */
 final class AdminCommand implements BasicCommand {
     static final List<String> SUBCOMMANDS =
-        List.of("help", "list", "station", "create", "fargate", "move", "link", "remove", "resurface", "test", "addworld", "relayout", "clearview", "reseed", "reload", "describe");
+        List.of("help", "list", "station", "create", "fargate", "move", "link", "remove", "resurface", "test", "addworld", "relayout", "clearview", "rebuild", "reseed", "reload", "describe");
     static final List<String> FACINGS = List.of("north", "south", "east", "west");
     static final List<String> CLEARVIEW = List.of("preview", "apply", "undo");
+    static final List<String> REBUILD = List.of("status", "dry", "apply", "undo");
     static final int PAGE = 25, MAX_PAGE = 100;
 
     private final WaycavePlugin plugin;
@@ -64,6 +65,7 @@ final class AdminCommand implements BasicCommand {
             cmd("addworld", Describe.Arg.of("world", "string")),
             cmd("relayout"),
             cmd("clearview", Describe.Arg.choice("action", CLEARVIEW).asOptional()),
+            cmd("rebuild", Describe.Arg.choice("action", REBUILD).asOptional(), Describe.Arg.of("seed", "int").asOptional(), Describe.Arg.of("look", "string").asOptional()),
             cmd("reseed", Describe.Arg.of("seed", "int").asOptional()),
             cmd("reload"),
             cmd("describe"));
@@ -114,6 +116,7 @@ final class AdminCommand implements BasicCommand {
             case "addworld" -> addWorld(o, a);
             case "relayout" -> { if (none(o, a)) relayout(o); }
             case "clearview" -> clearView(o, a);
+            case "rebuild" -> rebuild(o, a);
             case "reseed" -> reseed(o, a);
             case "reload" -> { if (none(o, a)) { String said = plugin.reload(); o.put("message", said); o.info(said); o.ok(); } }
             case "describe" -> describe(o);
@@ -122,8 +125,10 @@ final class AdminCommand implements BasicCommand {
     }
 
     /** These nodes default to false, which would shut the console out too, so it's let in by name. */
-    private static boolean allowed(CommandSender sender, String sub) {
+    static boolean allowed(CommandSender sender, String sub) {
         if (sub.equals("help") || sub.equals("describe")) return !(sender instanceof Player) || sender.hasPermission("waycave.admin") || anyAdmin(sender);
+        // Rebuilding the cave is never granted by waycave.admin alone: it needs its own node, given on purpose.
+        if (sub.equals("rebuild")) return !(sender instanceof Player) || sender.hasPermission(node(sub));
         return !(sender instanceof Player) || sender.hasPermission("waycave.admin") || sender.hasPermission(node(sub));
     }
 
@@ -151,6 +156,7 @@ final class AdminCommand implements BasicCommand {
             "/gate addworld <world> [label...]",
             "/gate relayout   (checks the cave and places the gates again)",
             "/gate clearview [preview|apply|undo]   (clears vines from around gate names; preview changes nothing)",
+            "/gate rebuild [status|dry [seed] [look]|apply|undo]   (swaps the cave for a seeded one; dry changes nothing, apply needs a dry run, undo puts it back)",
             "/gate reseed [number]   (new gate designs; the cave stays as it is)",
             "/gate reload",
             "/gate describe   (every command, for scripts; add --json <id> to any command)")) {
@@ -513,6 +519,51 @@ final class AdminCommand implements BasicCommand {
         });
     }
 
+    private void rebuild(Out o, String[] args) {
+        String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "status";
+        if (!REBUILD.contains(action) || args.length > (action.equals("dry") ? 4 : 2)) {
+            o.fail(Errors.BAD_ARGUMENT, "Use /gate rebuild [status|dry [seed] [look]|apply|undo].");
+            return;
+        }
+        Long seed = null;
+        String look = null;
+        if (args.length > 2) {
+            try {
+                seed = Long.parseLong(args[2]);
+            } catch (NumberFormatException e) {
+                o.fail(Errors.BAD_ARGUMENT, "The seed must be a whole number.");
+                return;
+            }
+        }
+        if (args.length > 3) look = args[3].toLowerCase(Locale.ROOT);
+        CaveRebuild r = plugin.rebuild();
+        if (r == null) {
+            o.fail(Errors.INTERNAL, "The cave rebuild isn't running.");
+            return;
+        }
+        java.util.function.Consumer<String> progress = line -> o.info(line);
+        if (!action.equals("status")) o.info("Working on it. A dry run takes a few seconds; apply and undo take a minute or two.");
+        var result = switch (action) {
+            case "dry" -> r.dry(seed, look);
+            case "apply" -> r.apply(progress);
+            case "undo" -> r.undo(progress);
+            default -> java.util.concurrent.CompletableFuture.completedFuture(r.status());
+        };
+        result.thenAccept(out -> {
+            Runnable show = () -> {
+                out.facts().forEach((k, v) -> { if (v != null) o.put(k, v); });
+                if (out.ok()) {
+                    out.lines().forEach(o::info);
+                    o.ok();
+                } else {
+                    o.fail(Errors.BAD_ARGUMENT, String.join("\n", out.lines())); // a refusal, one reason a line
+                }
+            };
+            if (Bukkit.isPrimaryThread()) show.run();
+            else Bukkit.getScheduler().runTask(plugin, show);
+        });
+    }
+
     private void relayout(Out o) {
         plugin.station().generate(true).thenAccept(problems -> report(o, problems));
     }
@@ -660,6 +711,10 @@ final class AdminCommand implements BasicCommand {
             options = plugin.store().all().stream().map(p -> p.id);
         } else if (args.length == 2 && Stream.of("addworld", "list").anyMatch(args[0]::equalsIgnoreCase)) {
             options = Bukkit.getWorlds().stream().map(World::getName);
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("rebuild")) {
+            options = REBUILD.stream();
+        } else if (args.length == 4 && args[0].equalsIgnoreCase("rebuild") && args[1].equalsIgnoreCase("dry")) {
+            options = com.extantape.waycave.rebuild.Preflight.SHIPPED_LOOKS.stream().sorted();
         } else if (args.length == 3 && args[0].equalsIgnoreCase("create")) {
             options = Bukkit.getWorlds().stream().map(World::getName);
         }

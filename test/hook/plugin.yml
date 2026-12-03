@@ -2,10 +2,12 @@ name: DenyHook
 version: 1
 main: hook.DenyHook
 api-version: '26.1'
-depend: [Waycave, Vault]
+depend: [Waycave]
+softdepend: [Vault]
 commands:
   fakebalance: {}
   hookhandover: {}
+  hookfault: {}
   hookrespawn: {}
   hooklanding: {}
   hookforcerespawn: {}

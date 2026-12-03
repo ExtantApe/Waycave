@@ -240,8 +240,22 @@ public final class CavePreview implements Listener, BasicCommand {
     }
 
     void prepare(long s, String pal) {
-        PaletteStyle.use(paletteRoot, pal, s);
-        apply(s, pal, compute(s, palettes.get(pal), new ArrayList<>(palettes.values())));
+        if (!PaletteStyle.IN_USE.compareAndSet(false, true)) throw new IllegalStateException("a live cave rebuild is laying out its cave");
+        try {
+            PaletteStyle.use(paletteRoot, pal, s);
+            apply(s, pal, compute(s, palettes.get(pal), new ArrayList<>(palettes.values())));
+        } finally {
+            PaletteStyle.IN_USE.set(false);
+        }
+    }
+
+    /** Whether the preview is laying out or placing a build now. */
+    public boolean busy() { return building; }
+
+    /** Puts this preview's palette style back, after a live cave rebuild laid out its own with the shared statics. */
+    public void restoreStyle() {
+        if (paletteId != null) PaletteStyle.use(paletteRoot, paletteId, seed);
+        else PaletteStyle.reset();
     }
 
     void apply(long s, String pal, Prepared r) {
@@ -264,6 +278,7 @@ public final class CavePreview implements Listener, BasicCommand {
     void build(CommandSender by, long s, String pal) {
         if (building) { by.sendMessage("The preview is already being built."); return; }
         if (occupied()) { by.sendMessage(OCCUPIED); return; }
+        if (!PaletteStyle.IN_USE.compareAndSet(false, true)) { by.sendMessage("Nothing was built: a live cave rebuild is laying out its cave. Try again in a minute."); return; }
         building = true;
         Palette chosen = palettes.get(pal);
         List<Palette> all = new ArrayList<>(palettes.values());
@@ -272,6 +287,7 @@ public final class CavePreview implements Listener, BasicCommand {
         // build runs at a time (building), so nothing else changes them while it lays out.
         PaletteStyle.use(paletteRoot, pal, s);
         java.util.concurrent.CompletableFuture.supplyAsync(() -> compute(s, chosen, all)).whenComplete((r, err) -> {
+            PaletteStyle.IN_USE.set(false);
             if (!plugin.isEnabled()) return;
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (err != null) {
