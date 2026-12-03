@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0 (2026-12-03)
+
+- **`/gate rebuild switch <look>` changes the look of the rebuilt cave in one command.** It runs the undo, a dry run of
+  the same seed in the new look, and the apply, one after the other. Each step is the one `/gate rebuild` runs alone,
+  with the same checks and the same backups, and a refusal at any step stops the chain and says which step and what
+  stands. After an undo, the old cave from before the first rebuild stands until the new one is built. It refuses when
+  no rebuilt cave stands, when a rebuild was cut short, or when the cave is already in that look. Tab completion lists
+  the six looks. It needs `waycave.admin.rebuild`, like the rest. Unit tests cover the refusals and the stop messages. On a server copy, switching from warpglow to palebloom took 39 seconds and every block and gate checked out, and the refusals (no rebuilt cave, unknown look, same look) were seen. Not tested: with players on, and in a real client.
+
 ## 0.11.0 (2026-12-03)
 
 - **`/gate rebuild` swaps the cave for a seeded one, and back (K986, D358).** `dry` lays the new cave out with the

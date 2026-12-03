@@ -123,6 +123,72 @@ final class CaveRebuild implements Listener {
         release();
     }
 
+    // --- switch ---
+
+    /**
+     * Changes the look of a rebuilt cave in one command: undo puts the old cave back, a dry run lays out the same seed in the
+     * new look, and apply builds it. Each step is the same one /gate rebuild runs alone, with the same checks, so a refusal
+     * anywhere stops the chain. If the dry run or apply refuses after the undo, the old cave stands, as it did before the
+     * first rebuild, and the answer says so. A later undo goes back to that old cave.
+     */
+    CompletableFuture<Outcome> switchLook(String lookArg, Consumer<String> progress) {
+        String busy = busyWith();
+        if (busy != null) return done(Outcome.no(List.of("Wait for " + busy + " to finish.")));
+        Cave cave = plugin.cave();
+        Seeded.Cave seeded = cave.seeded();
+        String look = lookArg == null ? null : lookArg.toLowerCase(java.util.Locale.ROOT);
+        List<String> no = switchRefusals(seeded == null ? null : seeded.look(), look, cave.journal() != null || cave.interrupted() || stuck != null);
+        if (!no.isEmpty()) return done(Outcome.no(no));
+        long seed = seeded.seed();
+        String was = seeded.look();
+        progress.accept("Switching from " + was + " to " + look + ": undo, dry run, apply.");
+        CompletableFuture<Outcome> out = new CompletableFuture<>();
+        undo(progress).whenComplete((undone, e1) -> onMain(() -> {
+            if (e1 != null || undone == null || !undone.ok()) {
+                out.complete(chainStopped("The undo", undone, e1, "the " + was + " cave still stands"));
+                return;
+            }
+            dry(seed, look).whenComplete((dried, e2) -> onMain(() -> {
+                if (e2 != null || dried == null || !dried.ok()) {
+                    out.complete(chainStopped("The dry run for " + look, dried, e2, "the old cave from before the first rebuild is back and open"));
+                    return;
+                }
+                apply(progress).whenComplete((applied, e3) -> onMain(() -> {
+                    if (e3 != null || applied == null || !applied.ok()) {
+                        out.complete(chainStopped("The build in " + look, applied, e3, "the old cave from before the first rebuild stands"));
+                        return;
+                    }
+                    List<String> lines = new ArrayList<>(applied.lines());
+                    lines.add(0, "Switched from " + was + " to " + look + ".");
+                    out.complete(new Outcome(true, lines, applied.facts()));
+                }));
+            }));
+        }));
+        return out;
+    }
+
+    /** Why a switch can't start, or an empty list. Anything unknown counts as a no. */
+    static List<String> switchRefusals(String currentLook, String newLook, boolean unfinished) {
+        List<String> no = new ArrayList<>();
+        if (unfinished) no.add("A rebuild was cut short. Run /gate rebuild undo first.");
+        else if (currentLook == null) no.add("No rebuilt cave stands, so there is nothing to switch. Use /gate rebuild dry and apply.");
+        if (newLook == null || !Preflight.SHIPPED_LOOKS.contains(newLook)) {
+            no.add("The look must be one of " + String.join(", ", Preflight.SHIPPED_LOOKS.stream().sorted().toList()) + ".");
+        } else if (newLook.equals(currentLook)) {
+            no.add("The cave is already in " + newLook + ".");
+        }
+        return no;
+    }
+
+    /** What a stopped switch says: which step stopped, its reasons, and what stands now. */
+    static Outcome chainStopped(String step, Outcome outcome, Throwable error, String standing) {
+        List<String> why = new ArrayList<>();
+        why.add(step + " didn't go ahead, so the switch stopped; " + standing + ".");
+        if (outcome != null) why.addAll(outcome.lines().stream().filter(l -> !l.equals("Nothing changed.")).toList());
+        if (error != null) why.add("It stopped with an error: " + error.getClass().getSimpleName() + ".");
+        return new Outcome(false, why, Map.of("problems", List.copyOf(why)));
+    }
+
     // --- dry run ---
 
     CompletableFuture<Outcome> dry(Long seedArg, String lookArg) {

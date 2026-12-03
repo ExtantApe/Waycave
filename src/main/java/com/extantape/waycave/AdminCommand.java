@@ -32,7 +32,7 @@ final class AdminCommand implements BasicCommand {
         List.of("help", "list", "station", "create", "fargate", "move", "link", "remove", "resurface", "test", "addworld", "relayout", "clearview", "rebuild", "reseed", "reload", "describe");
     static final List<String> FACINGS = List.of("north", "south", "east", "west");
     static final List<String> CLEARVIEW = List.of("preview", "apply", "undo");
-    static final List<String> REBUILD = List.of("status", "dry", "apply", "undo");
+    static final List<String> REBUILD = List.of("status", "dry", "apply", "undo", "switch");
     static final int PAGE = 25, MAX_PAGE = 100;
 
     private final WaycavePlugin plugin;
@@ -521,13 +521,15 @@ final class AdminCommand implements BasicCommand {
 
     private void rebuild(Out o, String[] args) {
         String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "status";
-        if (!REBUILD.contains(action) || args.length > (action.equals("dry") ? 4 : 2)) {
-            o.fail(Errors.BAD_ARGUMENT, "Use /gate rebuild [status|dry [seed] [look]|apply|undo].");
+        if (!REBUILD.contains(action) || args.length > (action.equals("dry") ? 4 : action.equals("switch") ? 3 : 2)) {
+            o.fail(Errors.BAD_ARGUMENT, "Use /gate rebuild [status|dry [seed] [look]|apply|undo|switch <look>].");
             return;
         }
         Long seed = null;
         String look = null;
-        if (args.length > 2) {
+        if (action.equals("switch")) {
+            look = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : null;
+        } else if (args.length > 2) {
             try {
                 seed = Long.parseLong(args[2]);
             } catch (NumberFormatException e) {
@@ -535,18 +537,19 @@ final class AdminCommand implements BasicCommand {
                 return;
             }
         }
-        if (args.length > 3) look = args[3].toLowerCase(Locale.ROOT);
+        if (args.length > 3 && !action.equals("switch")) look = args[3].toLowerCase(Locale.ROOT);
         CaveRebuild r = plugin.rebuild();
         if (r == null) {
             o.fail(Errors.INTERNAL, "The cave rebuild isn't running.");
             return;
         }
         java.util.function.Consumer<String> progress = line -> o.info(line);
-        if (!action.equals("status")) o.info("Working on it. A dry run takes a few seconds; apply and undo take a minute or two.");
+        if (!action.equals("status")) o.info("Working on it. A dry run takes a few seconds; apply and undo take a minute or two, and a switch takes both.");
         var result = switch (action) {
             case "dry" -> r.dry(seed, look);
             case "apply" -> r.apply(progress);
             case "undo" -> r.undo(progress);
+            case "switch" -> r.switchLook(look, progress);
             default -> java.util.concurrent.CompletableFuture.completedFuture(r.status());
         };
         result.thenAccept(out -> {
@@ -713,7 +716,7 @@ final class AdminCommand implements BasicCommand {
             options = Bukkit.getWorlds().stream().map(World::getName);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("rebuild")) {
             options = REBUILD.stream();
-        } else if (args.length == 4 && args[0].equalsIgnoreCase("rebuild") && args[1].equalsIgnoreCase("dry")) {
+        } else if ((args.length == 4 && args[0].equalsIgnoreCase("rebuild") && args[1].equalsIgnoreCase("dry")) || (args.length == 3 && args[0].equalsIgnoreCase("rebuild") && args[1].equalsIgnoreCase("switch"))) {
             options = com.extantape.waycave.rebuild.Preflight.SHIPPED_LOOKS.stream().sorted();
         } else if (args.length == 3 && args[0].equalsIgnoreCase("create")) {
             options = Bukkit.getWorlds().stream().map(World::getName);
