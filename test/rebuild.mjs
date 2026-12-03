@@ -4,7 +4,8 @@
 //   - apply builds the seeded cave and puts every gate at the place the dry run checked,
 //   - a backup whose files were changed makes undo refuse, and nothing changes,
 //   - undo puts back every block (checked against the backup's own file, and against marker blocks) and the old gates,
-//   - waycave.admin alone can't run it.
+//   - waycave.admin alone can't run it,
+//   - the test fault property does nothing without the test-only plugin (it's set here for the whole run).
 // Needs WAYCAVE_TEST_BASE (made by test/prepare-small.mjs) and ./gradlew clean shadowJar hookJar.
 // Bots don't walk here (26.2 and 26.3 can't), and a bot never uses a block. Players are put in the cave by command.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -12,7 +13,8 @@ import { gunzipSync } from 'node:zlib'
 import path from 'node:path'
 import { Server, freshCopy, installJar, sleep, bot as joinBot, check, summary, DIR } from './harness.mjs'
 
-const s = new Server()
+// The fault property alone, without the test-only DenyHook plugin, must do nothing: apply below still has to pass.
+const s = new Server({ args: ['-Dwaycave.test.rebuild-fault=verify,place,putback,restore-place,slow'] })
 const data = f => path.join(DIR, 'plugins/Waycave', f)
 const read = f => readFileSync(data(f), 'utf8')
 const built = (from = 0) => s.waitFor(/The cave is built|failed its walk-through|plan has a flaw/, 240000, from)
@@ -220,6 +222,7 @@ check('a second undo has nothing to undo', /Nothing changed\./.test(said), said)
 check('the backup is kept', existsSync(path.join(backup, 'cave.snapshot')))
 await forceload(sp.x - 2, sp.z - 2, sp.x + 2, sp.z + 2, false)
 
+check('the fault property did nothing without the test-only plugin', !s.log.some(l => /test fault/i.test(l)))
 check('no Waycave errors in the log', s.errors().length === 0, s.errors().slice(0, 3).join(' | '))
 await s.stop()
 summary()

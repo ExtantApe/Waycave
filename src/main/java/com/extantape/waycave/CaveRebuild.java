@@ -81,6 +81,8 @@ final class CaveRebuild implements Listener {
     static final long FRESH_MS = 15 * 60 * 1000L;
     /** Blocks placed per tick: about two seconds for the 2 million blocks of a seeded cave on its own. */
     static final int PER_TICK = 40_000;
+    /** Blocks a tick under the "slow" test fault, so a bot run can stop the server partway through. */
+    static final int SLOW_PER_TICK = 2_000;
     static final String AIR = "minecraft:air";
     static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
@@ -361,7 +363,7 @@ final class CaveRebuild implements Listener {
         for (String k : dry.kinds()) if (k != null) data.computeIfAbsent(k, Bukkit::createBlockData);
         data.computeIfAbsent(AIR, Bukkit::createBlockData);
         Snapshot.Reader want = expected(dry.plan(), dry.planBox(), dry.kinds());
-        place(world, dry.union(), (x, y, z) -> data.get(want.get(x, y, z)),
+        place(world, dry.union(), "place", (x, y, z) -> data.get(want.get(x, y, z)),
             why -> putBack(world, backup, out, List.of(why), progress), () -> verifySwap(world, dry, backup, want, out, progress));
     }
 
@@ -370,9 +372,11 @@ final class CaveRebuild implements Listener {
         CavePlan p = dry.plan();
         List<Chunk> chunks = List.copyOf(held);
         Map<Long, ChunkSnapshot> snaps = snapshots(chunks);
+        boolean failOnPurpose = fault("verify");
         CompletableFuture.supplyAsync(() -> {
             Snapshot.Reader actual = reader(snaps);
             List<String> problems = new ArrayList<>(SwapCheck.blocks(u.x0(), u.y0(), u.z0(), u.w(), u.h(), u.d(), want, actual));
+            if (failOnPurpose) problems.add("Test fault: the block check fails on purpose.");
             if (!problems.isEmpty()) return problems;
             // Walk the real blocks, in the plan's own words where they match it.
             Checks.Grid built = (x, y, z) -> {
@@ -554,9 +558,10 @@ final class CaveRebuild implements Listener {
                 }
                 Map<String, BlockData> data = new HashMap<>();
                 touched[0] = true; // from here a failure leaves blocks half put back
-                place(world, b, (x, y, z) -> data.computeIfAbsent(snap.get(x, y, z), Bukkit::createBlockData), why -> done.complete(List.of(why)), () -> {
+                place(world, b, "restore-place", (x, y, z) -> data.computeIfAbsent(snap.get(x, y, z), Bukkit::createBlockData), why -> done.complete(List.of(why)), () -> {
                     Map<Long, ChunkSnapshot> snaps = snapshots(List.copyOf(held));
-                    CompletableFuture.supplyAsync(() -> snap.differences(reader(snaps))).whenComplete((diff, dError) -> onMain(() -> {
+                    boolean failOnPurpose = fault("putback");
+                    CompletableFuture.supplyAsync(() -> snap.differences(reader(snaps)) + (failOnPurpose ? 1 : 0)).whenComplete((diff, dError) -> onMain(() -> {
                         if (dError != null || diff != 0) {
                             done.complete(List.of(dError != null ? "The put-back blocks couldn't be checked: " + cause(dError).getMessage()
                                 : diff + " blocks aren't as the backup has them."));
@@ -734,6 +739,39 @@ final class CaveRebuild implements Listener {
             + ". Move or break " + (count == 1 ? "it" : "them") + " first.";
     }
 
+    // --- test faults: only the bot suites can make a step fail on purpose ---
+
+    /** The system property the test-only DenyHook plugin sets from its hookfault command. */
+    static final String FAULT_PROPERTY = "waycave.test.rebuild-fault";
+    /** The test-only plugin that must be running for a fault to count. It's built from test/hook and never shipped. */
+    static final String TEST_PLUGIN = "DenyHook";
+
+    /**
+     * Whether a test asked this step to fail. It needs both the property and the test-only plugin, so no config file,
+     * permission or command in a shipped jar can reach it. Each fault fires once, except "slow", which lasts.
+     */
+    private boolean fault(String step) {
+        if (!Bukkit.getPluginManager().isPluginEnabled(TEST_PLUGIN)) return false;
+        String set = System.getProperty(FAULT_PROPERTY);
+        List<String> left = new ArrayList<>(faults(set));
+        if (!left.contains(step)) return false;
+        if (!step.equals("slow")) {
+            left.remove(step);
+            if (left.isEmpty()) System.clearProperty(FAULT_PROPERTY);
+            else System.setProperty(FAULT_PROPERTY, String.join(",", left));
+        }
+        plugin.getLogger().warning("Cave rebuild: test fault " + step + " (only the test-only " + TEST_PLUGIN + " plugin can set this).");
+        return true;
+    }
+
+    /** The steps a fault property names: comma-separated, blanks ignored. */
+    static List<String> faults(String property) {
+        if (property == null || property.isBlank()) return List.of();
+        List<String> out = new ArrayList<>();
+        for (String p : property.split(",")) if (!p.isBlank()) out.add(p.trim());
+        return out;
+    }
+
     // --- helpers ---
 
     /** Other work that changes the cave or shares the layout code, or null when none. */
@@ -814,13 +852,16 @@ final class CaveRebuild implements Listener {
      * Places a box of blocks, a batch a tick, physics off, then runs then. Chunks must be held. If a tick throws, the
      * timer stops there and failed gets the reason once, so a bad block can't fail again every tick.
      */
-    private void place(World world, Box b, Target target, Consumer<String> failed, Runnable then) {
+    private void place(World world, Box b, String step, Target target, Consumer<String> failed, Runnable then) {
         long total = b.cells();
         long[] at = {0};
+        boolean throwOnPurpose = fault(step);
+        int perTick = fault("slow") ? SLOW_PER_TICK : PER_TICK;
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             boolean doneNow;
             try {
-                int budget = PER_TICK;
+                if (throwOnPurpose && at[0] > 0) throw new IllegalStateException("test fault: placing stops on purpose after " + at[0] + " blocks");
+                int budget = perTick;
                 while (budget-- > 0 && at[0] < total) {
                     long i = at[0]++;
                     int x = b.x0() + (int) (i % b.w()), z = b.z0() + (int) ((i / b.w()) % b.d()), y = b.y0() + (int) (i / ((long) b.w() * b.d()));

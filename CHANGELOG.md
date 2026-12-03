@@ -25,11 +25,17 @@
   closed-cave rule the join, respawn and teleport guards share. The bot suite `test/rebuild.mjs` runs on a small
   made-up server: dry run changes no block or file, refusals for no dry run, a bad look, a foreign block, a chest in the
   box and a player inside, apply builds and every gate stands at its place, a changed backup makes undo refuse and
-  change nothing, undo puts back the marker block, 111 sampled blocks, `cave.yml` and every gate. **Not tested:** a real
-  server copy or the live group sizes, a real game client, a bot walking through a gate in the rebuilt cave, a server
-  stopped partway through apply on a real server (the journal is unit-tested in `Cave`, the restart itself isn't), the
-  automatic put-back after a failed check, a put-back or undo that fails partway, a throw in the place timer, the guard
-  event handlers themselves (their shared rule is unit-tested), and the kick with no other world.
+  change nothing, undo puts back the marker block, 111 sampled blocks, `cave.yml` and every gate. The bot suite
+  `test/rebuild-fail.mjs` makes steps fail on purpose through test faults that only the test-only hook plugin can turn
+  on (see the design note): a failed block check puts the old cave back by itself and it opens again, a throw while
+  placing stops once and puts it back, a put-back that fails partway and an undo that fails partway both leave the cave
+  closed (a teleport in is refused) until an undo passes, and a server stopped partway through apply comes back closed,
+  isn't built over, and undo restores it (123 sampled blocks, both files, every gate). `rebuild.mjs` runs with the
+  fault property set and no hook plugin, and passes with no fault fired. Both suites pass on 26.1.2, 26.2 and 26.3
+  (42/42 and 47/47 on each). The test hook now only soft-depends on Vault, which the small test server doesn't have.
+  **Not tested:** the live group sizes in a real game client, a bot walking through a gate in the rebuilt cave (bots
+  can't walk on 26.2 and 26.3, and walking isn't part of these suites), the join and respawn guards as wired (the
+  teleport guard is bot-tested, the rule all three share is unit-tested), and the kick with no other world.
 
 ## 0.10.0 (2026-12-02)
 

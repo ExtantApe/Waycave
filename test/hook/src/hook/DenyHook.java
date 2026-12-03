@@ -28,9 +28,19 @@ public final class DenyHook extends JavaPlugin implements Listener {
 
     @Override public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
-        FakeEconomy.register(this);
+        // Vault is soft: the economy suites need it, the rebuild suites don't, and the small server may not have it.
+        boolean vault = getServer().getPluginManager().isPluginEnabled("Vault");
+        if (vault) FakeEconomy.register(this);
         getCommand("fakebalance").setExecutor((sender, c, l, a) -> {
-            sender.sendMessage("BALANCE " + a[0] + " " + FakeEconomy.balance(getServer().getOfflinePlayer(a[0])));
+            sender.sendMessage(vault ? "BALANCE " + a[0] + " " + FakeEconomy.balance(getServer().getOfflinePlayer(a[0])) : "BALANCE no Vault");
+            return true;
+        });
+        // hookfault <step,step|off>: makes /gate rebuild steps fail on purpose (verify, putback, place, restore-place,
+        // slow). Waycave honours the property only while this test-only plugin runs.
+        getCommand("hookfault").setExecutor((sender, c, l, a) -> {
+            if (a.length == 0 || a[0].equals("off")) System.clearProperty("waycave.test.rebuild-fault");
+            else System.setProperty("waycave.test.rebuild-fault", a[0]);
+            getLogger().info("HOOK fault " + System.getProperty("waycave.test.rebuild-fault", "off"));
             return true;
         });
         getCommand("hookhandover").setExecutor((sender, c, l, a) -> {

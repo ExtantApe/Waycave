@@ -187,4 +187,27 @@ class CaveRebuildTest {
         assertEquals(CaveRebuild.Guard.LET_IN, CaveRebuild.guard(false, true, false, false));
         assertEquals(CaveRebuild.Guard.LET_IN, CaveRebuild.guard(true, false, false, false));
     }
+
+    // --- test faults ---
+
+    @Test void theFaultPropertyNamesStepsAndIgnoresBlanks() {
+        assertEquals(List.of(), CaveRebuild.faults(null));
+        assertEquals(List.of(), CaveRebuild.faults(" "));
+        assertEquals(List.of("verify", "putback"), CaveRebuild.faults("verify, putback,,"));
+    }
+
+    @Test void onlyTheTestOnlyPluginCanTurnFaultsOn() {
+        assertEquals("DenyHook", CaveRebuild.TEST_PLUGIN);
+        String shipped = new String(readResource("/paper-plugin.yml")) + new String(readResource("/config.yml"));
+        assertFalse(shipped.contains("rebuild-fault"), "no shipped file mentions the fault property");
+        assertFalse(shipped.contains("DenyHook"), "the shipped plugin doesn't name or load the test plugin");
+    }
+
+    static byte[] readResource(String name) {
+        try (var in = CaveRebuildTest.class.getResourceAsStream(name)) {
+            return in.readAllBytes();
+        } catch (java.io.IOException | NullPointerException e) {
+            throw new AssertionError(name + " can't be read", e);
+        }
+    }
 }

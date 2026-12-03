@@ -32,13 +32,19 @@ What Waycave (called Waystation before 0.8.0) promises, and the tests that prove
 | A changed backup makes undo refuse and change nothing | bot: `rebuild.mjs` |
 | Undo puts back every block and the old gates | bot: `rebuild.mjs` (plugin's own full compare, marker, 111 samples against the backup file, gate list) |
 
-Gaps: a real server stopped partway through apply (the journal it leaves is unit-tested; the restart itself isn't,
-because killing the server mid-swap in a bot run is slow and flaky), the automatic put-back after a failed check and a
-put-back or undo that fails partway (both need a way to make a check fail on purpose; for the next pass), a throw in
-the place timer, the three guard event handlers as wired (their shared rule is unit-tested; bots can't be timed into
-the closed window reliably), the kick with no other world (the bot server always has one), and a bot walking through a
+| A failed block check puts the old cave back by itself, and it opens again | bot: `rebuild-fail.mjs` (test fault `verify`) |
+| A throw while placing stops once, is logged once, and the put-back runs | bot: `rebuild-fail.mjs` (test fault `place`) |
+| A put-back that fails partway keeps the cave closed (teleport refused, status cut short) until undo restores it | bot: `rebuild-fail.mjs` (`verify,putback`) |
+| An undo that fails partway keeps the cave closed; a second undo restores it | bot: `rebuild-fail.mjs` (`restore-place`) |
+| A server stopped partway through apply comes back closed, isn't built over, and undo restores every block | bot: `rebuild-fail.mjs` (`slow`, stop, start; samples against the backup file, gate list) |
+| Test faults can't be reached from a live server: they need the test-only plugin as well as a JVM property | `CaveRebuildTest` (2 tests: the property's parsing, no shipped file names it or the plugin); bot: `rebuild.mjs` runs with the property set and no plugin, and passes with no fault fired |
+
+Gaps: the kick with no other world (the bot server always has one), the join and respawn guards as wired (the teleport
+guard is now bot-tested in the closed cave; the shared rule all three use is unit-tested), and a bot walking through a
 rebuilt gate (26.1.2 only). Added 2026-12-02 after review: the expiry, file and box fingerprint tests, the journal
-tests, the guard rule, blocks with contents, and gate places at 3x5. Skipped as overkill: `CaveRebuild`'s chunk tickets and batching, which
+tests, the guard rule, blocks with contents, and gate places at 3x5. Added later the same day: the test faults and
+`rebuild-fail.mjs`, which close the gaps for the automatic put-back, a put-back or undo failing partway, a throw in the
+place timer and a stop partway through apply. Skipped as overkill: `CaveRebuild`'s chunk tickets and batching, which
 the bot run exercises end to end.
 
 ## 2026-12-01: four round 8 looks, two as picked and two with full curtains (0.10.0, not released)

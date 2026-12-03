@@ -86,12 +86,23 @@ In the plugin:
 **Not built:** stone arches round the cave's gates, trails on the seeded cave, a place made automatically for a world
 added after the swap, and any automatic deletion of old backups.
 
+## Test faults
+
+`test/rebuild-fail.mjs` makes steps fail on purpose. A step fails only when the JVM property
+`waycave.test.rebuild-fault` names it and the test-only plugin `DenyHook` (built from `test/hook`, never shipped) is
+enabled; the property alone does nothing, no config key or permission reaches it, and `rebuild.mjs` runs with the
+property set to prove that. The bot sets it at run time with the hook's console command `hookfault`. The steps are
+`verify` (the block check after a swap fails), `place` and `restore-place` (placing throws partway, in apply or in a
+put-back or undo), `putback` (the put-back's block compare fails) and `slow` (2,000 blocks a tick, so a server can be
+stopped partway). Each fires once, except `slow`, and logs a warning saying it was made on purpose.
+
 ## Build list, in order
 
 1. Done: `GateSites`, `Snapshot`, `Preflight`, `SwapCheck`, `LivePlan`, `BoxCheck`, `Seeded`, with unit tests.
 2. Done: `Cave` and `Station` follow the seeded cave, trails and clearview are off in it.
 3. Done: `CaveRebuild` and `/gate rebuild`.
-4. Done: bot test `test/rebuild.mjs` on a throwaway small server (see the CHANGELOG for versions and results).
+4. Done: bot tests `test/rebuild.mjs` and `test/rebuild-fail.mjs` on a throwaway small server (see the CHANGELOG
+   for versions and results).
 5. Next: a dry run on a copy of the live server's backup with its real group sizes (counts only, no names), a full
    rehearsal there, then the owner's go for the stop.
 
