@@ -100,9 +100,13 @@ final class Renderer implements Listener {
                     player -> gates.stream().anyMatch(g -> plugin.canSee(player, g)),
                     list -> spawnSign(platform, middle, list)));
             }
-            if (plugin.cave().exists()) {
+            com.extantape.waycave.rebuild.Seeded.Cave seeded = plugin.cave().seeded();
+            // In a rebuilt cave the monument comes back only if rebuild.monument says so, at the new spawn.
+            boolean monument = seeded == null ? !plugin.cave().interrupted() : settings.rebuild.monument();
+            if (plugin.cave().exists() && monument) {
                 int[] center = plugin.station().center(station);
-                Location at = new Location(station, center[0] + 0.5, settings.stationY, center[1] + 0.5);
+                double y = seeded != null ? Math.floor(seeded.spawn()[1]) : settings.stationY;
+                Location at = new Location(station, center[0] + 0.5, y, center[1] + 0.5);
                 scenes.put("station", new Scene("station", at, player -> true, list -> spawnMonument(at, list)));
             }
         }

@@ -2,16 +2,27 @@
 
 ## Unreleased
 
-- **Cave rebuild, first pass (K986, D358): gate places, the backup and the checks, with no command yet.** Plain Java in
-  `com.extantape.waycave.rebuild`, with the design and build list in `docs/waycave-rebuild.md`. `GateSites` finds a safe
-  place for every gate in a seeded cave, or refuses and places none. `Snapshot` is the block backup: written, read back
-  and compared before it counts, and refused on a changed checksum, a cut-short or padded file, or an unlisted block.
-  `Preflight` lists every reason a rebuild or undo must not run, with any unknown fact counted as a refusal.
-  `SwapCheck` compares built blocks with the plan and walks the gates again. Nothing calls these yet, so nothing in the
-  plugin's behaviour changes. **Tested:** 23 unit tests (every `Preflight` and `Snapshot` refusal, gate places over all
-  six looks and two seeds with 31 gates, a blocked gate failing the check). With 31 gates, 8 of the 12 seed and look
-  pairs place every gate and 4 refuse (gates side by side cut off another gate's front). **Not tested:** no server,
-  no bot run (stopped at the disk floor), and none of it on 26.1.2, 26.2 or 26.3.
+- **`/gate rebuild` swaps the cave for a seeded one, and back (K986, D358).** `dry` lays the new cave out with the
+  preview's generator, finds every gate a checked place, checks the box both caves cover and changes nothing. `apply`
+  needs a dry run from the last 15 minutes with nothing changed since, writes a backup of every block in the box plus
+  `gates.yml` and `cave.yml`, reads it back and checks it, and only then places blocks. It checks every block and every
+  gate's place after, and puts the backup back by itself if anything fails. `undo` checks each backup file's checksum,
+  puts every block back, compares them all, then restores both files. `status` says which cave stands. It needs
+  `waycave.admin.rebuild`, which `waycave.admin` doesn't cover. Nobody may be in the cave while blocks move: teleports
+  in are refused and anyone logging in or respawning there starts in another world, and the same holds while a cut-short
+  rebuild waits for undo. In a seeded cave, gates stand exactly on their places, trails are off, `/gate clearview`
+  refuses, and the Trails board stands in front of the spawn. A block that isn't the cave's in the box stops the dry run,
+  named. The owner's open choices are `rebuild:` settings in `config.yml` with the design note's defaults (seed
+  20261129, Waywillow, no gate in the arch, passage sealed, board at the spawn, no monument or wall map, undo always).
+  Gate places now work for all 12 seed and look pairs tried with 31 gates (they were 8): each gate goes in only where it
+  cuts no walk off. Details and the decision list are in `docs/waycave-rebuild.md`. **Tested:** 241 unit tests, 0
+  failing, 1 skipped (the existing skip), including every rebuild refusal, the permission, the settings and the undo
+  window; the bot suite `test/rebuild.mjs` passed 38 of 38 on Paper 26.1.2, 26.2 and 26.3, each on a small made-up server (dry run changes
+  no block or file, refusals for no dry run, a bad look, a foreign block and a player inside, apply builds and every
+  gate stands at its place, a changed backup makes undo refuse and change nothing, undo puts back the marker block,
+  111 sampled blocks, `cave.yml` and every gate). **Not tested:** a real server copy or the live group sizes, a real game
+  client, a bot walking through a gate in the rebuilt cave, and a server stopped halfway through apply (the journal
+  path is unit-tested only).
 
 ## 0.10.0 (2026-12-02)
 

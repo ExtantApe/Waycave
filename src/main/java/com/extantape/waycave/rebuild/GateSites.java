@@ -42,8 +42,6 @@ public final class GateSites {
 
     /** Open blocks kept between two gates, and between a gate and the spawn. */
     static final int GAP = 2, SPAWN_CLEAR = 6;
-    /** How many times a gate that cuts a walk off is set aside and the rest placed again before giving up. */
-    static final int RETRIES = 8;
 
     static int[] dir(char f) {
         return switch (f) {
@@ -94,30 +92,19 @@ public final class GateSites {
         Checks.Result walk = Checks.gentle(g, p.spawn, 1, p.h - 2);
         if (walk.reached().isEmpty()) return new Result(List.of(), List.of("Nobody can stand at the layout's spawn."));
         List<Candidate> all = candidates(p, g, walk, width, height);
-        Set<String> banned = new HashSet<>();
-        for (int round = 0; round <= RETRIES; round++) {
-            List<Site> placed = assign(all, wants, banned, width);
-            List<String> missing = new ArrayList<>();
-            Set<String> got = new HashSet<>();
-            for (Site s : placed) got.add(s.id());
-            for (Want w : wants) if (!got.contains(w.id())) missing.add(w.id());
-            if (!missing.isEmpty()) {
-                return new Result(List.of(), List.of("No safe place in the new cave for " + missing.size() + " of " + wants.size()
-                    + " gates (" + String.join(", ", missing) + "). " + all.size() + " places were looked at."));
-            }
-            List<String> cut = cuts(p, g, placed, width, height);
-            if (cut.isEmpty()) return new Result(placed, List.of());
-            // Find which gate does it, set its place aside and try again.
-            boolean found = false;
-            for (Site s : placed) {
-                if (!cuts(p, g, List.of(s), width, height).isEmpty()) {
-                    banned.add(key(s));
-                    found = true;
-                }
-            }
-            if (!found) return new Result(List.of(), List.of("The gates together would cut off part of the cave: " + String.join("; ", cut)));
+        List<Site> placed = assign(p, g, all, wants, width, height);
+        List<String> missing = new ArrayList<>();
+        Set<String> got = new HashSet<>();
+        for (Site s : placed) got.add(s.id());
+        for (Want w : wants) if (!got.contains(w.id())) missing.add(w.id());
+        if (!missing.isEmpty()) {
+            return new Result(List.of(), List.of("No safe place in the new cave for " + missing.size() + " of " + wants.size()
+                + " gates (" + String.join(", ", missing) + "). " + all.size() + " places were looked at."));
         }
-        return new Result(List.of(), List.of("Every way of placing the gates cut off part of the cave, after " + RETRIES + " tries."));
+        // Each gate was checked as it went in; check them all together once more before saying yes.
+        List<String> cut = cuts(p, g, placed, width, height);
+        if (!cut.isEmpty()) return new Result(List.of(), List.of("The gates together would cut off part of the cave: " + String.join("; ", cut)));
+        return new Result(placed, List.of());
     }
 
     private static String key(Site s) { return s.x + " " + s.y + " " + s.z + " " + s.facing; }
@@ -178,39 +165,50 @@ public final class GateSites {
         return p.gate != null && Math.abs(x - p.gate[0]) <= 4 && Math.abs(z - p.gate[2]) <= 2;
     }
 
-    private static List<Site> assign(List<Candidate> all, List<Want> wants, Set<String> banned, int width) {
+    /**
+     * Places the gates one at a time, best place first. A place is only taken if, with it and every gate already placed
+     * treated as walls, every target and every gate front can still be walked to; otherwise the next best is tried. A
+     * gate is left out (and the whole answer refused) only when no free place passes.
+     */
+    private static List<Site> assign(CavePlan p, Checks.Grid g, List<Candidate> all, List<Want> wants, int width, int height) {
         Map<String, List<Want>> byGroup = new LinkedHashMap<>();
         for (Want w : wants) byGroup.computeIfAbsent(w.group(), k -> new ArrayList<>()).add(w);
         Set<Long> taken = new HashSet<>();
+        // More gates only means more walls, so a place that cut a walk off once always will: it is never tried again.
+        Set<String> cutting = new HashSet<>();
         List<Site> placed = new ArrayList<>();
         for (List<Want> group : byGroup.values()) {
             Site first = null;
             for (Want w : group) {
-                Candidate best = null;
-                double bestScore = Double.MAX_VALUE;
-                for (Candidate c : all) {
-                    if (banned.contains(key(c.at)) || clashes(c.at, width, taken)) continue;
-                    double score;
-                    if (first == null) {
-                        // all is sorted with backed places first, then nearest the arch: the first free one wins.
-                        best = c;
-                        break;
-                    }
-                    double dx = c.at.x - first.x, dz = c.at.z - first.z;
-                    score = Math.sqrt(dx * dx + dz * dz) + (c.backed ? 0 : 6) + (c.at.facing == first.facing ? 0 : 1.5) + Math.abs(c.at.y - first.y);
-                    if (score < bestScore) {
-                        bestScore = score;
-                        best = c;
-                    }
+                List<Candidate> order = new ArrayList<>();
+                for (Candidate c : all) if (!cutting.contains(key(c.at)) && !clashes(c.at, width, taken)) order.add(c);
+                if (first != null) {
+                    Site f = first;
+                    // all is sorted with backed places first, then nearest the arch; later gates of a group go near its first.
+                    order.sort(Comparator.comparingDouble((Candidate c) -> score(c, f)).thenComparingInt(c -> c.at.x)
+                        .thenComparingInt(c -> c.at.z).thenComparingInt(c -> c.at.facing));
                 }
-                if (best == null) continue;
-                Site s = new Site(w.id(), w.group(), best.at.x, best.at.y, best.at.z, best.at.facing);
-                placed.add(s);
-                take(s, width, taken);
-                if (first == null) first = s;
+                for (Candidate c : order) {
+                    Site s = new Site(w.id(), w.group(), c.at.x, c.at.y, c.at.z, c.at.facing);
+                    List<Site> trial = new ArrayList<>(placed);
+                    trial.add(s);
+                    if (!cuts(p, g, trial, width, height).isEmpty()) {
+                        cutting.add(key(c.at));
+                        continue;
+                    }
+                    placed.add(s);
+                    take(s, width, taken);
+                    if (first == null) first = s;
+                    break;
+                }
             }
         }
         return placed;
+    }
+
+    private static double score(Candidate c, Site first) {
+        double dx = c.at.x - first.x, dz = c.at.z - first.z;
+        return Math.sqrt(dx * dx + dz * dz) + (c.backed ? 0 : 6) + (c.at.facing == first.facing ? 0 : 1.5) + Math.abs(c.at.y - first.y);
     }
 
     private static long col(int x, int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }

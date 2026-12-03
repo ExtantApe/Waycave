@@ -235,8 +235,10 @@ final class Travel implements Listener {
         boolean there = gate != null && gate.world.equals(cave.getName()) && !gate.leavesServer();
         boolean canUse = there && plugin.canEnter(player, gate);
         Location front = canUse ? frontOf(gate, cave) : null;
-        boolean safe = front != null && SafeSpots.safeToStand(front) && plugin.cave().exists()
-            && plugin.cave().shape().walkable(front.getBlockX() - plugin.cave().originX(), front.getBlockZ() - plugin.cave().originZ());
+        // In a rebuilt cave every gate's front was checked walkable by the rebuild; the old shape no longer applies.
+        boolean safe = front != null && SafeSpots.safeToStand(front) && plugin.cave().exists() && !plugin.cave().interrupted()
+            && (plugin.cave().seeded() != null
+                || plugin.cave().shape().walkable(front.getBlockX() - plugin.cave().originX(), front.getBlockZ() - plugin.cave().originZ()));
         boolean last = CaveArrival.choose(plugin.data().lastTrail(player.getUniqueId()) != null, there, canUse, safe) == CaveArrival.Spot.LAST_TRAIL;
         if (last) return front;
         return plugin.cave().exists() ? plugin.cave().spawn(cave) : plugin.spawnOf(cave);

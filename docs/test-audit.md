@@ -2,22 +2,33 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
-## 2026-12-02: cave rebuild first pass (K986, unreleased)
+## 2026-12-02: cave rebuild command (K986, unreleased)
 
 | Promise | Covered by |
 | --- | --- |
-| A rebuild runs only when every fact is good; each bad fact refuses with its reason | `PreflightTest.refusesEachBadFact`, `goesAheadOnlyWhenEveryFactIsGood` |
-| An unknown fact (null) is always a refusal | `PreflightTest.anUnknownFactIsARefusal` |
+| A rebuild runs only when every fact is good; each bad fact refuses with its reason; unknown is a refusal | `PreflightTest` (6 tests) |
 | Disk must hold twice the backup plus 512 MB | `PreflightTest.diskMustHoldTwiceTheBackupAndAMargin` |
-| Undo needs a rebuilt cave, a whole backup, nobody inside, nothing else running | `PreflightTest.undoGoesAheadOnlyWithAWholeBackupAndNobodyInside` |
 | The backup reads back exactly; a changed, swapped, cut-short, padded or foreign file is refused | `SnapshotTest` (11 tests) |
-| Every gate gets a safe place, or none does | `GateSitesTest.everyGateGetsASafePlaceOrNoneDoes`, `refusesWhenThereIsNoRoomForEveryGate` |
+| Every gate gets a safe place in all six looks, or none does | `GateSitesTest.everyShippedLookPlacesAll31GatesSafely`, `refusesWhenThereIsNoRoomForEveryGate` |
 | Duplicate ids, impossible sizes and a plan with no spawn refuse | `GateSitesTest.refusesTwoGatesWithOneIdAndAnImpossibleSize`, `refusesALayoutWithNoSpawn` |
-| The check after a swap refuses a gate whose place is blocked, and names differing blocks | `GateSitesTest.theCheckAfterASwapRefusesAGateWhoseFloorIsBlocked`, `theBlockCheckNamesWhatDiffers` |
+| The check after a swap refuses a blocked gate and names differing blocks | `GateSitesTest.theCheckAfterASwapRefusesAGateWhoseFloorIsBlocked`, `theBlockCheckNamesWhatDiffers` |
+| The hidden passage is sealed, or the rebuild refuses | `LivePlanTest` (5 tests) |
+| A block outside the old cave in the box refuses, named; unreadable refuses; height limits refuse | `BoxCheckTest` (6 tests); bot: `rebuild.mjs` foreign block |
+| cave.yml's rebuild record reads back exactly; anything missing or malformed makes it unreadable | `SeededTest` (3 tests) |
+| `waycave.admin` alone can't rebuild; the rebuild node can | `CaveRebuildTest` (3 tests); bot: `rebuild.mjs` |
+| Rebuild settings refuse unknown words; defaults match the design note | `CaveRebuildTest` (3 tests) |
+| Undo window: 0 is always, past it refuses, unreadable or future dates refuse, a cut-short rebuild always undoes | `CaveRebuildTest` (6 tests) |
+| A dry run changes no block or file | bot: `rebuild.mjs` (marker block, both files, no backup folder) |
+| Apply refuses without a dry run, after a refused one, a second time, and with a player inside | bot: `rebuild.mjs` |
+| Apply builds, and every gate stands at its checked place | bot: `rebuild.mjs` |
+| A changed backup makes undo refuse and change nothing | bot: `rebuild.mjs` |
+| Undo puts back every block and the old gates | bot: `rebuild.mjs` (plugin's own full compare, marker, 111 samples against the backup file, gate list) |
 
-Gaps, all for the next pass because the code doesn't exist yet: the swap command, the seeded state in `Cave` and
-`Station`, and the bot test (`test/rebuild.mjs`) that proves a dry run changes nothing, apply refuses with a player
-inside, and undo restores every block. Those safety rules need a bot test before release.
+Gaps: a server stopped halfway through apply (the journal closes the cave and only undo clears it; covered by
+`Cave` code and `SeededTest`, not by a bot, because killing the server mid-swap in a bot run is slow and flaky), the
+automatic put-back after a failed check (needs a way to make a check fail on purpose; for the next pass), and a bot
+walking through a rebuilt gate (26.1.2 only). Skipped as overkill: `CaveRebuild`'s chunk tickets and batching, which
+the bot run exercises end to end.
 
 ## 2026-12-01: four round 8 looks, two as picked and two with full curtains (0.10.0, not released)
 

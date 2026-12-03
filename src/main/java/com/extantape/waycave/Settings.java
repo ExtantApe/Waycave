@@ -133,6 +133,15 @@ final class Settings {
     record Sealed(boolean enabled, Set<String> hiddenGroups) {}
     final Sealed sealed;
 
+    /**
+     * The cave rebuild's choices (K986): the default seed and look, whether the Wayport gate takes the designed arch,
+     * whether the hidden passage is sealed with real rock, where the board stands, whether the monument and wall map
+     * come back, and how many days undo stays possible (0: always).
+     */
+    record Rebuild(long seed, String look, boolean wayportInArch, boolean sealPassage, boolean boardAtSpawn, boolean monument,
+                   boolean wallMap, int undoDays) {}
+    final Rebuild rebuild;
+
     private final Map<String, String> messages = new LinkedHashMap<>();
 
     Settings(FileConfiguration c) {
@@ -172,6 +181,7 @@ final class Settings {
         board = readBoard(c);
         wallMap = readWallMap(c);
         sealed = new Sealed(c.getBoolean("sealed-gates.enabled", false), Set.copyOf(c.getStringList("sealed-gates.hidden-groups")));
+        rebuild = readRebuild(c);
         stationWorld = c.getString("cave.world", "waycave");
         harmFree = c.getBoolean("cave.harm-free", true);
         hostileMobsFrom = c.getStringList("cave.hostile-mobs-from").stream().map(n -> n.trim().toLowerCase(java.util.Locale.ROOT))
@@ -295,6 +305,19 @@ final class Settings {
     /** The hearts a waygate asks for in this world. */
     int heartsFor(String world) {
         return gentleWorlds.contains(world) ? gentleHearts : moveHearts;
+    }
+
+    /** A word the rebuild settings don't know is an error, so a typo never quietly picks the other choice. */
+    static Rebuild readRebuild(ConfigurationSection c) {
+        String arch = c.getString("rebuild.arch-gate", "none"), passage = c.getString("rebuild.passage", "sealed"), board = c.getString("rebuild.board", "spawn");
+        if (board.equals("false")) board = "off"; // YAML reads a bare off as false
+        if (!arch.equals("none") && !arch.equals("wayport")) throw new IllegalArgumentException("rebuild.arch-gate must be none or wayport, not " + arch);
+        if (!passage.equals("sealed") && !passage.equals("open")) throw new IllegalArgumentException("rebuild.passage must be sealed or open, not " + passage);
+        if (!board.equals("spawn") && !board.equals("off")) throw new IllegalArgumentException("rebuild.board must be spawn or off, not " + board);
+        int days = c.getInt("rebuild.undo-days", 0);
+        if (days < 0) throw new IllegalArgumentException("rebuild.undo-days can't be below 0");
+        return new Rebuild(c.getLong("rebuild.seed", 20261129L), c.getString("rebuild.look", "waywillow"), arch.equals("wayport"),
+            passage.equals("sealed"), board.equals("spawn"), c.getBoolean("rebuild.monument", false), c.getBoolean("rebuild.wall-map", false), days);
     }
 
     Look look(String name) {

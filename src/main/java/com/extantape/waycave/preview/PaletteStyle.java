@@ -11,6 +11,12 @@ import java.util.Map;
 public final class PaletteStyle {
     private PaletteStyle() {}
 
+    /**
+     * Held by whoever is laying out a cave with these statics: the preview's build, or a live cave rebuild's dry run.
+     * Take it with compareAndSet(false, true) before {@link #use}, and give it back once the layout is done.
+     */
+    public static final java.util.concurrent.atomic.AtomicBoolean IN_USE = new java.util.concurrent.atomic.AtomicBoolean();
+
     static final String[] DEF = {Features.W_BARK, Features.W_LIGHT_A, Features.W_LIGHT_B, Features.W_LEAF_A, Features.W_LEAF_B,
         Features.W_TOP_A, Features.W_TOP_B, Features.W_STRAND, Features.M_BARK, Features.M_KNOT, Features.M_LIGHT, Features.M_LEAF, Features.M_TOP};
     static final double DEF_BERRY = Features.W_BERRY;

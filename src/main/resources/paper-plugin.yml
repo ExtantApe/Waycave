@@ -27,7 +27,7 @@ dependencies:
 permissions:
   # default: false everywhere an admin is concerned: operators get nothing for free.
   waycave.admin:
-    description: All of /gate. For a narrower role, grant waycave.admin.<subcommand> instead.
+    description: All of /gate except rebuild, which needs waycave.admin.rebuild. For a narrower role, grant waycave.admin.<subcommand> instead.
     default: false
   waycave.admin.help: {default: false}
   waycave.admin.list: {default: false}
@@ -42,7 +42,8 @@ permissions:
   waycave.admin.addworld: {default: false}
   waycave.admin.relayout: {default: false}
   waycave.admin.clearview: {default: false}
-  waycave.admin.clearview: {default: false}
+  # /gate rebuild swaps the whole cave for a seeded one. waycave.admin doesn't cover it: grant this node on its own.
+  waycave.admin.rebuild: {default: false}
   waycave.admin.reseed: {default: false}
   waycave.admin.reload: {default: false}
   waycave.admin.seedead:

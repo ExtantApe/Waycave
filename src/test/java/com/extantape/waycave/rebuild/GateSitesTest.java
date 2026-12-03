@@ -55,16 +55,13 @@ class GateSitesTest {
     }
 
     @Test
-    void everyGateGetsASafePlaceOrNoneDoes() {
+    void everyShippedLookPlacesAll31GatesSafely() {
         List<String> census = new ArrayList<>();
         for (String look : Preflight.SHIPPED_LOOKS.stream().sorted().toList()) for (long seed : SEEDS) {
             CavePlan p = plan(look, seed);
             GateSites.Result r = GateSites.find(p, thirtyOne(), WIDTH, HEIGHT);
             census.add(look + "/" + seed + ": " + (r.ok() ? "31 placed" : "refused: " + r.refusals()));
-            if (!r.ok()) {
-                assertEquals(List.of(), r.sites(), "a refusal places no gate");
-                continue;
-            }
+            assertTrue(r.ok(), look + "/" + seed + " should place all 31 gates: " + r.refusals());
             assertEquals(31, r.sites().size());
             Set<String> ids = new HashSet<>(), cells = new HashSet<>();
             for (GateSites.Site s : r.sites()) {

@@ -53,7 +53,8 @@ final class WallMap {
     void pass() {
         Settings.WallMapSettings s = plugin.settings().wallMap;
         World station = Bukkit.getWorld(plugin.settings().stationWorld);
-        if (!s.enabled() || station == null || plugin.station().platforms().isEmpty()) { removeFrames(); return; }
+        boolean rebuilt = plugin.cave().seeded() != null || plugin.cave().interrupted();
+        if (!s.enabled() || station == null || plugin.station().platforms().isEmpty() || (rebuilt && !plugin.settings().rebuild.wallMap())) { removeFrames(); return; }
         int[] c = plugin.station().center(station);
         int x0 = c[0] - s.tiles() / 2, z = c[1] - s.distance(), y0 = plugin.settings().stationY + 1;
         if (!station.isChunkLoaded(x0 >> 4, z >> 4)) { frames.clear(); return; }

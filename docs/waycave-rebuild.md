@@ -25,17 +25,22 @@ block of the live cave. This note covers swapping the live cave for a seeded one
   move, and anyone who logs in there during it starts in the main world.
 - **Backup before change, check after change.** If the check after a swap fails, the backup goes back by itself.
 
-## What is built on branch `waycave-rebuild` (first pass)
+## What is built on branch `waycave-rebuild`
 
 Plain Java with no server calls, in `com.extantape.waycave.rebuild`:
 
 - `GateSites`: finds a place for every gate in a seeded plan. A place is flat full-block floor with the gate's trigger
   (the biggest look in use, plus one block over it) open, a front row a player reaches from the spawn by the no-jump walk
   `Checks.gentle` uses, at least 6 blocks from the spawn, clear of the hidden passage and the designed arch, and 2 open
-  blocks from any other gate. Places with a wall right behind come first, as in the old cave. A group's gates go side by
-  side, the first group nearest the arch. Then every trigger is treated as a wall and the walk is done again: every
-  target and every gate front must still be reachable. A gate that cuts a walk off is set aside and the rest placed
-  again, up to 8 times. If any gate has no place, the answer is a refusal and no gate gets a place.
+  blocks from any other gate. Places with a wall right behind come first, as in the old cave. A group's gates go near
+  its first gate, the first group nearest the arch. Gates go in one at a time: a place is only taken if, with it and
+  every gate already placed treated as walls, every target and every gate front can still be walked to; otherwise the
+  next best place is tried. All of them are walked once more together at the end. If any gate has no place, the
+  answer is a refusal and no gate gets a place. With 31 gates in eight made-up groups, all 12 seed and look pairs tried
+  (six looks, seeds 20261129 and 20348238) place every gate.
+- `LivePlan`: seals the hidden passage (the rockfall fills its tunnel), and refuses if it could still be walked into.
+- `BoxCheck`: the box a rebuild clears is the old cave's bounds and the new cave's together. Outside the old cave's
+  own bounds every block must be air, so a build or ground nobody meant to lose stops the rebuild, named.
 - `Snapshot`: every block in a box, written as one gzip file, flushed to disk, read back and compared block for block
   before it counts, with its SHA-256 recorded. Loading refuses a file whose checksum differs, a cut-short file, a
   block index it doesn't list, a box over 40 million blocks, and trailing data.
@@ -44,64 +49,76 @@ Plain Java with no server calls, in `com.extantape.waycave.rebuild`:
   palebloom-full). Disk must hold twice the backup plus 512 MB.
 - `SwapCheck`: after a swap, compares the box block for block with the plan and walks the real blocks again with
   every gate as a wall.
+- `Seeded`: what `cave.yml` records, read strictly. Any part missing or of the wrong kind makes `cave.yml` unreadable,
+  and an unreadable `cave.yml` changes nothing.
 
-**Tested:** 23 unit tests in `src/test/java/com/extantape/waycave/rebuild`. **Not tested:** no server has run any of
-it, and nothing calls it yet.
+In the plugin:
 
-With 31 gates in eight made-up groups, 8 of the 12 seed and look pairs tried (six looks, seeds 20261129 and 20348238)
-place every gate. The other 4 refuse, because two gates side by side close off each other's fronts and the retry only
-sets aside a gate that cuts a walk off on its own. That refusal is the safe answer, but a seed the owner likes could hit
-it, so the next pass should retry pairs too, or space gates of one group further apart.
+- `/gate rebuild [status|dry [seed] [look]|apply|undo]`, node `waycave.admin.rebuild`. `waycave.admin` doesn't cover
+  it: the node has to be given on its own. The console can always run it.
+  - **dry** lays the cave out with the preview's own generator, seals the passage, finds every gate a place, stands
+    the new cave so its spawn is where the old spawn is, checks the box, reads it and works out the backup's size. It
+    changes no block and no file. It may load chunks the world hadn't made yet, which makes them as empty void.
+  - **apply** needs a dry run from the last 15 minutes. It refuses if `gates.yml`, `cave.yml` or any block in the box
+    changed since. It writes `rebuild-backups/<date-time>/` (the block snapshot and copies of both files), reads it back
+    and checks it, records it in `cave.yml` as a journal, and only then places blocks, 40,000 a tick with physics off.
+    Then it checks every block against the plan and walks the real blocks with every gate as a wall, records the seeded
+    cave, places the gates and checks each stands at its checked place. If any check fails, the backup goes back by
+    itself. A dry run is used once.
+  - **undo** checks each backup file against the checksum in `cave.yml` and the box it covers, places the blocks back,
+    compares every block, and only then writes `gates.yml` and `cave.yml` back and reads them again. `gates.yml` goes
+    back as it was just before the rebuild, so a gate moved by hand since is moved back too.
+  - **status** says which cave stands and whether a dry run is ready.
+- While apply or undo runs, or a rebuild was cut short (the journal is still in `cave.yml`): teleports into the cave are
+  refused, anyone who logs in or respawns there starts in the first other world, the gates aren't touched and no gate
+  is placed. Only undo clears a cut-short rebuild.
+- A seeded cave: never rebuilt from the old plan and never grown; the spawn, the gates (exactly on their places, with
+  no level shift), the Wayport gate and the border come from `cave.yml`. Trails are off and `/gate clearview` refuses
+  (both read the old shape). A world with no place is left out and reported, for an admin to place with `/gate move`.
+  Someone who logs in where the old cave's floor was is moved to the spawn.
+
+**Not built:** stone arches round the cave's gates, trails on the seeded cave, a place made automatically for a world
+added after the swap, and any automatic deletion of old backups.
 
 ## Build list, in order
 
-1. Unit tests for `GateSites`, `Snapshot`, `Preflight` and `SwapCheck` (done in this pass), then: retry gates that
-   cut a walk off in pairs, and sweep with the live server's real group sizes (counts only, no names).
-2. `Cave` gains a `seeded:` section in `cave.yml` (seed, look, where the box stands, spawn, each gate's place, the
-   backup's checksums). While it's there: no rebuild of the old plan, no growth, spawn from the section.
-   An unreadable section makes the whole file unreadable, as today.
-3. `Station` lays gates on the seeded places exactly (no `nearLevel` shift), the Wayport gate on its own place or
-   hidden, and the border round the new box. A world with no place gets none and is reported, like today's overflow.
-4. Trails off and `/gate clearview` refused in a seeded cave (both read the old shape), until the decisions below.
-5. `CaveRebuild` and `/gate rebuild dry|apply|undo|status` (node `waycave.admin.rebuild`): chunk snapshots taken on
-   the main thread and read off it; backup of the box covering both caves, plus copies of `gates.yml` and `cave.yml`;
-   blocks placed in batches per tick without physics; `SwapCheck`; then gates moved and both files saved, or the
-   backup put back. Undo checks the backup's checksum, places it back, compares every block, restores both files and
-   reloads them.
-6. A box check: any block in the box that isn't the old cave's own (builds, ground) refuses the swap.
-7. Bot test (`test/rebuild.mjs`) on a throwaway 26.3 small server: dry run changes nothing (box hash before and after);
-   apply refused with a bot inside, without a dry run, and with a bad look; apply builds and every gate's front is
-   reachable; a bot walks through one gate on 26.1.2 only (bots can't move on 26.2 and 26.3); undo puts every block
-   back (hash equal to before) and the old gates back; a hand-damaged backup makes undo refuse and change nothing.
-8. Copy rehearsal on a clone of the live server's backup, then the owner's go for the stop.
+1. Done: `GateSites`, `Snapshot`, `Preflight`, `SwapCheck`, `LivePlan`, `BoxCheck`, `Seeded`, with unit tests.
+2. Done: `Cave` and `Station` follow the seeded cave, trails and clearview are off in it.
+3. Done: `CaveRebuild` and `/gate rebuild`.
+4. Done: bot test `test/rebuild.mjs` on a throwaway small server (see the CHANGELOG for versions and results).
+5. Next: a dry run on a copy of the live server's backup with its real group sizes (counts only, no names), a full
+   rehearsal there, then the owner's go for the stop.
 
 ## Decisions the owner needs to make
 
-These aren't settled by the plan or the looks, so nothing above guesses them.
+Each has a default from this note and, where it can, a setting under `rebuild:` in `config.yml`, so the owner's answer
+is a config change. The defaults are only defaults until the owner answers.
 
-1. **Which seed and which look** the live cave gets. The six looks are all shipped; the owner picks after walking them.
-2. **How gates are arranged.** The first pass puts each group's gates side by side, the first group nearest the
-   designed arch. Is that right, or should each group have its own corner of the cavern, as the old chambers did?
-3. **What the designed gate arch is for.** It stays as built, with no gate in it. It could hold the Wayport gate, or one
-   world's gate.
-4. **Stone arches round the cave's gates.** The live gates are pictures with no blocks. Should each cave gate get a
-   block arch from `GateDesign`, as the preview has? The other end of each gate is in a survival world, so matching
-   arches there would change blocks in players' worlds and touch claims.
-5. **Where the Trails board, monument and wall map go.** Today they stand round the old start chamber. The board is how
-   players buy gates (D284), so it can't simply be left off.
-6. **Trails** follow the old tunnels. Rebuild trails on the seeded cave's walk, or leave them off?
-7. **A world added after the swap.** Plan a new place by running a dry run again (which moves no existing gate), or have
-   an admin place it by hand?
-8. **How long the backup is kept,** and whether undo stays possible after players have used the new cave for a while
-   (an undo puts back the old blocks, but nothing players can change lives in the cave, since it's protected).
+1. **Which seed and which look** the live cave gets. Default: seed 20261129 in Waywillow. Setting: `rebuild.seed`
+   and `rebuild.look` (a dry run can also name its own).
+2. **How gates are arranged.** Default: each group's gates near its first gate, the first group nearest the designed
+   arch. Another arrangement, such as each group in its own corner as the old chambers were, needs code.
+3. **What the designed gate arch is for.** Default: it stays as built, with no gate in it. Setting: `rebuild.arch-gate`
+   (`none` or `wayport`). One world's gate in it would need code.
+4. **Stone arches round the cave's gates.** Default: none; the gates stay pictures with no blocks, as today. Arches need
+   code, and matching arches at the other end would change blocks in players' worlds and touch claims.
+5. **Where the Trails board, monument and wall map go.** Default: the board stands in front of the new spawn, since it's
+   how players buy gates (D284); the monument and the wall map are left out. Settings: `rebuild.board` (`spawn` or
+   `off`), `rebuild.monument`, `rebuild.wall-map`.
+6. **Trails** follow the old tunnels. Default: off in a seeded cave. Trails on the seeded cave's walk need code.
+7. **A world added after the swap.** Default: it gets no gate in the cave and the console says so; an admin places it
+   with `/gate move`. Planning a place by itself needs code.
+8. **How long the backup is kept, and how long undo stays possible.** Default: the backup is kept until an admin
+   deletes it, and undo is always possible. Setting: `rebuild.undo-days` (0 means always). Backups are never deleted
+   by the plugin.
+9. **The hidden passage** (new in this pass). Default: sealed by its rockfall, as the preview shows it. Setting:
+   `rebuild.passage` (`sealed` or `open`).
 
 ## Limits known now
 
 - The block backup covers the cave's box and the two files. The kit's full server backup before the stop still runs.
 - Display entities (gates, labels, board) aren't in the block backup; the plugin draws them again from the files.
+- The snapshot keeps block states, not block entity contents (chest items, sign text). The cave has none the plugin
+  builds, but anything an admin put there by hand isn't kept.
+- YAML reads a bare `off` as false, so `rebuild.board` takes `off` and `false` alike.
 - Bots can't judge looks, and on 26.2 and 26.3 they can't walk.
-
-## No bot run yet
-
-On 2026-12-02 the Mac had about 31 GB free, at the floor the live stop needs, so the coordinator held this pass to unit
-tests and design: no test server and no bot run.

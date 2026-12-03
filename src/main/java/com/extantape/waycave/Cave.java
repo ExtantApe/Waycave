@@ -2,6 +2,7 @@ package com.extantape.waycave;
 
 import com.extantape.waycave.CaveLayout.Plan;
 import com.extantape.waycave.CaveLayout.Socket;
+import com.extantape.waycave.rebuild.Seeded;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -35,6 +36,10 @@ final class Cave {
     private String built = "";
     private boolean readable = true;
     private boolean building;
+    /** The seeded cave that replaced the old one, or null while the old cave stands (K986). */
+    private Seeded.Cave seeded;
+    /** Written before a rebuild moves its first block, cleared once it's done or put back. Found at load: cut short. */
+    private Seeded.Backup journal;
 
     Cave(WaycavePlugin plugin, File file) {
         this.plugin = plugin;
@@ -50,11 +55,27 @@ final class Cave {
             if (y.getConfigurationSection("plan") == null) throw new IllegalArgumentException("cave.yml has no plan");
             plan = CaveLayout.fromMap(deep(y.getConfigurationSection("plan")));
             built = y.getString("built", "");
+            if (y.contains("seeded") && !y.isConfigurationSection("seeded")) throw new IllegalArgumentException("cave.yml's seeded entry isn't a section");
+            if (y.contains("rebuilding") && !y.isConfigurationSection("rebuilding")) throw new IllegalArgumentException("cave.yml's rebuilding entry isn't a section");
+            seeded = y.isConfigurationSection("seeded") ? Seeded.cave(deep(y.getConfigurationSection("seeded"))) : null;
+            journal = y.isConfigurationSection("rebuilding") ? Seeded.backup(deep(y.getConfigurationSection("rebuilding"))) : null;
             shape = null;
         } catch (IOException | InvalidConfigurationException | RuntimeException e) {
             readable = false;
             plugin.getLogger().log(Level.SEVERE, "cave.yml can't be read, so the cave won't be changed until it's fixed", e);
         }
+    }
+
+    /** Reads cave.yml again from scratch, after an undo put the old file back. Returns whether it read cleanly. */
+    boolean reload() {
+        plan = null;
+        shape = null;
+        built = "";
+        seeded = null;
+        journal = null;
+        readable = true;
+        load();
+        return readable;
     }
 
     /** A saved section as plain maps and lists, which is what {@link CaveLayout#fromMap} reads. */
@@ -72,6 +93,8 @@ final class Cave {
         YamlConfiguration y = new YamlConfiguration();
         y.set("plan", CaveLayout.toMap(plan));
         y.set("built", built);
+        if (seeded != null) y.set("seeded", Seeded.toMap(seeded));
+        if (journal != null) y.set("rebuilding", Seeded.toMap(journal));
         try {
             GateStore.writeAtomically(file, y.saveToString());
             return true;
@@ -83,6 +106,46 @@ final class Cave {
 
     boolean exists() {
         return plan != null;
+    }
+
+    boolean readable() {
+        return readable;
+    }
+
+    /** The seeded cave that stands, or null while the old one does. */
+    Seeded.Cave seeded() {
+        return seeded;
+    }
+
+    /** A rebuild started and never finished or put itself back: blocks may be half placed. Only an undo clears it. */
+    boolean interrupted() {
+        return journal != null;
+    }
+
+    Seeded.Backup journal() {
+        return journal;
+    }
+
+    /** Records the backup before a rebuild's first block moves. False when cave.yml couldn't be saved: then don't start. */
+    boolean startRebuild(Seeded.Backup backup) {
+        if (!readable || plan == null || seeded != null || journal != null) return false;
+        journal = backup;
+        if (save()) return true;
+        journal = null;
+        return false;
+    }
+
+    /** The swap passed its checks: the seeded cave stands now. False if cave.yml couldn't be saved. */
+    boolean finishRebuild(Seeded.Cave cave) {
+        seeded = cave;
+        journal = null;
+        return save();
+    }
+
+    /** The rebuild put its own backup back: the old cave stands as it was. False if cave.yml couldn't be saved. */
+    boolean cancelRebuild() {
+        journal = null;
+        return save();
     }
 
     Plan plan() {
@@ -118,6 +181,12 @@ final class Cave {
 
     /** The start chamber's spawn: north of the monument, looking at it. */
     Location spawn(World world) {
+        if (seeded != null) {
+            double[] sp = seeded.spawn();
+            Location at = new Location(world, sp[0], sp[1], sp[2]);
+            at.setYaw((float) sp[3]);
+            return at;
+        }
         CaveShape s = shape();
         int x = 0, z = -9;
         while (z > -13 && !s.walkable(x, z)) z--;
@@ -139,7 +208,8 @@ final class Cave {
      */
     List<String> plan(long seed, Map<String, Integer> gates) {
         List<String> noRoom = new ArrayList<>();
-        if (!readable) return noRoom;
+        // A seeded cave never grows: a group added later gets a place from another dry run, or from an admin.
+        if (!readable || seeded != null || journal != null) return noRoom;
         boolean changed = false;
         if (plan == null) {
             plan = CaveLayout.fresh(seed);
@@ -175,7 +245,7 @@ final class Cave {
     }
 
     boolean needsBuild() {
-        return plan != null && readable && (!marker().equals(built));
+        return plan != null && readable && seeded == null && journal == null && (!marker().equals(built));
     }
 
     /**
@@ -187,6 +257,11 @@ final class Cave {
     CompletableFuture<List<String>> ensureBuilt(World world) {
         List<String> problems = new ArrayList<>();
         if (plan == null || !readable) return CompletableFuture.completedFuture(problems);
+        if (journal != null) {
+            problems.add("A cave rebuild was cut short, so no gate is placed. /gate rebuild undo puts the old cave back.");
+            return CompletableFuture.completedFuture(problems);
+        }
+        if (seeded != null) return CompletableFuture.completedFuture(problems); // the rebuild checked it
         CaveShape s = shape();
         List<String> flaws = s.unreachable();
         if (!flaws.isEmpty()) {

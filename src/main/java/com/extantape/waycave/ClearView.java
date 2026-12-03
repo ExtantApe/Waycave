@@ -55,6 +55,8 @@ final class ClearView {
         if (busy) return "A clearview is already running.";
         if (world == null) return "The cave's world isn't loaded.";
         if (!plugin.cave().exists()) return "There's no cave yet.";
+        if (plugin.cave().seeded() != null || plugin.cave().interrupted()) return "The cave has been rebuilt from a seed, and clearview only knows the old cave's shape.";
+        if (plugin.rebuild() != null && plugin.rebuild().busy()) return "The cave is being rebuilt. Try again when it's done.";
         if (plugin.station().generating() || plugin.cave().needsBuild()) return "The cave isn't built, or is being built. Try again when it's done.";
         return null;
     }

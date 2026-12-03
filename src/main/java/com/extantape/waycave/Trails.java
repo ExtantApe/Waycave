@@ -61,7 +61,9 @@ final class Trails implements Listener {
     }
 
     private boolean wanted() {
-        return plugin.settings().trails && plugin.cave().exists() && plugin.cave().shape() != null;
+        // Trails follow the old cave's tunnels, so a rebuilt cave has none (K986; turning them on there needs code).
+        return plugin.settings().trails && plugin.cave().exists() && plugin.cave().seeded() == null && !plugin.cave().interrupted()
+            && plugin.cave().shape() != null;
     }
 
     void refreshAll() {

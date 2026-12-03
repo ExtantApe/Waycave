@@ -55,6 +55,13 @@ public final class Snapshot {
     public int yOf(long i) { return y0 + (int) (i / ((long) w * d)); }
     public String at(long i) { return kinds.get(cells[(int) i]); }
 
+    /** The block at a spot in the world, or null outside the box. */
+    public String get(int x, int y, int z) {
+        int dx = x - x0, dy = y - y0, dz = z - z0;
+        if (dx < 0 || dy < 0 || dz < 0 || dx >= w || dy >= h || dz >= d) return null;
+        return kinds.get(cells[(dy * d + dz) * w + dx]);
+    }
+
     /** Reads every block in the box. Throws if the box is empty or too big to be a cave. */
     public static Snapshot take(String world, int x0, int y0, int z0, int w, int h, int d, Reader r) {
         if (w <= 0 || h <= 0 || d <= 0) throw new IllegalArgumentException("the box is empty");
