@@ -12,17 +12,24 @@
   in are refused and anyone logging in or respawning there starts in another world, and the same holds while a cut-short
   rebuild waits for undo. In a seeded cave, gates stand exactly on their places, trails are off, `/gate clearview`
   refuses, and the Trails board stands in front of the spawn. A block that isn't the cave's in the box stops the dry run,
-  named. The owner's open choices are `rebuild:` settings in `config.yml` with the design note's defaults (seed
+  named, and so does any block holding contents (a chest, a sign), since the snapshot keeps block states only. The
+  journal in `cave.yml` (written with a flush to disk) stays until every block and gate has passed, so the cave stays
+  closed and undoable until then. With no other world to send them to, a player starting in the closed cave is kicked
+  with a message. The owner's open choices are `rebuild:` settings in `config.yml` with the design note's defaults (seed
   20261129, Waywillow, no gate in the arch, passage sealed, board at the spawn, no monument or wall map, undo always).
-  Gate places now work for all 12 seed and look pairs tried with 31 gates (they were 8): each gate goes in only where it
-  cuts no walk off. Details and the decision list are in `docs/waycave-rebuild.md`. **Tested:** 241 unit tests, 0
-  failing, 1 skipped (the existing skip), including every rebuild refusal, the permission, the settings and the undo
-  window; the bot suite `test/rebuild.mjs` passed 38 of 38 on Paper 26.1.2, 26.2 and 26.3, each on a small made-up server (dry run changes
-  no block or file, refusals for no dry run, a bad look, a foreign block and a player inside, apply builds and every
-  gate stands at its place, a changed backup makes undo refuse and change nothing, undo puts back the marker block,
-  111 sampled blocks, `cave.yml` and every gate). **Not tested:** a real server copy or the live group sizes, a real game
-  client, a bot walking through a gate in the rebuilt cave, and a server stopped halfway through apply (the journal
-  path is unit-tested only).
+  Gate places now work for all 12 seed and look pairs tried with 31 gates at the largest shipped gate size, 3 by 5, in
+  three groupings (eight uneven groups, one group, 31 groups of one): each gate goes in only where it cuts no walk off. Details and the decision list are in `docs/waycave-rebuild.md`. **Tested:** unit tests (`./gradlew build`, counts in the PR) for the preflight refusals, the snapshot, gate places,
+  the box check, the settings, the permission, the undo window, the 15-minute dry-run expiry, a changed `gates.yml`
+  or `cave.yml`, a changed block in the box, blocks with contents, the journal in `cave.yml` (written before blocks
+  move, kept until the gates pass, read back after a restart, refusing a second rebuild and the cave build), and the
+  closed-cave rule the join, respawn and teleport guards share. The bot suite `test/rebuild.mjs` runs on a small
+  made-up server: dry run changes no block or file, refusals for no dry run, a bad look, a foreign block, a chest in the
+  box and a player inside, apply builds and every gate stands at its place, a changed backup makes undo refuse and
+  change nothing, undo puts back the marker block, 111 sampled blocks, `cave.yml` and every gate. **Not tested:** a real
+  server copy or the live group sizes, a real game client, a bot walking through a gate in the rebuilt cave, a server
+  stopped partway through apply on a real server (the journal is unit-tested in `Cave`, the restart itself isn't), the
+  automatic put-back after a failed check, a put-back or undo that fails partway, a throw in the place timer, the guard
+  event handlers themselves (their shared rule is unit-tested), and the kick with no other world.
 
 ## 0.10.0 (2026-12-02)
 

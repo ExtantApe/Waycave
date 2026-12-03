@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.io.StringReader;
 import java.lang.reflect.Proxy;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Set;
+import com.extantape.waycave.rebuild.BoxCheck.Box;
+import com.extantape.waycave.rebuild.Snapshot;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
@@ -91,5 +94,97 @@ class CaveRebuildTest {
 
     @Test void aCutShortRebuildCanAlwaysBeUndone() {
         assertNull(CaveRebuild.tooOld("20200101-000000", 3, false, NOW));
+    }
+
+    // --- what apply checks against its dry run ---
+
+    @Test void aDryRunIsGoodForFifteenMinutesAndNoLonger() {
+        long at = 1_000_000L;
+        assertEquals(15 * 60 * 1000L, CaveRebuild.FRESH_MS);
+        assertTrue(CaveRebuild.fresh(at, at));
+        assertTrue(CaveRebuild.fresh(at, at + CaveRebuild.FRESH_MS), "exactly 15 minutes is still good");
+        assertFalse(CaveRebuild.fresh(at, at + CaveRebuild.FRESH_MS + 1), "a millisecond past is stale");
+        assertFalse(CaveRebuild.fresh(at, at - 1), "a clock that went backwards can't vouch for it");
+    }
+
+    static final String A = "a".repeat(64), B = "b".repeat(64);
+
+    @Test void applyRefusesWhenGatesYmlOrCaveYmlChanged() {
+        assertNull(CaveRebuild.filesChanged(A, B, A, B));
+        assertNotNull(CaveRebuild.filesChanged(A, B, B, B), "gates.yml changed");
+        assertNotNull(CaveRebuild.filesChanged(A, B, A, A), "cave.yml changed");
+        assertNotNull(CaveRebuild.filesChanged(A, B, null, B), "gates.yml can't be read");
+        assertNotNull(CaveRebuild.filesChanged(A, B, A, null), "cave.yml can't be read");
+    }
+
+    static Snapshot box(String corner) {
+        return Snapshot.take("waycave", 0, 60, 0, 3, 3, 3, (x, y, z) -> x == 0 && y == 60 && z == 0 ? corner : "minecraft:stone");
+    }
+
+    @Test void applyRefusesWhenOneBlockInTheBoxChanged() throws Exception {
+        String sha = Snapshot.sha256(box("minecraft:stone").encode());
+        assertNull(CaveRebuild.boxChanged(sha, box("minecraft:stone")));
+        String why = CaveRebuild.boxChanged(sha, box("minecraft:oak_planks"));
+        assertNotNull(why);
+        assertTrue(why.contains("dry again"), why);
+    }
+
+    // --- blocks with contents ---
+
+    static final Box CAVE = new Box(0, 60, 0, 20, 80, 20);
+
+    @Test void aChestInTheBoxIsARefusalThatNamesIt() {
+        String why = CaveRebuild.contentsRefusal(CAVE, List.of(new CaveRebuild.Contents("minecraft:chest", 3, 61, 4)));
+        assertNotNull(why);
+        assertTrue(why.contains("chest at 3 61 4"), why);
+        assertTrue(why.contains("1 block "), why);
+    }
+
+    @Test void blocksWithContentsOutsideTheBoxDontCount() {
+        assertNull(CaveRebuild.contentsRefusal(CAVE, List.of(new CaveRebuild.Contents("minecraft:chest", 21, 61, 4),
+            new CaveRebuild.Contents("minecraft:oak_sign", 3, 59, 4))));
+        assertNull(CaveRebuild.contentsRefusal(CAVE, List.of()));
+    }
+
+    @Test void manyBlocksWithContentsAreCountedAndTheFirstFewNamed() {
+        List<CaveRebuild.Contents> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) many.add(new CaveRebuild.Contents("minecraft:barrel", i, 62, 1));
+        String why = CaveRebuild.contentsRefusal(CAVE, many);
+        assertTrue(why.contains("12 blocks"), why);
+        assertTrue(why.contains("barrel at 7 62 1"), why);
+        assertFalse(why.contains("barrel at 8 62 1"), why);
+        assertTrue(why.contains("and 4 more"), why);
+    }
+
+    // --- the guards: closed, and who may arrive ---
+
+    @Test void theCaveIsClosedWhileBlocksMoveAndOpenDuringADryRun() {
+        assertFalse(CaveRebuild.closed(null, false, false));
+        assertFalse(CaveRebuild.closed("a rebuild dry run", false, false));
+        assertTrue(CaveRebuild.closed("a cave rebuild", false, false));
+        assertTrue(CaveRebuild.closed("a rebuild undo", false, false));
+    }
+
+    @Test void aCutShortOrFailedRebuildKeepsTheCaveClosedWithNothingRunning() {
+        assertTrue(CaveRebuild.closed(null, true, false), "journal found at start");
+        assertTrue(CaveRebuild.closed(null, false, true), "a put-back that didn't finish");
+        assertTrue(CaveRebuild.closed("a rebuild dry run", true, false));
+    }
+
+    @Test void whileClosedNobodyArrivesFromElsewhere() {
+        assertEquals(CaveRebuild.Guard.SEND_AWAY, CaveRebuild.guard(true, true, false, true));
+    }
+
+    @Test void whileClosedWithNoOtherWorldThePlayerIsKickedNotLeftInside() {
+        assertEquals(CaveRebuild.Guard.KICK, CaveRebuild.guard(true, true, false, false));
+    }
+
+    @Test void someoneAlreadyInsideMayBeMovedWithinIt() {
+        assertEquals(CaveRebuild.Guard.LET_IN, CaveRebuild.guard(true, true, true, false));
+    }
+
+    @Test void anOpenCaveOrAnotherWorldLetsEveryoneThrough() {
+        assertEquals(CaveRebuild.Guard.LET_IN, CaveRebuild.guard(false, true, false, false));
+        assertEquals(CaveRebuild.Guard.LET_IN, CaveRebuild.guard(true, false, false, false));
     }
 }

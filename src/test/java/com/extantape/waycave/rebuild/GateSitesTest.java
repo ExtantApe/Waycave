@@ -23,7 +23,9 @@ import org.yaml.snakeyaml.Yaml;
  * place that stops being open floor after the swap fails the check that would put the old cave back.
  */
 class GateSitesTest {
-    static final int WIDTH = 3, HEIGHT = 4;
+    /** The gate size the plugin plans for: the largest over every look in the shipped config.yml (fargate is 3 by 5). */
+    static final int[] SIZE = shippedGateSize();
+    static final int WIDTH = SIZE[0], HEIGHT = SIZE[1];
     static final long[] SEEDS = {20261129L, 20348238L};
     static final Map<String, CavePlan> PLANS = new LinkedHashMap<>();
 
@@ -46,31 +48,63 @@ class GateSitesTest {
         });
     }
 
-    /** 31 gates in eight made-up groups, as many gates as the live cave keeps. */
-    static List<GateSites.Want> thirtyOne() {
-        int[] sizes = {6, 5, 5, 4, 4, 3, 2, 2};
+    @SuppressWarnings("unchecked")
+    static int[] shippedGateSize() {
+        try (InputStream in = GateSitesTest.class.getResourceAsStream("/config.yml")) {
+            Map<String, Object> looks = (Map<String, Object>) ((Map<String, Object>) new Yaml().load(in)).get("looks");
+            int w = 1, h = 2; // the plugin's own floor, as CaveRebuild.gateSize starts
+            for (Object v : looks.values()) {
+                Map<String, Object> look = (Map<String, Object>) v;
+                w = Math.max(w, ((Number) look.getOrDefault("width", 3)).intValue());
+                h = Math.max(h, ((Number) look.getOrDefault("height", 4)).intValue());
+            }
+            return new int[] {w, h};
+        } catch (java.io.IOException e) { throw new RuntimeException(e); }
+    }
+
+    /**
+     * 31 gates, as many as a large cave keeps, split into groups three ways: eight uneven groups, one group holding all
+     * of them, and every gate in a group of its own. The real group sizes stay off the repo; these bracket them.
+     */
+    static final int[][] GROUPINGS = {{6, 5, 5, 4, 4, 3, 2, 2}, {31}, ones(31)};
+
+    static int[] ones(int n) {
+        int[] out = new int[n];
+        java.util.Arrays.fill(out, 1);
+        return out;
+    }
+
+    static List<GateSites.Want> thirtyOne() { return thirtyOne(GROUPINGS[0]); }
+
+    static List<GateSites.Want> thirtyOne(int[] sizes) {
         List<GateSites.Want> out = new ArrayList<>();
         for (int g = 0; g < sizes.length; g++) for (int i = 0; i < sizes[g]; i++) out.add(new GateSites.Want("station-g" + g + "w" + i, "group" + g));
         return out;
     }
 
     @Test
+    void theSizeIsTheLargestShippedLook() {
+        assertArrayEquals(new int[] {3, 5}, SIZE, "the shipped looks are default 3x4 and fargate 3x5");
+    }
+
+    @Test
     void everyShippedLookPlacesAll31GatesSafely() {
         List<String> census = new ArrayList<>();
-        for (String look : Preflight.SHIPPED_LOOKS.stream().sorted().toList()) for (long seed : SEEDS) {
+        for (String look : Preflight.SHIPPED_LOOKS.stream().sorted().toList()) for (long seed : SEEDS) for (int[] grouping : GROUPINGS) {
             CavePlan p = plan(look, seed);
-            GateSites.Result r = GateSites.find(p, thirtyOne(), WIDTH, HEIGHT);
-            census.add(look + "/" + seed + ": " + (r.ok() ? "31 placed" : "refused: " + r.refusals()));
-            assertTrue(r.ok(), look + "/" + seed + " should place all 31 gates: " + r.refusals());
+            String name = look + "/" + seed + " in " + grouping.length + " groups at " + WIDTH + "x" + HEIGHT;
+            GateSites.Result r = GateSites.find(p, thirtyOne(grouping), WIDTH, HEIGHT);
+            census.add(name + ": " + (r.ok() ? "31 placed" : "refused: " + r.refusals()));
+            assertTrue(r.ok(), name + " should place all 31 gates: " + r.refusals());
             assertEquals(31, r.sites().size());
             Set<String> ids = new HashSet<>(), cells = new HashSet<>();
             for (GateSites.Site s : r.sites()) {
                 assertTrue(ids.add(s.id()), "one place per gate");
-                for (int[] c : GateSites.plane(s, WIDTH)) assertTrue(cells.add(c[0] + "," + s.y() + "," + c[1]), look + "/" + seed + ": two gates share a block");
+                for (int[] c : GateSites.plane(s, WIDTH)) assertTrue(cells.add(c[0] + "," + s.y() + "," + c[1]), name + ": two gates share a block");
                 double dx = s.x() - p.spawn[0], dz = s.z() - p.spawn[2];
-                assertTrue(Math.sqrt(dx * dx + dz * dz) >= GateSites.SPAWN_CLEAR - WIDTH, look + "/" + seed + ": a gate too near the spawn");
+                assertTrue(Math.sqrt(dx * dx + dz * dz) >= GateSites.SPAWN_CLEAR - WIDTH, name + ": a gate too near the spawn");
             }
-            assertEquals(List.of(), SwapCheck.gates(p, Checks.of(p), r.sites(), WIDTH, HEIGHT), look + "/" + seed + ": the places fail their own check");
+            assertEquals(List.of(), SwapCheck.gates(p, Checks.of(p), r.sites(), WIDTH, HEIGHT), name + ": the places fail their own check");
         }
         System.out.println("Gate places in seeded caves:\n  " + String.join("\n  ", census));
     }

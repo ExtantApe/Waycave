@@ -125,6 +125,14 @@ if (box) {
   check('a refused dry run leaves nothing to apply', /Run \/gate rebuild dry first/.test(said), said)
 }
 
+// A chest inside the old cave: the snapshot keeps block states only, so its contents would be lost. A refusal, naming it.
+await s.ask(`execute in waycave run setblock ${marker.join(' ')} chest`, 600)
+check('control: the chest stands in the old cave', await blockIs(...marker, 'chest'))
+said = await rebuild('dry')
+check('a chest in the box stops the dry run and is named with its place', /Nothing changed\./.test(said) && /with contents/.test(said) && said.includes(`chest at ${marker.join(' ')}`), said)
+await s.ask(`execute in waycave run setblock ${marker.join(' ')} gold_block`, 600)
+check('control: the marker is back in the chest\'s place', await blockIs(...marker, 'gold_block'))
+
 // ---------- a player in the cave ----------
 console.log('\n# Nobody in the cave')
 const kid = await joinBot('rebuildkid', { physics: false })

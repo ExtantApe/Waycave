@@ -30,7 +30,8 @@ final class Cave {
 
     private final WaycavePlugin plugin;
     private final File file;
-    private final CaveBuilder builder;
+    /** Made on first use: its block palette needs a running server, and the journal's tests have none. */
+    private CaveBuilder builder;
     private Plan plan;
     private CaveShape shape;
     private String built = "";
@@ -44,7 +45,6 @@ final class Cave {
     Cave(WaycavePlugin plugin, File file) {
         this.plugin = plugin;
         this.file = file;
-        this.builder = new CaveBuilder(plugin);
     }
 
     void load() {
@@ -135,17 +135,30 @@ final class Cave {
         return false;
     }
 
-    /** The swap passed its checks: the seeded cave stands now. False if cave.yml couldn't be saved. */
-    boolean finishRebuild(Seeded.Cave cave) {
+    /**
+     * The blocks passed their checks: the seeded cave is recorded so its gates can be placed, and the journal stays, so
+     * the cave stays closed and undo stays possible until the gates pass too. False if cave.yml couldn't be saved.
+     */
+    boolean recordSeeded(Seeded.Cave cave) {
+        if (!readable || journal == null || seeded != null) return false;
         seeded = cave;
-        journal = null;
-        return save();
+        if (save()) return true;
+        seeded = null;
+        return false;
     }
 
-    /** The rebuild put its own backup back: the old cave stands as it was. False if cave.yml couldn't be saved. */
-    boolean cancelRebuild() {
+    /** Every block and gate passed: the journal goes, and the cave opens. False if cave.yml couldn't be saved. */
+    boolean finishRebuild() {
+        if (!readable || journal == null || seeded == null) return false;
+        Seeded.Backup was = journal;
         journal = null;
-        return save();
+        if (save()) return true;
+        journal = was;
+        return false;
+    }
+
+    private boolean rebuildPlacingGates() {
+        return plugin != null && plugin.rebuild() != null && plugin.rebuild().placingGates();
     }
 
     Plan plan() {
@@ -257,7 +270,8 @@ final class Cave {
     CompletableFuture<List<String>> ensureBuilt(World world) {
         List<String> problems = new ArrayList<>();
         if (plan == null || !readable) return CompletableFuture.completedFuture(problems);
-        if (journal != null) {
+        // The one exception: the rebuild itself placing the gates of a cave whose blocks have passed.
+        if (journal != null && !(seeded != null && rebuildPlacingGates())) {
             problems.add("A cave rebuild was cut short, so no gate is placed. /gate rebuild undo puts the old cave back.");
             return CompletableFuture.completedFuture(problems);
         }
@@ -272,6 +286,7 @@ final class Cave {
         building = true;
         CompletableFuture<List<String>> done = new CompletableFuture<>();
         plugin.getLogger().info("Building the cave: " + plan.chambers().size() + " chambers, " + plan.tunnels().size() + " tunnels.");
+        if (builder == null) builder = new CaveBuilder(plugin);
         builder.build(world, s, originX(), originY(), originZ()).whenComplete((v, error) -> {
             building = false;
             if (error != null) {
@@ -312,6 +327,6 @@ final class Cave {
     }
 
     void stop() {
-        builder.cancel();
+        if (builder != null) builder.cancel();
     }
 }

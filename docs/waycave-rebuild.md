@@ -58,20 +58,26 @@ In the plugin:
   it: the node has to be given on its own. The console can always run it.
   - **dry** lays the cave out with the preview's own generator, seals the passage, finds every gate a place, stands
     the new cave so its spawn is where the old spawn is, checks the box, reads it and works out the backup's size. It
-    changes no block and no file. It may load chunks the world hadn't made yet, which makes them as empty void.
+    changes no block and no file. Any block in the box holding contents (a chest, a sign, a barrel) stops it, named
+    with its place, since the backup can't keep contents. It may load chunks the world hadn't made yet, which makes
+    them as empty void.
   - **apply** needs a dry run from the last 15 minutes. It refuses if `gates.yml`, `cave.yml` or any block in the box
     changed since. It writes `rebuild-backups/<date-time>/` (the block snapshot and copies of both files), reads it back
     and checks it, records it in `cave.yml` as a journal, and only then places blocks, 40,000 a tick with physics off.
     Then it checks every block against the plan and walks the real blocks with every gate as a wall, records the seeded
-    cave, places the gates and checks each stands at its checked place. If any check fails, the backup goes back by
-    itself. A dry run is used once.
+    cave, places the gates and checks each stands at its checked place. Only then does the journal leave `cave.yml`, so
+    a stop or failure at any point before that leaves the cave closed with its backup on record. If any check fails, the
+    backup goes back by itself. A dry run is used once. A tick that throws while placing stops the placing there, once,
+    and counts as a failed check.
   - **undo** checks each backup file against the checksum in `cave.yml` and the box it covers, places the blocks back,
     compares every block, and only then writes `gates.yml` and `cave.yml` back and reads them again. `gates.yml` goes
     back as it was just before the rebuild, so a gate moved by hand since is moved back too.
   - **status** says which cave stands and whether a dry run is ready.
-- While apply or undo runs, or a rebuild was cut short (the journal is still in `cave.yml`): teleports into the cave are
-  refused, anyone who logs in or respawns there starts in the first other world, the gates aren't touched and no gate
-  is placed. Only undo clears a cut-short rebuild.
+- While apply or undo runs, while a rebuild was cut short (the journal is still in `cave.yml`), or after a put-back or
+  undo stopped partway: teleports into the cave are refused, anyone who logs in or respawns there starts in the first
+  other world, the gates aren't touched and no gate is placed. If there's no other world, they're kicked with a message
+  saying why, so nobody is left inside. Only an undo that passes clears it. An undo that stops before moving a block
+  leaves the cave as it was.
 - A seeded cave: never rebuilt from the old plan and never grown; the spawn, the gates (exactly on their places, with
   no level shift), the Wayport gate and the border come from `cave.yml`. Trails are off and `/gate clearview` refuses
   (both read the old shape). A world with no place is left out and reported, for an admin to place with `/gate move`.
@@ -118,7 +124,11 @@ is a config change. The defaults are only defaults until the owner answers.
 
 - The block backup covers the cave's box and the two files. The kit's full server backup before the stop still runs.
 - Display entities (gates, labels, board) aren't in the block backup; the plugin draws them again from the files.
-- The snapshot keeps block states, not block entity contents (chest items, sign text). The cave has none the plugin
-  builds, but anything an admin put there by hand isn't kept.
+- The snapshot keeps block states only, not block entity contents (chest items, sign text, banner patterns). The cave
+  has none the plugin builds, so a dry run refuses if any block in the box holds contents, naming the first 8 and
+  counting the rest. Move or break them first. There's no setting to skip this. The owner confirmed on 2026-12-02
+  that nothing was built by hand in the old cave: the refusal stays so a surprise still stops the rebuild, and the
+  snapshot doesn't need to keep contents. The same isn't checked before an undo:
+  anything built in the seeded cave goes with it, blocks and contents alike.
 - YAML reads a bare `off` as false, so `rebuild.board` takes `off` and `false` alike.
 - Bots can't judge looks, and on 26.2 and 26.3 they can't walk.
