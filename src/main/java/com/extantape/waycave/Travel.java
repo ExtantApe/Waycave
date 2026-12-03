@@ -456,8 +456,15 @@ final class Travel implements Listener {
         if (back != null && back.getWorld().equals(player.getWorld())) {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!player.isOnline()) return;
-                plugin.arrivalNotice().expect(player, back.getWorld().getName()); // stepping back out of the fargate
-                player.teleportAsync(back).thenAccept(moved -> {
+                // The spot was stored before they left. If the cave was rebuilt since, it may be inside rock now.
+                Location to = back;
+                if (!SafeSpots.safeToStand(to)) {
+                    if (!to.getWorld().getName().equals(plugin.settings().stationWorld)) return; // stay where the server put them
+                    to = plugin.cave().spawn(to.getWorld());
+                }
+                Location dest = to;
+                plugin.arrivalNotice().expect(player, dest.getWorld().getName()); // stepping back out of the fargate
+                player.teleportAsync(dest).thenAccept(moved -> {
                     if (moved) plugin.arrivalNotice().check(player);
                 });
             });

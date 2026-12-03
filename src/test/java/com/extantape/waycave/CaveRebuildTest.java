@@ -3,6 +3,7 @@ package com.extantape.waycave;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.StringReader;
+import java.nio.file.Files;
 import java.lang.reflect.Proxy;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -159,16 +160,16 @@ class CaveRebuildTest {
     // --- the guards: closed, and who may arrive ---
 
     @Test void theCaveIsClosedWhileBlocksMoveAndOpenDuringADryRun() {
-        assertFalse(CaveRebuild.closed(null, false, false));
-        assertFalse(CaveRebuild.closed("a rebuild dry run", false, false));
-        assertTrue(CaveRebuild.closed("a cave rebuild", false, false));
-        assertTrue(CaveRebuild.closed("a rebuild undo", false, false));
+        assertFalse(CaveRebuild.closed(null, false, false, true));
+        assertFalse(CaveRebuild.closed("a rebuild dry run", false, false, true));
+        assertTrue(CaveRebuild.closed("a cave rebuild", false, false, true));
+        assertTrue(CaveRebuild.closed("a rebuild undo", false, false, true));
     }
 
     @Test void aCutShortOrFailedRebuildKeepsTheCaveClosedWithNothingRunning() {
-        assertTrue(CaveRebuild.closed(null, true, false), "journal found at start");
-        assertTrue(CaveRebuild.closed(null, false, true), "a put-back that didn't finish");
-        assertTrue(CaveRebuild.closed("a rebuild dry run", true, false));
+        assertTrue(CaveRebuild.closed(null, true, false, true), "journal found at start");
+        assertTrue(CaveRebuild.closed(null, false, true, true), "a put-back that didn't finish");
+        assertTrue(CaveRebuild.closed("a rebuild dry run", true, false, true));
     }
 
     @Test void whileClosedNobodyArrivesFromElsewhere() {
@@ -208,6 +209,74 @@ class CaveRebuildTest {
             return in.readAllBytes();
         } catch (java.io.IOException | NullPointerException e) {
             throw new AssertionError(name + " can't be read", e);
+        }
+    }
+
+    // --- review fixes: entities, undo's gate count, where the closed cave sends people ---
+
+    @Test void entitiesTheBackupCantKeepRefuseTheDryRunByName() {
+        Box box = new Box(0, 0, 0, 9, 9, 9);
+        assertNull(CaveRebuild.entityRefusal(box, List.of(new CaveRebuild.Found("minecraft:zombie", 1, 1, 1, false))));
+        assertNull(CaveRebuild.entityRefusal(box, List.of(new CaveRebuild.Found("minecraft:armor_stand", 50, 1, 1, true))), "outside the box");
+        String why = CaveRebuild.entityRefusal(box, List.of(new CaveRebuild.Found("minecraft:wolf", 1, 2, 3, true), new CaveRebuild.Found("minecraft:item_frame", 4, 5, 6, true)));
+        assertNotNull(why);
+        assertTrue(why.contains("2 entities") && why.contains("wolf at 1 2 3") && why.contains("item_frame at 4 5 6"), why);
+    }
+
+    @Test void petsFramesAndNamedMobsCountAndDespawningMobsDont() {
+        // player, ours, persistent, living, despawns, named, leashed, tamed
+        assertFalse(CaveRebuild.kept(true, false, true, true, false, false, false, false), "a player");
+        assertFalse(CaveRebuild.kept(false, true, true, false, false, false, false, false), "Waycave's own");
+        assertFalse(CaveRebuild.kept(false, false, false, false, false, false, false, false), "never saved");
+        assertFalse(CaveRebuild.kept(false, false, true, true, true, false, false, false), "a cave zombie despawns anyway");
+        assertTrue(CaveRebuild.kept(false, false, true, false, false, false, false, false), "item frame, armor stand, boat");
+        assertTrue(CaveRebuild.kept(false, false, true, true, true, false, false, true), "a pet");
+        assertTrue(CaveRebuild.kept(false, false, true, true, true, false, true, false), "a leashed mob");
+        assertTrue(CaveRebuild.kept(false, false, true, true, true, true, false, false), "a named mob");
+        assertTrue(CaveRebuild.kept(false, false, true, true, false, false, false, false), "a mob that never despawns");
+    }
+
+    @Test void undoCountsTheGatesItWillDrop() {
+        byte[] backup = "gates:\n  a:\n    world: w\n  b:\n    world: w\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(0, CaveRebuild.droppedGates(List.of("a", "b"), backup));
+        assertEquals(2, CaveRebuild.droppedGates(List.of("a", "c", "d"), backup));
+        assertEquals(1, CaveRebuild.droppedGates(List.of("x"), "nope: [".getBytes(java.nio.charset.StandardCharsets.UTF_8)) + 1, "an unreadable file counts none");
+    }
+
+    @Test void unsafeArrivalsInTheCaveGoToItsSpawn() {
+        assertTrue(CaveRebuild.needsSpawn(true, false, false));
+        assertFalse(CaveRebuild.needsSpawn(true, false, true));
+        assertFalse(CaveRebuild.needsSpawn(true, true, false), "spectators can stand anywhere");
+        assertFalse(CaveRebuild.needsSpawn(false, false, false), "other worlds aren't the cave's business");
+    }
+
+    private static org.bukkit.World world(String name) {
+        return (org.bukkit.World) Proxy.newProxyInstance(CaveRebuildTest.class.getClassLoader(), new Class<?>[] {org.bukkit.World.class},
+            (proxy, m, args) -> switch (m.getName()) {
+                case "getName" -> name;
+                case "equals" -> proxy == args[0];
+                case "hashCode" -> System.identityHashCode(proxy);
+                default -> null;
+            });
+    }
+
+    @Test void theClosedCaveSendsPeopleHomeOrToTheMainWorldNeverElsewhere() {
+        org.bukkit.Location bed = new org.bukkit.Location(world("homes"), 1, 64, 1);
+        org.bukkit.Location main = new org.bukkit.Location(world("survival"), 0, 64, 0);
+        org.bukkit.Location inCave = new org.bukkit.Location(world("waycave"), 0, 64, 0);
+        assertSame(bed, CaveRebuild.outside("waycave", bed, main), "their own respawn point first");
+        assertSame(main, CaveRebuild.outside("waycave", null, main));
+        assertSame(main, CaveRebuild.outside("waycave", inCave, main), "a respawn point in the cave doesn't count");
+        assertNull(CaveRebuild.outside("waycave", null, inCave), "the cave is the main world: kick");
+    }
+
+    @Test void syncingAFolderNeverThrows() throws Exception {
+        java.nio.file.Path dir = Files.createTempDirectory("waycave-sync");
+        try {
+            CaveRebuild.syncFolder(dir.toFile());
+            CaveRebuild.syncFolder(dir.resolve("missing").toFile());
+        } finally {
+            Files.deleteIfExists(dir);
         }
     }
 }

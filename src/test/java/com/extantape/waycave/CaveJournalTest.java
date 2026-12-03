@@ -82,12 +82,12 @@ class CaveJournalTest {
         Cave midway = loaded(); // a restart while the gates were being placed
         assertTrue(midway.interrupted(), "the cave stays closed and undo keeps its backup");
         assertNotNull(midway.seeded());
-        assertTrue(CaveRebuild.closed(null, midway.interrupted(), false));
+        assertTrue(CaveRebuild.closed(null, midway.interrupted(), false, true));
         assertTrue(c.finishRebuild());
         Cave after = loaded();
         assertFalse(after.interrupted());
         assertNotNull(after.seeded());
-        assertFalse(CaveRebuild.closed(null, after.interrupted(), false));
+        assertFalse(CaveRebuild.closed(null, after.interrupted(), false, true));
     }
 
     @Test
@@ -109,5 +109,31 @@ class CaveJournalTest {
         assertTrue(problems.get(0).contains("cut short"), problems.get(0));
         assertTrue(c.recordSeeded(seeded()));
         assertFalse(c.ensureBuilt(null).get().isEmpty(), "a seeded cave with its journal still refuses, unless the rebuild is placing its gates");
+    }
+
+    @Test
+    void undoOfAFinishedRebuildWritesItsJournalBeforeAnyBlockMoves() {
+        Cave c = loaded();
+        assertFalse(c.startUndo(BACKUP), "nothing rebuilt, nothing to undo");
+        assertTrue(c.startRebuild(BACKUP));
+        assertTrue(c.recordSeeded(seeded()));
+        assertTrue(c.finishRebuild());
+        assertFalse(c.startUndo(new Seeded.Backup("20261202-130000", SHA, SHA, SHA, BOX)), "another backup isn't this cave's");
+        assertTrue(c.startUndo(BACKUP));
+        Cave stopped = loaded(); // a restart partway through the undo
+        assertTrue(stopped.interrupted(), "the journal is on disk, so the cave stays closed");
+        assertEquals(BACKUP, stopped.journal());
+        assertNotNull(stopped.seeded());
+        assertTrue(CaveRebuild.closed(null, stopped.interrupted(), false, true));
+        assertTrue(stopped.startUndo(BACKUP), "a second undo picks up the same backup");
+    }
+
+    @Test
+    void undoRefusesWhenCaveYmlCantBeRead() throws Exception {
+        Files.writeString(file.toPath(), "rebuilding: [unclosed");
+        Cave c = loaded();
+        assertFalse(c.readable());
+        assertFalse(c.startUndo(BACKUP));
+        assertTrue(CaveRebuild.closed(null, c.interrupted(), false, c.readable()), "unreadable cave.yml keeps the cave closed");
     }
 }

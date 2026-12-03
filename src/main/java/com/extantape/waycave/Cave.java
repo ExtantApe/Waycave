@@ -62,7 +62,7 @@ final class Cave {
             shape = null;
         } catch (IOException | InvalidConfigurationException | RuntimeException e) {
             readable = false;
-            plugin.getLogger().log(Level.SEVERE, "cave.yml can't be read, so the cave won't be changed until it's fixed", e);
+            (plugin != null ? plugin.getLogger() : java.util.logging.Logger.getLogger("Waycave")).log(Level.SEVERE, "cave.yml can't be read, so the cave won't be changed until it's fixed", e);
         }
     }
 
@@ -154,6 +154,21 @@ final class Cave {
         journal = null;
         if (save()) return true;
         journal = was;
+        return false;
+    }
+
+    /**
+     * An undo of a finished rebuild is about to move its first block: the journal goes back into cave.yml, so a stop
+     * partway leaves the cave closed with its backup on record. The old cave.yml, written back last, clears it. True when
+     * the journal already names this backup (a cut-short rebuild or undo). False if cave.yml couldn't be saved.
+     */
+    boolean startUndo(Seeded.Backup backup) {
+        if (!readable || backup == null) return false;
+        if (journal != null) return journal.equals(backup);
+        if (seeded == null || !seeded.backup().equals(backup)) return false;
+        journal = backup;
+        if (save()) return true;
+        journal = null;
         return false;
     }
 

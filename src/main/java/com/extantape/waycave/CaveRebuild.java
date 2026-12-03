@@ -34,7 +34,9 @@ import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.ChunkSnapshot;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
@@ -75,12 +77,14 @@ final class CaveRebuild implements Listener {
 
     /** A dry run that passed: everything apply needs, and the fingerprint that proves nothing changed since. */
     private record DryRun(long seed, String look, CavePlan plan, String[] kinds, List<GateSites.Site> sites, Box planBox, Box union,
-                          String boxSha, long backupBytes, String gatesSha, String caveSha, long at) {}
+                          String boxSha, long backupBytes, String gatesSha, String caveSha, long at, String world) {}
 
     /** How long a dry run stays good for apply. */
     static final long FRESH_MS = 15 * 60 * 1000L;
-    /** Blocks placed per tick: about two seconds for the 2 million blocks of a seeded cave on its own. */
+    /** Most blocks placed in one tick: about two seconds for the 2 million blocks of a seeded cave on its own. */
     static final int PER_TICK = 40_000;
+    /** Placing stops for the tick once it has used this long, so the other worlds keep their tick rate. */
+    static final long TICK_BUDGET_NANOS = 25_000_000L;
     /** Blocks a tick under the "slow" test fault, so a bot run can stop the server partway through. */
     static final int SLOW_PER_TICK = 2_000;
     static final String AIR = "minecraft:air";
@@ -98,6 +102,12 @@ final class CaveRebuild implements Listener {
      * holds the journal (say the old cave.yml went back but reads badly), until an undo passes or the server restarts.
      */
     private Seeded.Backup stuck;
+    /** The step running now, so a step that throws can still answer and keep the cave closed. Main thread only. */
+    private CompletableFuture<Outcome> current;
+    /** The backup of blocks that have started moving in the running step, or null before any has. */
+    private Seeded.Backup moving;
+    /** Players kicked because the closed cave had nowhere of their own to send them, for the log. */
+    private int kicked;
 
     CaveRebuild(WaycavePlugin plugin) {
         this.plugin = plugin;
@@ -155,6 +165,7 @@ final class CaveRebuild implements Listener {
         Map<String, Object> styleRoot = root;
         Palette chosen = palette;
         CompletableFuture<Outcome> out = new CompletableFuture<>();
+        current = out;
         CompletableFuture.supplyAsync(() -> {
             PaletteStyle.use(styleRoot, look, seed);
             try {
@@ -243,7 +254,8 @@ final class CaveRebuild implements Listener {
         int min = world.getMinHeight(), max = world.getMaxHeight();
         hold(world, union).thenCompose(chunks -> {
             // Block entities aren't in chunk snapshots: read them here, on the main thread, where hold completes.
-            String contents = contentsRefusal(union, contents(held));
+            String blocksHeld = contentsRefusal(union, contents(held));
+            String contents = blocksHeld != null ? blocksHeld : entityRefusal(union, entities(held));
             return CompletableFuture.supplyAsync(() -> {
                 Snapshot.Reader now = reader(chunks);
                 String boxProblem = BoxCheck.check(union, old, min, max, now);
@@ -274,7 +286,7 @@ final class CaveRebuild implements Listener {
                 finish(out, Outcome.no(no));
                 return;
             }
-            last = new DryRun(seed, look, p, kinds, layout.sites(), planBox, union, (String) r[1], backupBytes, gatesSha, caveSha, System.currentTimeMillis());
+            last = new DryRun(seed, look, p, kinds, layout.sites(), planBox, union, (String) r[1], backupBytes, gatesSha, caveSha, System.currentTimeMillis(), world.getName());
             Map<String, Object> facts = new LinkedHashMap<>();
             facts.put("seed", seed);
             facts.put("look", look);
@@ -306,6 +318,7 @@ final class CaveRebuild implements Listener {
         }
         World world = Bukkit.getWorld(plugin.settings().stationWorld);
         if (world == null) return done(Outcome.no(List.of("The cave's world isn't loaded.")));
+        if (!world.getName().equals(dry.world())) return done(Outcome.no(List.of("The cave's world changed since the dry run. Run /gate rebuild dry again.")));
         List<String> no = Preflight.rebuild(facts(dry.seed(), dry.look(), null, null, List.of(), null, free(), dry.backupBytes()));
         String changed = filesChanged(dry.gatesSha(), dry.caveSha(), fileSha("gates.yml"), fileSha("cave.yml"));
         if (changed != null) no = append(no, changed);
@@ -313,6 +326,7 @@ final class CaveRebuild implements Listener {
         last = null; // one dry run, one apply
         phase = "a cave rebuild";
         CompletableFuture<Outcome> out = new CompletableFuture<>();
+        current = out;
         File folder = backupFolder();
         hold(world, dry.union()).thenCompose(chunks -> CompletableFuture.supplyAsync(() -> {
             // The box must be exactly as the dry run read it, then the backup is written, read back and checked.
@@ -324,6 +338,9 @@ final class CaveRebuild implements Listener {
                 String snapSha = snap.write(new File(folder, "cave.snapshot"));
                 String gatesSha = copy("gates.yml", folder), caveSha = copy("cave.yml", folder);
                 if (filesChanged(dry.gatesSha(), dry.caveSha(), gatesSha, caveSha) != null) throw new IllegalStateException("gates.yml or cave.yml changed while the backup was written.");
+                verified(new File(folder, "gates.yml"), gatesSha); // the copies, read back from disk
+                verified(new File(folder, "cave.yml"), caveSha);
+                syncFolder(folder);
                 if (!Snapshot.load(new File(folder, "cave.snapshot"), snapSha).sameAs(snap)) throw new IllegalStateException("the backup read back differently.");
                 return new Seeded.Backup(folder.getName(), snapSha, gatesSha, caveSha, u);
             } catch (IOException e) {
@@ -350,6 +367,7 @@ final class CaveRebuild implements Listener {
                 finish(out, Outcome.no(List.of("cave.yml couldn't record the backup, so no block moved.")));
                 return;
             }
+            moving = backup;
             progress.accept("Backup written and checked: rebuild-backups/" + folder.getName() + ". Placing blocks now.");
             plugin.getLogger().info("Cave rebuild: backup " + folder.getName() + " written and checked; placing seed " + dry.seed() + " in " + dry.look() + ".");
             swap(world, dry, backup, out, progress);
@@ -457,7 +475,7 @@ final class CaveRebuild implements Listener {
         plugin.getLogger().severe("Cave rebuild failed its checks, so the old cave goes back: " + String.join(" ", why));
         progress.accept("The rebuild failed its checks, so the old cave is going back: " + String.join(" ", why));
         // The swap already moved blocks, so whatever restore says, a failure here leaves the cave half built.
-        restore(world, backup, new boolean[1]).whenComplete((restored, error) -> onMain(() -> {
+        restore(world, backup, new boolean[1], gates -> null).whenComplete((restored, error) -> onMain(() -> {
             List<String> lines = new ArrayList<>();
             lines.add("The rebuild failed its checks: " + String.join(" ", why));
             if (error == null && restored.isEmpty()) {
@@ -487,9 +505,24 @@ final class CaveRebuild implements Listener {
         if (!no.isEmpty()) return done(Outcome.no(no));
         phase = "a rebuild undo";
         CompletableFuture<Outcome> out = new CompletableFuture<>();
+        current = out;
         progress.accept("Checking the backup, then putting the old cave back.");
         boolean[] touched = {false};
-        restore(world, backup, touched).whenComplete((found, error) -> onMain(() -> {
+        restore(world, backup, touched, gates -> {
+            // Before the first block: the journal goes into cave.yml, and the files undo will replace are kept beside the backup.
+            if (cave.readable() && !cave.startUndo(backup)) return "cave.yml couldn't record the undo, so no block moved.";
+            try {
+                keepOnce("gates.yml", backup.folder());
+                keepOnce("cave.yml", backup.folder());
+            } catch (IOException e) {
+                return "The files undo replaces couldn't be kept (" + e.getMessage() + "), so no block moved.";
+            }
+            int dropped = droppedGates(plugin.store().all().stream().map(g -> g.id).toList(), gates);
+            progress.accept("Putting the old cave back now." + (dropped > 0 ? " " + dropped + (dropped == 1 ? " gate" : " gates")
+                + " in today's gates.yml " + (dropped == 1 ? "isn't" : "aren't") + " in the backup's, so " + (dropped == 1 ? "it goes" : "they go") + " with it." : "")
+                + " Today's gates.yml and cave.yml are kept as .pre-undo copies in the backup folder.");
+            return null;
+        }).whenComplete((found, error) -> onMain(() -> {
             List<String> problems = error != null ? List.of(cause(error).getMessage()) : found;
             // An undo that stopped before moving a block leaves the cave as it was; one that stopped after keeps it closed.
             if (problems.isEmpty()) stuck = null;
@@ -528,7 +561,7 @@ final class CaveRebuild implements Listener {
      * and cave.yml back and reads them again. Completes with the problems; empty means the old cave stands as it was.
      * The files are only touched once the blocks check out.
      */
-    private CompletableFuture<List<String>> restore(World world, Seeded.Backup backup, boolean[] touched) {
+    private CompletableFuture<List<String>> restore(World world, Seeded.Backup backup, boolean[] touched, java.util.function.Function<byte[], String> beforeBlocks) {
         File folder = new File(backupsRoot(), backup.folder());
         CompletableFuture<List<String>> done = new CompletableFuture<>();
         CompletableFuture.supplyAsync(() -> {
@@ -556,8 +589,14 @@ final class CaveRebuild implements Listener {
                     done.complete(List.of("The cave's chunks couldn't be loaded: " + cause(hError).getMessage()));
                     return;
                 }
+                String stop = beforeBlocks.apply((byte[]) files[1]);
+                if (stop != null) {
+                    done.complete(List.of(stop));
+                    return;
+                }
                 Map<String, BlockData> data = new HashMap<>();
                 touched[0] = true; // from here a failure leaves blocks half put back
+                moving = backup;
                 place(world, b, "restore-place", (x, y, z) -> data.computeIfAbsent(snap.get(x, y, z), Bukkit::createBlockData), why -> done.complete(List.of(why)), () -> {
                     Map<Long, ChunkSnapshot> snaps = snapshots(List.copyOf(held));
                     boolean failOnPurpose = fault("putback");
@@ -577,6 +616,7 @@ final class CaveRebuild implements Listener {
                         List<String> problems = new ArrayList<>();
                         if (!plugin.cave().reload()) problems.add("The put-back cave.yml can't be read.");
                         if (!plugin.reloadStore()) problems.add("The put-back gates.yml can't be read.");
+                        if (!problems.isEmpty()) stuck = backup; // closed before the phase clears, never open for a tick
                         plugin.worlds().setSpawn(world, plugin.cave().spawn(world));
                         release();
                         phase = null;
@@ -615,12 +655,15 @@ final class CaveRebuild implements Listener {
     // --- guards: nobody in the cave while blocks move, or while a cut-short rebuild leaves it half built ---
 
     private boolean closed() {
-        return closed(phase, plugin.cave().interrupted(), stuck != null);
+        return closed(phase, plugin.cave().interrupted(), stuck != null, plugin.cave().readable());
     }
 
-    /** Closed while blocks move or gates go in, and while a cut-short or failed rebuild leaves it half built. A dry run moves nothing. */
-    static boolean closed(String phase, boolean interrupted, boolean stuck) {
-        return phase != null && !phase.equals("a rebuild dry run") || interrupted || stuck;
+    /**
+     * Closed while blocks move or gates go in, while a cut-short or failed rebuild leaves it half built, and while cave.yml
+     * can't be read, since then nobody can tell which. A dry run moves nothing.
+     */
+    static boolean closed(String phase, boolean interrupted, boolean stuck, boolean caveReadable) {
+        return phase != null && !phase.equals("a rebuild dry run") || interrupted || stuck || !caveReadable;
     }
 
     /** What a guard does with someone arriving in the cave's world. */
@@ -638,19 +681,32 @@ final class CaveRebuild implements Listener {
     static final String CLOSED = "The Waycave is closed while it's being rebuilt. Try again in a few minutes.";
     static final String KICKED = "The Waycave is closed while it's being rebuilt, and there's no other world to start you in. Try again in a few minutes.";
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onTeleport(PlayerTeleportEvent e) {
-        boolean into = e.getTo().getWorld() != null && e.getTo().getWorld().getName().equals(plugin.settings().stationWorld);
-        if (guard(closed(), into, e.getFrom().getWorld() == e.getTo().getWorld(), true) == Guard.LET_IN) return;
-        e.setCancelled(true); // cancelling needs nowhere else to go
-        e.getPlayer().sendMessage(CLOSED);
+    /** Whether a spot needs the cave spawn instead: someone arriving where the ground may have been rebuilt under them. */
+    static boolean needsSpawn(boolean inCave, boolean spectator, boolean safe) {
+        return inCave && !spectator && !safe;
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        World toWorld = e.getTo().getWorld();
+        boolean into = toWorld != null && toWorld.getName().equals(plugin.settings().stationWorld);
+        boolean inside = e.getFrom().getWorld() == toWorld;
+        if (guard(closed(), into, inside, true) != Guard.LET_IN) {
+            e.setCancelled(true); // cancelling needs nowhere else to go
+            e.getPlayer().sendMessage(CLOSED);
+            return;
+        }
+        // Arriving from another world at a remembered spot: that ground may have been rebuilt since, so check it.
+        if (!inside && needsSpawn(into, e.getPlayer().getGameMode() == GameMode.SPECTATOR, SafeSpots.safeToStand(e.getTo()))) {
+            e.setTo(plugin.cave().spawn(toWorld));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         boolean in = p.getWorld().getName().equals(plugin.settings().stationWorld);
-        Location away = outside();
+        Location away = outside(p);
         switch (guard(closed(), in, false, away != null)) {
             case SEND_AWAY -> {
                 p.teleport(away);
@@ -658,18 +714,18 @@ final class CaveRebuild implements Listener {
             }
             case KICK -> kickSoon(p);
             case LET_IN -> {
-                if (in && plugin.cave().seeded() != null && !SafeSpots.safeToStand(p.getLocation())) {
-                    p.teleport(plugin.cave().spawn(p.getWorld())); // the ground they logged out on was rebuilt
+                if (needsSpawn(in, p.getGameMode() == GameMode.SPECTATOR, SafeSpots.safeToStand(p.getLocation()))) {
+                    p.teleport(plugin.cave().spawn(p.getWorld())); // the ground they logged out on isn't safe to stand on now
                 }
             }
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent e) {
         World to = e.getRespawnLocation().getWorld();
         boolean into = to != null && to.getName().equals(plugin.settings().stationWorld);
-        Location away = outside();
+        Location away = outside(e.getPlayer());
         switch (guard(closed(), into, false, away != null)) {
             case SEND_AWAY -> e.setRespawnLocation(away);
             case KICK -> kickSoon(e.getPlayer());
@@ -677,17 +733,29 @@ final class CaveRebuild implements Listener {
         }
     }
 
-    /** Kicks on the next tick, which join and respawn allow, with a message saying why. */
+    /** Kicks on the next tick, which join and respawn allow, with a message saying why. Logs a count, never a name. */
     private void kickSoon(Player p) {
-        plugin.getLogger().warning("Cave rebuild: " + p.getName() + " would start in the closed cave and there's no other world, so they were kicked.");
+        kicked++;
+        plugin.getLogger().warning("Cave rebuild: a player would have started in the closed cave with nowhere of their own to go, so they were kicked (" + kicked + " so far).");
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (p.isOnline()) p.kick(net.kyori.adventure.text.Component.text(KICKED));
         });
     }
 
-    /** The first world that isn't the cave: its spawn, for anyone the closed cave sends away. */
-    private Location outside() {
-        for (World w : Bukkit.getWorlds()) if (!w.getName().equals(plugin.settings().stationWorld)) return w.getSpawnLocation();
+    /**
+     * Where the closed cave sends someone: their own respawn point (bed or anchor) when it's outside the cave, else the
+     * server's main world, where everyone starts. Never some other world they may not belong to. Null means kick.
+     */
+    private Location outside(Player p) {
+        Location own = p.getRespawnLocation();
+        World main = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().getFirst();
+        return outside(plugin.settings().stationWorld, own, main == null ? null : main.getSpawnLocation());
+    }
+
+    /** The choice outside(Player) makes, on its own for tests. */
+    static Location outside(String caveWorld, Location ownRespawn, Location mainSpawn) {
+        if (ownRespawn != null && ownRespawn.getWorld() != null && !ownRespawn.getWorld().getName().equals(caveWorld)) return ownRespawn;
+        if (mainSpawn != null && mainSpawn.getWorld() != null && !mainSpawn.getWorld().getName().equals(caveWorld)) return mainSpawn;
         return null;
     }
 
@@ -737,6 +805,60 @@ final class CaveRebuild implements Listener {
         String list = String.join(", ", named) + (count > named.size() ? ", and " + (count - named.size()) + " more" : "");
         return "The box holds " + count + (count == 1 ? " block" : " blocks") + " with contents, which the backup can't keep: " + list
             + ". Move or break " + (count == 1 ? "it" : "them") + " first.";
+    }
+
+    /**
+     * An entity in the box, with what decides whether losing it matters. kept is true for pets, leashed or named mobs,
+     * item frames, paintings, armor stands, minecarts and boats, and any mob that never despawns on its own.
+     */
+    record Found(String kind, int x, int y, int z, boolean kept) {}
+
+    /**
+     * Why the box can't be rebuilt because entities in it would be lost, or null when none would. The backup keeps blocks
+     * only, so a pet, an item frame or an armor stand in the box would be gone after apply and after undo. Players,
+     * Waycave's own signs and mobs that despawn by themselves don't count.
+     */
+    static String entityRefusal(Box box, List<Found> found) {
+        List<String> named = new ArrayList<>();
+        int count = 0;
+        for (Found f : found) {
+            if (!f.kept() || !box.contains(f.x(), f.y(), f.z())) continue;
+            count++;
+            if (named.size() < NAMED) named.add(f.kind().replace("minecraft:", "") + " at " + f.x() + " " + f.y() + " " + f.z());
+        }
+        if (count == 0) return null;
+        String list = String.join(", ", named) + (count > named.size() ? ", and " + (count - named.size()) + " more" : "");
+        return "The box holds " + count + (count == 1 ? " entity" : " entities") + " the backup can't keep: " + list
+            + ". Move or remove " + (count == 1 ? "it" : "them") + " first.";
+    }
+
+    /** Whether losing an entity in the rebuild matters, from its facts, on its own for tests. */
+    static boolean kept(boolean player, boolean ours, boolean persistent, boolean living, boolean despawns, boolean named, boolean leashed, boolean tamed) {
+        if (player || ours || !persistent) return false; // a player walks out; Waycave's own and unsaved entities come back by themselves
+        if (!living) return true; // item frames, paintings, armor stands, boats, minecarts
+        return !despawns || named || leashed || tamed;
+    }
+
+    /** Every entity in these chunks, with whether it would be missed. Main thread only. */
+    private static List<Found> entities(List<Chunk> chunks) {
+        List<Found> out = new ArrayList<>();
+        for (Chunk c : chunks) {
+            for (org.bukkit.entity.Entity e : c.getEntities()) {
+                boolean transient_ = e instanceof org.bukkit.entity.Item || e instanceof org.bukkit.entity.ExperienceOrb
+                    || e instanceof org.bukkit.entity.Projectile || e instanceof org.bukkit.entity.FallingBlock
+                    || e instanceof org.bukkit.entity.TNTPrimed || e instanceof org.bukkit.entity.AreaEffectCloud
+                    || e instanceof org.bukkit.entity.LightningStrike;
+                boolean ours = e.getScoreboardTags().stream().anyMatch(t -> t.startsWith("waycave"));
+                boolean living = e instanceof org.bukkit.entity.LivingEntity && !(e instanceof org.bukkit.entity.ArmorStand);
+                org.bukkit.entity.LivingEntity le = living ? (org.bukkit.entity.LivingEntity) e : null;
+                boolean keep = !transient_ && kept(e instanceof Player, ours, e.isPersistent(), living,
+                    le != null && le.getRemoveWhenFarAway(), e.customName() != null, le != null && le.isLeashed(),
+                    e instanceof org.bukkit.entity.Tameable t && t.isTamed());
+                Location l = e.getLocation();
+                out.add(new Found(e.getType().getKey().toString(), l.getBlockX(), l.getBlockY(), l.getBlockZ(), keep));
+            }
+        }
+        return out;
     }
 
     // --- test faults: only the bot suites can make a step fail on purpose ---
@@ -862,7 +984,8 @@ final class CaveRebuild implements Listener {
             try {
                 if (throwOnPurpose && at[0] > 0) throw new IllegalStateException("test fault: placing stops on purpose after " + at[0] + " blocks");
                 int budget = perTick;
-                while (budget-- > 0 && at[0] < total) {
+                long stopAt = System.nanoTime() + TICK_BUDGET_NANOS;
+                while (budget-- > 0 && at[0] < total && ((budget & 1023) != 0 || System.nanoTime() < stopAt)) {
                     long i = at[0]++;
                     int x = b.x0() + (int) (i % b.w()), z = b.z0() + (int) ((i / b.w()) % b.d()), y = b.y0() + (int) (i / ((long) b.w() * b.d()));
                     Block block = world.getBlockAt(x, y, z);
@@ -879,7 +1002,12 @@ final class CaveRebuild implements Listener {
             }
             if (doneNow) {
                 stopTask();
-                then.run();
+                try {
+                    then.run();
+                } catch (RuntimeException e) {
+                    plugin.getLogger().log(Level.SEVERE, "Cave rebuild: the step after placing failed", e);
+                    failed.accept("The step after placing failed: " + e.getMessage());
+                }
             }
         }, 1L, 1L);
     }
@@ -972,11 +1100,54 @@ final class CaveRebuild implements Listener {
 
     private static void writeBytes(File target, byte[] bytes) throws IOException {
         File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
-        try (FileOutputStream out = new FileOutputStream(tmp)) {
-            out.write(bytes);
-            out.getFD().sync();
+        try {
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(bytes);
+                out.getFD().sync();
+            }
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            Files.deleteIfExists(tmp.toPath()); // only the .tmp this call wrote
+            throw e;
         }
-        Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        syncFolder(target.getParentFile());
+    }
+
+    /** Flushes a folder's entries to disk, so a file just written or moved there survives a power cut. Best effort where the OS can't. */
+    static void syncFolder(File folder) {
+        try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(folder.toPath(), java.nio.file.StandardOpenOption.READ)) {
+            ch.force(true);
+        } catch (IOException | UnsupportedOperationException ignored) {
+            // Some systems can't open a folder for sync; the files themselves were synced.
+        }
+    }
+
+    /**
+     * Before undo replaces a data file, keeps today's copy as name.pre-undo in the backup folder, read back and checked.
+     * A copy kept by an earlier, cut-short undo stays, since today's file may be half put back by then.
+     */
+    private void keepOnce(String name, String backupFolder) throws IOException {
+        File folder = new File(backupsRoot(), backupFolder);
+        File kept = new File(folder, name + ".pre-undo");
+        if (kept.isFile()) return;
+        byte[] bytes = Files.readAllBytes(new File(plugin.getDataFolder(), name).toPath());
+        writeBytes(kept, bytes);
+        verified(kept, Snapshot.sha256(bytes));
+    }
+
+    /** How many of today's gates aren't in the backup's gates.yml, so undo drops them. An unreadable backup file counts none. */
+    static int droppedGates(java.util.Collection<String> now, byte[] backupGates) {
+        YamlConfiguration y = new YamlConfiguration();
+        try {
+            y.loadFromString(new String(backupGates, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (org.bukkit.configuration.InvalidConfigurationException e) {
+            return 0;
+        }
+        org.bukkit.configuration.ConfigurationSection gates = y.getConfigurationSection("gates");
+        java.util.Set<String> kept = gates == null ? java.util.Set.of() : gates.getKeys(false);
+        int dropped = 0;
+        for (String id : now) if (!kept.contains(id)) dropped++;
+        return dropped;
     }
 
     /** Deletes a backup folder this rebuild made and never used: only the files it writes there, then the folder. */
@@ -1004,6 +1175,10 @@ final class CaveRebuild implements Listener {
 
     private void finish(CompletableFuture<Outcome> out, Outcome o) {
         phase = null;
+        if (out == current) {
+            current = null;
+            moving = null;
+        }
         release();
         if (!o.ok()) plugin.getLogger().info("Cave rebuild: " + String.join(" ", o.lines()));
         out.complete(o);
@@ -1038,8 +1213,28 @@ final class CaveRebuild implements Listener {
                 r.run();
             } catch (RuntimeException e) {
                 plugin.getLogger().log(Level.SEVERE, "Cave rebuild step failed", e);
-                throw e;
+                failStep(e);
             }
         });
+    }
+
+    /**
+     * A step threw where no code expected it. The running command still gets an answer, and if blocks had started to
+     * move, the cave stays closed with their backup on record, for /gate rebuild undo.
+     */
+    private void failStep(RuntimeException e) {
+        stopTask();
+        placingGates = false;
+        CompletableFuture<Outcome> out = current;
+        boolean moved = moving != null;
+        if (moved) stuck = moving;
+        if (out == null || out.isDone()) {
+            phase = null;
+            release();
+            return;
+        }
+        finish(out, Outcome.no(moved
+            ? List.of("The rebuild stopped on an error: " + e + ". Blocks had started to move, so the cave stays closed. Run /gate rebuild undo.")
+            : List.of("The rebuild stopped on an error before any block moved: " + e + ". Nothing changed.")));
     }
 }

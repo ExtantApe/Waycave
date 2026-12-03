@@ -36,6 +36,24 @@
   **Not tested:** the live group sizes in a real game client, a bot walking through a gate in the rebuilt cave (bots
   can't walk on 26.2 and 26.3, and walking isn't part of these suites), the join and respawn guards as wired (the
   teleport guard is bot-tested, the rule all three share is unit-tested), and the kick with no other world.
+- **Rebuild: fixes from the safety and QA reviews (K986).** Undo now writes the journal into `cave.yml` before its first
+  block and the old `cave.yml`, written last, clears it, so a stop mid-undo, even between the two files, leaves the
+  cave closed and a second undo finishes. Before any block moves, undo keeps today's `gates.yml` and `cave.yml` as
+  `.pre-undo` copies in the backup folder (read back and checked, never overwritten by a later undo) and says how many
+  gates it will drop. Apply reads its copied files back from disk and flushes the backup folder, and refuses if the
+  cave's world changed since the dry run. Placing stops for the tick after 25 ms (40,000 blocks stays the cap). A step
+  that throws where no code expected it still answers and, if blocks had moved, keeps the cave closed for undo. The
+  cave is closed while `cave.yml` can't be read. The dry run refuses on entities the backup would lose (pets, leashed
+  or named mobs, mobs that never despawn, item frames, paintings, armor stands, boats, minecarts), named. Anyone who
+  logs in, arrives from another world or steps back out of a fargate onto a spot in the cave that isn't safe to stand
+  on goes to the cave spawn. The closed cave sends people to their own respawn point or the main world, never some
+  other world, and the log counts kicks without naming anyone. The guards run at the highest priority. A failed file
+  write removes its own `.tmp`. **Tested:** unit tests for undo's journal across a restart, an unreadable `cave.yml`,
+  the entity rule and refusal, the gate drop count, unsafe arrivals and where the closed cave sends people; bot tests
+  for an armor stand in the box, a teleport from the lobby into rock in the rebuilt cave, and a server stopped
+  mid-undo (comes back closed, teleport refused, `.pre-undo` copies present, a second undo restores it). **Not
+  tested:** the 25 ms budget under real load (the rehearsal measures tick times), the fargate return check (needs a
+  second server), a step throwing outside the fault points, and the folder flush beyond not throwing.
 
 ## 0.10.0 (2026-12-02)
 

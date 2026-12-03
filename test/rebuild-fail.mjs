@@ -4,7 +4,8 @@
 //   - a throw while placing stops the placing once and puts the old cave back,
 //   - a put-back that fails partway leaves the cave closed (teleports in refused) and undo then restores it,
 //   - an undo that fails partway leaves the cave closed and a second undo restores it,
-//   - a server stopped partway through apply comes back closed, and undo restores every block.
+//   - a server stopped partway through apply comes back closed, and undo restores every block,
+//   - a server stopped partway through an undo comes back closed, and a second undo finishes.
 // Needs WAYCAVE_TEST_BASE (made by test/prepare-small.mjs) and ./gradlew clean shadowJar hookJar.
 // Bots don't walk here and never use a block. Players are put in the cave by command.
 import { copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -191,7 +192,38 @@ await sleep(8000)
 const back = await gates()
 const moved = Object.keys(oldGates).filter(id => id.startsWith('station-')).filter(id => !back[id] || back[id].x !== oldGates[id].x || back[id].y !== oldGates[id].y || back[id].z !== oldGates[id].z)
 check('every station gate is back where it was', moved.length === 0, moved.join(' '))
-kid2.end()
+kid2.end(); await sleep(1500)
+
+// ---------- a server stopped partway through an undo ----------
+console.log('\n# A server stopped partway through an undo')
+await rebuild('dry')
+said = await rebuild('apply')
+check('control: apply builds the seeded cave', /The cave is rebuilt:/.test(said), said)
+const undoBackup = latestBackup()
+await fault('slow')
+const undoFrom = s.log.length
+said = await rebuild('undo', 420000, /Putting the old cave back now|The undo didn't finish|Nothing changed/)
+check('control: undo starts putting blocks back, slowly', /Putting the old cave back now/.test(said), said)
+check('cave.yml holds the journal once undo moves blocks', /^rebuilding:/m.test(read('cave.yml')))
+check('today\'s gates.yml and cave.yml were kept before any block moved',
+  ['gates.yml.pre-undo', 'cave.yml.pre-undo'].every(f => undoBackup && existsSync(path.join(undoBackup, f))))
+await sleep(4000)
+await s.stop()
+check('the server stopped before the undo finished', !s.log.slice(undoFrom).some(l => /are back as they were before the rebuild/.test(l)))
+const restart2 = s.log.length
+await s.start()
+await sleep(8000)
+said = await rebuild('status')
+check('after the restart mid-undo, status says it was cut short', /A rebuild was cut short/.test(said), said)
+check('and the cave wasn\'t built over', !s.log.slice(restart2).some(l => /Building the cave:/.test(l)))
+const kid3 = await joinBot('failkid', { physics: false })
+await sleep(1500)
+await s.ask('mvtp failkid w:waycave', 3000)
+check('after the restart mid-undo, a teleport into the cave is refused', !(await inCave('failkid')))
+said = await rebuild('undo')
+check('a second undo after the restart puts the old cave back', /are back as they were before the rebuild, and every block checks out/.test(said), said)
+await oldCaveBack('after a restart mid-undo and a second undo', 'failkid')
+kid3.end()
 
 const unexpected = s.errors().filter(l => !/test fault|placing blocks failed|failed its checks/i.test(l))
 check('no Waycave errors in the log besides the faults made on purpose', unexpected.length === 0, unexpected.slice(0, 3).join(' | '))

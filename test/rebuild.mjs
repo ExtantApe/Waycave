@@ -135,6 +135,13 @@ check('a chest in the box stops the dry run and is named with its place', /Nothi
 await s.ask(`execute in waycave run setblock ${marker.join(' ')} gold_block`, 600)
 check('control: the marker is back in the chest\'s place', await blockIs(...marker, 'gold_block'))
 
+// An armor stand in the old cave: the backup keeps blocks only, so it would be lost. A refusal, naming it.
+const [mx, my, mz] = marker
+await s.ask(`execute in waycave run summon armor_stand ${mx + 0.5} ${my + 1} ${mz + 0.5}`, 600)
+said = await rebuild('dry')
+check('an armor stand in the box stops the dry run and is named', /Nothing changed\./.test(said) && /entit/.test(said) && said.includes(`armor_stand at ${mx} ${my + 1} ${mz}`), said)
+await s.ask('execute in waycave run kill @e[type=armor_stand]', 600)
+
 // ---------- a player in the cave ----------
 console.log('\n# Nobody in the cave')
 const kid = await joinBot('rebuildkid', { physics: false })
@@ -176,6 +183,14 @@ said = await rebuild('status')
 check('status says the cave was rebuilt from its seed', /rebuilt from seed 20261129 in waywillow/.test(said), said)
 said = await rebuild('apply')
 check('a dry run is used once: a second apply is refused', /Run \/gate rebuild dry first/.test(said), said)
+
+// Arriving from another world at a spot that's rock now (a stored spot from the old cave, say): sent to the cave spawn.
+await s.ask(`execute in waycave run fill ${mx} ${my - 1} ${mz} ${mx} ${my + 1} ${mz} stone`, 600)
+await s.ask(`execute in waycave run tp rebuildkid ${mx + 0.5} ${my} ${mz + 0.5}`, 3000)
+const stuckInRock = /Test passed\. count: [1-9]/i.test((await s.ask(`execute in waycave if entity @a[name=rebuildkid,x=${mx + 0.5},y=${my},z=${mz + 0.5},distance=..1.5]`, 600)).join(' '))
+const inside = /Test passed\. count: [1-9]/i.test((await s.ask('execute in waycave if entity @a[name=rebuildkid,distance=0..]', 600)).join(' '))
+check('an arrival at a spot inside rock goes to the cave spawn instead', !stuckInRock && inside)
+await s.ask('mvtp rebuildkid w:lobby', 3000)
 
 // ---------- a tampered backup ----------
 console.log('\n# A changed backup')
