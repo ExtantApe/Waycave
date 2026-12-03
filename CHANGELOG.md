@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 (2026-12-03)
+## 0.11.0 (2026-12-03)
 
 - **`/gate rebuild` swaps the cave for a seeded one, and back (K986, D358).** `dry` lays the new cave out with the
   preview's generator, finds every gate a checked place, checks the box both caves cover and changes nothing. `apply`
@@ -54,6 +54,8 @@
   mid-undo (comes back closed, teleport refused, `.pre-undo` copies present, a second undo restores it). **Not
   tested:** the 25 ms budget under real load (the rehearsal measures tick times), the fargate return check (needs a
   second server), a step throwing outside the fault points, and the folder flush beyond not throwing.
+
+## 0.10.0 (2026-12-02)
 
 - **Four round 8 looks: Warpglow and Palebloom as picked, and a full-curtain copy of each** (owner, 2026-12-01: "two
   OG and two thickened, jic"; the ones not needed go in a later round). `warpglow-full` ("Warpglow, full curtains") and
