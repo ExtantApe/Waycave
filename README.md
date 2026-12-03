@@ -28,6 +28,8 @@ made-up terrain; no real client has looked at where it puts a gate on real terra
 `quickfix` bot suite on 26.1.2, 26.2 and 26.3; the other suites were only partly rerun (see `CHANGELOG.md`). No real client
 has seen any of it.
 
+0.11.0 adds `/gate rebuild`, which swaps the cave for a seeded one and back, with a backup, a journal and an undo. It was rehearsed twice on a copy of a live server (apply, undo and a full block compare, 31 gates before and after) and has bot tests for its failure paths. Not tested: the tick budget with players on, the fargate return check, a real client, and a bot walking through a rebuilt gate.
+
 Needs a real client, still untested:
 
 - How the cave looks: its shape, light, moss, plants and vines, and the glow of the fake lichen along a trail.
