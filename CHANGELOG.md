@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **MobSquad is now Mobbits (D461).** The default `cave.hostile-mobs-from` is `[mobbits, citizens]`, since Mobbits 0.14.0 marks its mobs with the `mobbits` namespace. A server upgrading Mobbits changes `mobsquad` to `mobbits` on that line in `plugins/Waycave/config.yml` at the same stop; until it does, the cave keeps hostile Mobbits (creeper, skeleton, enderman) out, which is the safe way to be wrong. Docs, comments and the test hook's stand-in Mobbit use the new name. Tested: unit tests (`./gradlew build`). Not tested: the `harmfree` and `quickfix` bot suites, whose only change is the stand-in's mark and labels.
+
 ## 0.12.0 (2026-12-03)
 
 - **`/gate rebuild switch <look>` changes the look of the rebuilt cave in one command.** It runs the undo, a dry run of

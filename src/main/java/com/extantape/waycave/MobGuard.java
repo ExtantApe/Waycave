@@ -26,7 +26,7 @@ import org.bukkit.event.entity.EntityTeleportEvent;
  *
  * <p>A hostile mob never comes in, however it's made: by the world, an egg, a spawner, a command or another plugin
  * (D371, D381: the cave is harm-free and never has hostile mobs). The only hostile mobs let in are the ones the server
- * chose, marked by a plugin named in cave.hostile-mobs-from (MobSquad's critters, and Citizens NPCs, by default).
+ * chose, marked by a plugin named in cave.hostile-mobs-from (Mobbits, and Citizens NPCs, by default).
  *
  * <p>Anything else it can't be sure about is let through and written to the log: another plugin's peaceful mob or
  * companion, an NPC, and any way of spawning it doesn't know.
@@ -54,7 +54,7 @@ final class MobGuard implements Listener {
     static Verdict spawn(String reason, Facts mob) {
         if (mob.hostile() && !mob.chosen()) return Verdict.BLOCK; // D381: never hostile, whoever makes it, named or not
         if (!BLOCKED_SPAWNS.contains(reason)) return Verdict.LEAVE; // a plugin's, a command's, or one we don't know
-        if (mob.foreign()) return Verdict.LEAVE; // another plugin's, such as a critter: that plugin chose it
+        if (mob.foreign()) return Verdict.LEAVE; // another plugin's, such as a Mobbit: that plugin chose it
         if (mob.hostile()) return Verdict.BLOCK; // a name tag on a zombie egg doesn't make it safe for the cave
         if (mob.named() || mob.owned()) return Verdict.LEAVE;
         return Verdict.BLOCK;

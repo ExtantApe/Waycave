@@ -103,8 +103,8 @@ cave:
   # false leaves all of that to the world's own settings.
   harm-free: true
   # Hostile mobs never come into the cave, however they're made. The only ones let in carry a mark from one of these
-  # plugins: mobsquad for MobSquad's critters, citizens for Citizens NPCs. [] keeps every hostile mob out.
-  hostile-mobs-from: [mobsquad, citizens]
+  # plugins: mobbits for Mobbits, citizens for Citizens NPCs. [] keeps every hostile mob out.
+  hostile-mobs-from: [mobbits, citizens]
 
 # Trails. Each player sees a path of moss carpet edged with glow lichen from the start chamber to each gate they can
 # use. They are sent to that player only (fake blocks), so another player standing on the same spot sees plain floor.

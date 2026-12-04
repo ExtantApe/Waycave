@@ -727,7 +727,7 @@ public final class WaycavePlugin extends JavaPlugin {
         haven = new CaveHaven(this);
         getServer().getPluginManager().registerEvents(haven, this);
         getLogger().log(Level.SEVERE, "config.yml has a problem, so Waycave is staying off. The cave (world \"" + safety.world()
-            + "\") is still kept safe: nobody there is hurt or gets hungry, and no hostile mobs get in, MobSquad's included."
+            + "\") is still kept safe: nobody there is hurt or gets hungry, and no hostile mobs get in, Mobbits' included."
             + " Fix the file and restart.", cause);
         // Once every plugin is up, so Multiverse has loaded the world. The guards work by world name either way.
         getServer().getScheduler().runTask(this, () -> {

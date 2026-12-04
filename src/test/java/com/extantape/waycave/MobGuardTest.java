@@ -12,7 +12,7 @@ class MobGuardTest {
     static final Facts HOSTILE = new Facts(true, false, false, false), STRAY = new Facts(false, false, false, false),
         PET = new Facts(false, true, false, false), NAMED = new Facts(false, false, true, false), PLUGINS = new Facts(false, false, false, true),
         PLUGINS_HOSTILE = new Facts(true, false, false, true), NAMED_HOSTILE = new Facts(true, false, true, false),
-        CRITTER = new Facts(true, true, true, true, true), NPC = new Facts(true, false, true, true, true);
+        MOBBIT = new Facts(true, true, true, true, true), NPC = new Facts(true, false, true, true, true);
 
     /** Every way of spawning the server has, plus one it might add later. */
     static List<String> everyReason() {
@@ -63,14 +63,14 @@ class MobGuardTest {
         }
     }
 
-    /** The only hostile mobs let in are the server's chosen ones: MobSquad's critters and NPCs, by default. */
+    /** The only hostile mobs let in are the server's chosen ones: Mobbits and NPCs, by default. */
     @Test
     void chosenHostileMobsAreLetIn() {
         for (String reason : everyReason()) {
-            assertNotEquals(Verdict.BLOCK, MobGuard.spawn(reason, CRITTER), reason);
+            assertNotEquals(Verdict.BLOCK, MobGuard.spawn(reason, MOBBIT), reason);
             assertNotEquals(Verdict.BLOCK, MobGuard.spawn(reason, NPC), reason);
         }
-        assertEquals(Verdict.LEAVE, MobGuard.arrival(CRITTER));
+        assertEquals(Verdict.LEAVE, MobGuard.arrival(MOBBIT));
         assertEquals(Verdict.LEAVE, MobGuard.arrival(NPC));
     }
 
@@ -79,12 +79,12 @@ class MobGuardTest {
         for (Facts hostile : List.of(HOSTILE, PLUGINS_HOSTILE, NAMED_HOSTILE)) assertEquals(Verdict.BLOCK, MobGuard.arrival(hostile), hostile.toString());
     }
 
-    /** The default config names MobSquad and Citizens, and an older config without the line gets the same. */
+    /** The default config names Mobbits and Citizens, and an older config without the line gets the same. */
     @Test
-    void theDefaultChosenPluginsAreMobSquadAndCitizens() throws java.io.IOException {
+    void theDefaultChosenPluginsAreMobbitsAndCitizens() throws java.io.IOException {
         var config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
             java.nio.file.Files.newBufferedReader(java.nio.file.Path.of("src/main/resources/config.yml")));
-        assertEquals(List.of("mobsquad", "citizens"), config.getStringList("cave.hostile-mobs-from"));
+        assertEquals(List.of("mobbits", "citizens"), config.getStringList("cave.hostile-mobs-from"));
         assertTrue(config.getBoolean("cave.harm-free"));
     }
 
