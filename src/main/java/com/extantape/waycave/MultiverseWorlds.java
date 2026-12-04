@@ -58,6 +58,25 @@ final class MultiverseWorlds implements Worlds {
     }
 
     @Override
+    public GameMode worldMode(World world) {
+        LoadedMultiverseWorld mv = manager().getLoadedWorld(world).getOrNull();
+        return mv == null ? null : mv.getGameMode();
+    }
+
+    @Override
+    public GameMode enforcedMode(Player player, World world) {
+        if (!MultiverseCoreApi.get().getCoreConfig().getEnforceGameMode()) return null;
+        LoadedMultiverseWorld mv = manager().getLoadedWorld(world).getOrNull();
+        if (mv == null || player.hasPermission("mv.bypass.gamemode." + mv.getName())) return null;
+        return mv.getGameMode();
+    }
+
+    @Override
+    public int modeDelay() {
+        return Math.max(0, MultiverseCoreApi.get().getCoreConfig().getGamemodeAndFlightEnforceDelay());
+    }
+
+    @Override
     public void createStationWorld(String name, int y, Runnable done) {
         manager().createWorld(CreateWorldOptions.worldName(name).environment(World.Environment.NORMAL)
                 .worldType(WorldType.FLAT).generateStructures(false))

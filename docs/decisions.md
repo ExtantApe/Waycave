@@ -138,6 +138,19 @@ Dates are when the decision was made. Those marked "by" were made while the firs
   teleports there, and treats an access check that errors as no. Drops of two or more get a wall lip (1.5 high, too high to
   jump), two high where a neighbour stands a step above.
 
+## 2026-12-03
+
+- **Adventure, full food and no damage in the cave, with everything given back (K1031, D432, owner via Head of Games,
+  2026-12-03).** Waycave sets everyone in the cave to adventure, keeps food full and blocks damage, and on the way out
+  gives back each player's game mode, food, saturation and health. Per-player data for this lives in
+  `plugins/Waycave/cave-stays.yml`, only for players inside or still owed, written atomically as they come in. It
+  fails closed: an unknown value comes back as survival, full food and full health, and an unreadable file is moved
+  aside with `lost-at` recorded so anyone last seen before then counts as unknown. Multiverse interplay: stats are given
+  back at `PlayerChangedWorldEvent` LOWEST, before Multiverse-Inventories saves the profile at LOW; the arrival snapshot
+  is taken at MONITOR, after it loads the cave group's profile; the game mode is set a tick after Multiverse-Core's
+  `gamemode-and-flight-enforce-delay`, and on the way out Multiverse's enforced mode wins, so the two never undo each
+  other. `waycave.admin.keepmode`, default off and not part of `waycave.admin`, lets an admin keep their own mode.
+
 ## 2026-12-01
 
 - **Round 8 looks: two as picked and two thickened (owner, Head of Games chat, 2026-12-01).** In his words, "two OG and

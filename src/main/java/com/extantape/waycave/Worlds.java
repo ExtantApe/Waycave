@@ -3,6 +3,7 @@ package com.extantape.waycave;
 import java.util.List;
 import java.util.function.Consumer;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -36,6 +37,28 @@ interface Worlds {
      */
     default List<String> makeHarmFree(World world) {
         return List.of();
+    }
+
+    /**
+     * The game mode this world is played in, or null if nobody sets one. With Multiverse, the world's own mode. Without,
+     * the server's default.
+     */
+    default GameMode worldMode(World world) {
+        return Bukkit.getDefaultGameMode();
+    }
+
+    /**
+     * The game mode the world manager will put this player in, in this world, after a world change or a join, or null if
+     * it leaves them alone. With Multiverse that's the world's mode when enforce-gamemode is on and the player hasn't
+     * mv.bypass.gamemode.&lt;world&gt;. Waycave never sets anything else there, so the two don't fight (K1031).
+     */
+    default GameMode enforcedMode(Player player, World world) {
+        return null;
+    }
+
+    /** How many ticks after a world change or join the world manager sets the game mode. */
+    default int modeDelay() {
+        return 0;
     }
 
     /** Sets where people arrive in a world with no better instruction: Multiverse keeps its own copy of it. */

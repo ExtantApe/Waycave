@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Adventure in the cave, and everything given back on the way out (K1031, D432).** Everyone in the cave plays in
+  adventure with full food and no damage, and `/gamemode` can't take them out of adventure there. On the way out they
+  get back their own game mode, food, saturation and health, or Multiverse's mode where it enforces one for that world.
+  This is kept per player in `cave-stays.yml`, written as they come in, so it survives a quit, a stop and a crash. An
+  unreadable file is moved aside and everyone gets survival, full food and full health. New permission
+  `waycave.admin.keepmode` (default off) keeps an admin's own mode. Tested: unit tests (`./gradlew build`) for the mode
+  decisions and the file, passing. The `harmfree` bot checks for this were written but not yet run on 26.1.2, 26.2 or
+  26.3: the runs were paused for low disk. Not tested: a real client.
+
 ## 0.12.0 (2026-12-03)
 
 - **`/gate rebuild switch <look>` changes the look of the rebuilt cave in one command.** It runs the undo, a dry run of

@@ -5,6 +5,10 @@
 //     /kill; the void puts them back at the cave's spawn; their hunger doesn't drop,
 //   - Multiverse and Waycave keep them in adventure in the cave and in survival out in a survival world, a player who
 //     joins inside in survival is switched,
+//   - K1031: everyone in the cave plays in adventure with full food, and /gamemode can't change that unless they have
+//     waycave.admin.keepmode; on the way out they get back their own game mode (or Multiverse's for that world), food,
+//     saturation and health, after a quit and rejoin, a stop and a crash too; an unreadable cave-stays.yml gives back
+//     survival, full food and full health,
 //   - no hostile mob gets in, from a command or another plugin included, apart from a MobSquad critter or an NPC,
 //   - cave.harm-free: false leaves damage to the world's own rules.
 // Each rule has the same thing done outside the cave as its control.
@@ -13,7 +17,7 @@
 // Bots stand still (physics off) on every version, and answer teleports the way a real client does, so damage counts.
 // Not covered by bots: real falls, lava and drowning by moving into them (the same damage types are applied with
 // /damage), and a real player hitting another (applied as player_attack by that player).
-import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { Server, freshCopy, installJar, sleep, bot, check, summary, DIR, RUN, HOOK_JAR } from './harness.mjs'
 
@@ -36,6 +40,11 @@ const mode = async (who, m) => (await s.ask(`execute if entity @a[name=${who},ga
 const heal = async who => { await s.ask(`effect clear ${who}`, 200); await s.ask(`effect give ${who} minecraft:instant_health 1 5`, 300); await s.ask(`effect give ${who} minecraft:saturation 1 20`, 600) }
 const hurt = async (who, type, by = '') => { await s.ask(`damage ${who} 4 minecraft:${type}${by ? ' by ' + by : ''}`, 900); return health(who) }
 const to = async (who, world) => { await s.ask(`mvtp ${who} w:${world}`, 2500); await sleep(1500) }
+const saturation = async who => Number(await value(`data get entity ${who} foodSaturationLevel`, /entity data: ([\d.]+)f/))
+const keepMode = async (who, on) => s.ask(`lp user ${who} permission ${on ? 'set' : 'unset'} waycave.admin.keepmode${on ? ' true' : ''}`, 1200)
+const STAYS = path.join(DIR, 'plugins/Waycave/cave-stays.yml')
+/** Errors Waycave is meant to log: the unreadable cave-stays.yml checked below. */
+const unexpectedErrors = () => s.errors().filter(l => !/cave-stays/.test(l))
 
 console.log('\n# Start-up: a cave world left in survival is made harm-free')
 freshCopy()
@@ -58,7 +67,7 @@ await s.start(); await sleep(8000)
 check('after a restart there is nothing left to change, so nothing is said', !s.log.slice(mark).some(l => HAVEN.test(l)))
 
 console.log('\n# Game modes on the way in and out')
-const v = await join('Visitor'), o = await join('Other')
+const v = await join('Visitor'); let o = await join('Other')
 await s.ask('hookforcerespawn on', 300)
 await to('Visitor', 'meadow')
 check('control: in a survival world the player is in survival', await mode('Visitor', 'survival'))
@@ -68,12 +77,124 @@ const spawn = await pos('Visitor')
 await to('Visitor', 'meadow')
 check('back out in a survival world the player is in survival again', await mode('Visitor', 'survival'))
 await to('Visitor', 'waycave')
-await s.ask('gamemode survival Visitor', 400)
+await keepMode('Visitor', true); await s.ask('gamemode survival Visitor', 400); await keepMode('Visitor', false)
+check('control: the player is in survival in the cave before they quit', await mode('Visitor', 'survival'))
 v.end(); await sleep(2500)
-const v2 = await join('Visitor'); await sleep(2000)
+let v2 = await join('Visitor'); await sleep(2000)
 check('a player who joins inside the cave in survival is switched to adventure', await mode('Visitor', 'adventure'))
 
+console.log('\n# Adventure in the cave, and everything given back on the way out (K1031)')
+await s.ask('gamemode creative Visitor', 600)
+check('/gamemode can\'t take a player out of adventure in the cave', await mode('Visitor', 'adventure'))
+await to('Visitor', 'lobby')
+await s.ask('gamemode creative Visitor', 600)
+check('control: outside the cave /gamemode works', await mode('Visitor', 'creative'))
+await to('Visitor', 'waycave')
+check('a player who comes in creative plays in adventure in the cave', await mode('Visitor', 'adventure'))
+await to('Visitor', 'meadow')
+check('on the way out Multiverse\'s mode for a world it enforces wins: survival in meadow', await mode('Visitor', 'survival'))
+await s.ask('lp user Visitor permission set mv.bypass.gamemode.meadow true', 1200)
+await s.ask('gamemode creative Visitor', 600)
+check('control: with Multiverse\'s bypass the player is in creative in meadow', await mode('Visitor', 'creative'))
+await to('Visitor', 'waycave')
+check('they still play in adventure in the cave', await mode('Visitor', 'adventure'))
+await to('Visitor', 'meadow')
+check('where Multiverse leaves them alone they get their own creative back', await mode('Visitor', 'creative'))
+await s.ask('lp user Visitor permission unset mv.bypass.gamemode.meadow', 1200)
+await s.ask('gamemode survival Visitor', 400)
+
+await keepMode('Visitor', true)
+await s.ask('gamemode creative Visitor', 600)
+await to('Visitor', 'waycave')
+check('with waycave.admin.keepmode a creative player stays in creative in the cave', await mode('Visitor', 'creative'))
+await s.ask('gamemode spectator Visitor', 600)
+check('and can change mode there', await mode('Visitor', 'spectator'))
+await to('Visitor', 'lobby'); await keepMode('Visitor', false); await s.ask('gamemode survival Visitor', 400)
+
+/** Leaves the player hungry and hurt outside the cave, and returns what they have. */
+async function wornDown(who) {
+  await heal(who); await sleep(800)
+  for (let i = 0; i < 6 && (await food(who)) > 16; i++) { await s.ask(`effect give ${who} minecraft:hunger 1 255`, 1300) }
+  await s.ask(`effect clear ${who}`, 300)
+  await s.ask(`damage ${who} 5 minecraft:generic`, 900)
+  return { food: await food(who), saturation: await saturation(who), health: await health(who) }
+}
+const same = (a, b) => a && b && a.food === b.food && Math.abs(a.saturation - b.saturation) < 0.01 && Math.abs(a.health - b.health) < 0.01
+const stats = async who => ({ food: await food(who), saturation: await saturation(who), health: await health(who) })
+const show = x => x ? `food ${x.food}, saturation ${x.saturation}, health ${x.health}` : 'none'
+
+let had = await wornDown('Visitor')
+check('control: the player is hungry and hurt outside the cave', had.food < 20 && had.health < 20, show(had))
+await to('Visitor', 'waycave')
+let inside = await stats('Visitor')
+check('in the cave their food is full', inside.food === 20, show(inside))
+await hurt('Visitor', 'generic')
+await to('Visitor', 'lobby')
+let got = await stats('Visitor')
+check('back out they get their own food, saturation and health, in the same inventory group', same(got, had), `${show(got)}, had ${show(had)}`)
+check('and their own survival', await mode('Visitor', 'survival'))
+had = await wornDown('Visitor')
+await to('Visitor', 'waycave'); await to('Visitor', 'meadow')
+got = await stats('Visitor')
+// Into a world in another Multiverse-Inventories group, whose own profile has what they had when they left it.
+check('into another inventory group they have what they had there', got.food < 20 && got.health < 20, show(got))
+await to('Visitor', 'lobby')
+
+console.log('\n# A quit, a stop and a crash in the cave (K1031)')
+had = await wornDown('Visitor')
+await to('Visitor', 'waycave')
+v2.end(); await sleep(2500)
+v2 = await join('Visitor'); await sleep(2000)
+check('control: after a quit and rejoin they are back in the cave in adventure', await mode('Visitor', 'adventure'))
+await to('Visitor', 'lobby')
+got = await stats('Visitor')
+check('after a quit and rejoin in the cave, leaving gives back what they had', same(got, had) && await mode('Visitor', 'survival'), `${show(got)}, had ${show(had)}`)
+check('and their entry is removed from cave-stays.yml', !/food:/.test(readFileSync(STAYS, 'utf8')), readFileSync(STAYS, 'utf8').slice(-200))
+
+had = await wornDown('Visitor')
+await to('Visitor', 'waycave')
+const saved = readFileSync(STAYS, 'utf8')
+check('cave-stays.yml has what they had, written as they came in', new RegExp(`food: ${had.food}\\b`).test(saved) && /mode: SURVIVAL/.test(saved), saved.slice(-240))
+v2.end(); await sleep(1500)
+await s.stop(); await sleep(1500)
+await s.start(); await sleep(5000)
+v2 = await join('Visitor'); await sleep(2000)
+await to('Visitor', 'lobby')
+got = await stats('Visitor')
+check('after a server stop, leaving the cave gives back what they had', same(got, had) && await mode('Visitor', 'survival'), `${show(got)}, had ${show(had)}`)
+
+had = await wornDown('Visitor')
+await to('Visitor', 'waycave'); await sleep(500)
+await s.kill9(); v2.end(); await sleep(2500)
+await s.start(); await sleep(5000)
+v2 = await join('Visitor'); await sleep(2500)
+// A crash can lose where the player was, so they may come back outside; either way they get what they had.
+const backInside = await mode('Visitor', 'adventure')
+if (backInside) await to('Visitor', 'lobby')
+got = await stats('Visitor')
+check('after a crash, they get back what they had', same(got, had) && await mode('Visitor', 'survival'), `${show(got)}, had ${show(had)}, came back ${backInside ? 'in the cave' : 'outside'}`)
+
+had = await wornDown('Visitor')
+await to('Visitor', 'waycave')
+v2.end(); await sleep(1500)
+await s.stop(); await sleep(1500)
+writeFileSync(STAYS, 'players: [this is : not yaml\n  {')
+mark = s.log.length
+await s.start(); await sleep(5000)
+check('an unreadable cave-stays.yml is reported', s.log.slice(mark).some(l => /cave-stays\.yml can't be read, so it was moved to cave-stays\.broken-/.test(l)))
+check('and kept for an admin', readdirSync(path.dirname(STAYS)).some(f => /^cave-stays\.broken-.*\.yml$/.test(f)))
+v2 = await join('Visitor'); await sleep(2000)
+await to('Visitor', 'lobby')
+got = await stats('Visitor')
+check('control: what they had was less than full', had.food < 20 && had.health < 20, show(had))
+check('with what they had lost, they get survival, full food and full health', got.food === 20 && got.health === 20 && await mode('Visitor', 'survival'), show(got))
+await to('Visitor', 'waycave')
+// The restarts above disconnected Other and reset the hook, so both come back for the sections below.
+o.end(); o = await join('Other'); await s.ask('hookforcerespawn on', 300); await to('Other', 'waycave')
+
 console.log('\n# No harm in the cave')
+// These checks need survival and spectator in the cave, which only waycave.admin.keepmode allows now (K1031).
+await keepMode('Visitor', true)
 await s.ask('gamemode survival Visitor', 400); await heal('Visitor')
 check('control: the player is in survival for these checks, so the game mode alone protects nothing', await mode('Visitor', 'survival'))
 const full = await health('Visitor')
@@ -164,7 +285,7 @@ mark = s.log.length
 await s.ask('kill Visitor', 1500)
 check('/kill still works in the cave', s.log.slice(mark).some(l => /Visitor was killed|Killed Visitor|Visitor died/.test(l)))
 await sleep(2000)
-check('no errors from Waycave in the log', s.errors().length === 0, s.errors().slice(0, 3).join(' | '))
+check('no errors from Waycave in the log', unexpectedErrors().length === 0, unexpectedErrors().slice(0, 3).join(' | '))
 v2.end(); o.end(); await sleep(1000)
 await s.stop(); await sleep(1500)
 
@@ -177,7 +298,7 @@ await to('Visitor', 'waycave'); await s.ask('gamemode survival Visitor', 400); a
 const offFull = await health('Visitor')
 const offHurt = await hurt('Visitor', 'generic')
 check('with harm-free off, damage in the cave follows the world\'s own rules', offHurt < offFull, `${offHurt} of ${offFull}`)
-check('no errors from Waycave in the log (off)', s.errors().length === 0, s.errors().slice(0, 3).join(' | '))
+check('no errors from Waycave in the log (off)', unexpectedErrors().length === 0, unexpectedErrors().slice(0, 3).join(' | '))
 off.end(); await sleep(1000)
 await s.stop(); await sleep(1500)
 

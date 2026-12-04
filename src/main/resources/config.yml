@@ -99,7 +99,9 @@ cave:
   center: {x: 0, z: 0}   # where the start chamber's middle is
   y: 64                  # floor level of the cave. The world's own ground is far below it
   # The cave is a harm-free travel realm (D371). Nobody takes damage there apart from /kill, falling into the void
-  # puts them back at the cave's spawn, hunger doesn't drop, and the world is set to adventure mode with PvP off.
+  # puts them back at the cave's spawn, food stays full, and the world is set to adventure mode with PvP off.
+  # Everyone plays in adventure there unless they have waycave.admin.keepmode, and gets their own game mode, food,
+  # saturation and health back on the way out, kept in cave-stays.yml so a quit, stop or crash can't lose them (K1031).
   # false leaves all of that to the world's own settings.
   harm-free: true
   # Hostile mobs never come into the cave, however they're made. The only ones let in carry a mark from one of these

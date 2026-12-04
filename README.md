@@ -59,8 +59,18 @@ whom in the cave).
   either side where a chamber sign can stand), or round the start chamber's sign and the Trails board.
 - **The cave is harm-free (D371).** Nobody in the cave's world takes damage, whatever its source, apart from `/kill`.
   Falling into the void puts them back at the cave's spawn, and hunger doesn't drop. At start-up Waycave sets the world
-  to adventure mode with hunger and PvP off through Multiverse, and the console says what it changed. A player found in
-  survival in the cave is switched to adventure, and back to survival on the way out to a survival world.
+  to adventure mode with hunger and PvP off through Multiverse, and the console says what it changed.
+- **Everyone plays in adventure in the cave, with full food (K1031).** Whatever mode a player comes in with, they're
+  put in adventure, and `/gamemode` can't change that while they're inside. Food is topped up on the way in and stays
+  full. On the way out they get back the game mode, food, saturation and health they came in with. Where Multiverse
+  enforces a game mode for the world they go to, its mode wins, so the two plugins never undo each other. Nobody is
+  left in adventure outside the cave unless that world is an adventure world. What to give back is written to
+  `plugins/Waycave/cave-stays.yml` as each player comes in and removed as they leave, so a quit and rejoin, a server
+  stop or a crash doesn't lose it. If the file can't be read, it's moved aside as `cave-stays.broken-<time>.yml`, the
+  console says so, and everyone who was inside gets survival, full food and full health on the way out. Food and
+  health are only given back by Waycave inside the cave's Multiverse-Inventories group; going to a world in another
+  group, that group's own profile has them. Admins with `waycave.admin.keepmode` keep their own mode in the cave (still
+  with no damage and no hunger).
   `cave.harm-free: false` leaves all of this to the world's own settings. Difficulty is left as it is.
   If `config.yml` has a mistake Waycave can't use, gates and everything else stay off, but the cave is still kept
   safe: no harm, no hunger and no hostile mobs at all, MobSquad's and NPCs included, whatever the file says. Only
@@ -217,6 +227,7 @@ player or a group, with contexts if you like. Nothing changes until someone sets
 |---|---|---|
 | `waycave.admin` | false | All of `/gate` |
 | `waycave.admin.<subcommand>` | false | One `/gate` subcommand, for a narrower role |
+| `waycave.admin.keepmode` | false | Keep your own game mode in the cave, where everyone else plays in adventure. `waycave.admin` doesn't grant it |
 | `waycave.admin.seedead` | false | See dead gates |
 | `waycave.find`, `.move`, `.escape`, `.buy` | true | `/waygate`, `/move`, `/cave`, `/buygate` |
 | `waycave.return` | false | The return command. Name in config |
@@ -407,7 +418,7 @@ Bots on throwaway servers, 127.0.0.1 only. Run `./gradlew shadowJar hookJar` and
 | `return` | the return command, and running without Multiverse-Core, on a fresh empty server | see below |
 | `surface` | return gates on the surface: buried and powder snow spawns, a cave just under the ground, no surface at all, trees, an indoor spawn, a platform in the air, a Nether world, an indoor lobby, tributes, and (with the 0.9.0 jar) upgrading and placing a gate again | see below |
 | `quickfix` | upgrading from 0.9.1 (wording, backups, no rebuild), arrival titles, `clearview` dry run, apply and undo with the server's own light, a new cave, and the mob guard, on the small made-up server | `WAYCAVE_TEST_OLD_JAR` (0.9.1), `WAYCAVE_TEST_OLD_CONFIG` (its `config.yml`), a Vault jar in `WAYCAVE_TEST_JARS/plugins` |
-| `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, hostile mobs from commands and plugins kept out, MobSquad critters and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
+| `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, adventure and full food in the cave with `/gamemode` refused, `waycave.admin.keepmode`, own mode and stats given back on the way out (Multiverse's enforced mode winning), after a quit, a stop and a crash, an unreadable `cave-stays.yml`, hostile mobs from commands and plugins kept out, MobSquad critters and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
 | `handover` | `hand-over`, `LandingService`, and a death that respawns at the landing spot, on a small made-up server | see below |
 
 All but `return`, `handover` and `surface` need `WAYCAVE_TEST_BASE`, a folder holding a copy made by `test/prepare-copy.sh` from a 26.x server that

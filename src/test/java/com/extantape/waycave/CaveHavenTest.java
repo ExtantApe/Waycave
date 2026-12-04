@@ -37,8 +37,51 @@ class CaveHavenTest {
     }
 
     @Test
-    void onlySurvivalPlayersAreSwitchedToAdventure() {
-        assertEquals(GameMode.ADVENTURE, CaveHaven.onEnter(GameMode.SURVIVAL));
-        for (GameMode other : List.of(GameMode.ADVENTURE, GameMode.CREATIVE, GameMode.SPECTATOR)) assertNull(CaveHaven.onEnter(other), other.name());
+    void everyoneInTheCavePlaysInAdventure() {
+        for (GameMode m : List.of(GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.SPECTATOR)) {
+            assertEquals(GameMode.ADVENTURE, CaveHaven.inCave(m, false, GameMode.CREATIVE), m.name());
+        }
+        assertNull(CaveHaven.inCave(GameMode.ADVENTURE, false, GameMode.SURVIVAL));
+    }
+
+    @Test
+    void theKeepModePermissionKeepsTheirOwnMode() {
+        // Multiverse put them in adventure on the way in: they go back to their own mode.
+        assertEquals(GameMode.CREATIVE, CaveHaven.inCave(GameMode.ADVENTURE, true, GameMode.CREATIVE));
+        assertNull(CaveHaven.inCave(GameMode.CREATIVE, true, GameMode.CREATIVE));
+        // Their own mode is unknown: left as they are, never guessed.
+        assertNull(CaveHaven.inCave(GameMode.SPECTATOR, true, null));
+    }
+
+    @Test
+    void changesOutOfAdventureAreRefusedInTheCaveUnlessTheyKeepTheirMode() {
+        for (GameMode m : List.of(GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.SPECTATOR)) {
+            assertTrue(CaveHaven.refusesChange(m, false), m.name());
+            assertFalse(CaveHaven.refusesChange(m, true), m.name());
+        }
+        assertFalse(CaveHaven.refusesChange(GameMode.ADVENTURE, false));
+    }
+
+    @Test
+    void onTheWayOutMultiverseWinsSoTheTwoNeverFight() {
+        // A creative builder leaving for a survival world gets survival, never their creative mode.
+        assertEquals(GameMode.SURVIVAL, CaveHaven.onLeave(GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.SURVIVAL));
+        assertEquals(GameMode.CREATIVE, CaveHaven.onLeave(GameMode.CREATIVE, GameMode.SURVIVAL, GameMode.CREATIVE));
+        assertEquals(GameMode.ADVENTURE, CaveHaven.onLeave(GameMode.ADVENTURE, GameMode.SURVIVAL, GameMode.ADVENTURE));
+    }
+
+    @Test
+    void whereMultiverseLeavesThemAloneTheyGetTheirOwnMode() {
+        assertEquals(GameMode.CREATIVE, CaveHaven.onLeave(null, GameMode.CREATIVE, GameMode.SURVIVAL));
+        assertEquals(GameMode.SPECTATOR, CaveHaven.onLeave(null, GameMode.SPECTATOR, null));
+        assertEquals(GameMode.ADVENTURE, CaveHaven.onLeave(null, GameMode.ADVENTURE, GameMode.ADVENTURE));
+    }
+
+    @Test
+    void unknownIsSurvivalAndNobodyStaysInAdventureOutsideTheCave() {
+        assertEquals(GameMode.SURVIVAL, CaveHaven.onLeave(null, null, GameMode.CREATIVE));
+        assertEquals(GameMode.SURVIVAL, CaveHaven.onLeave(null, null, null));
+        assertEquals(GameMode.SURVIVAL, CaveHaven.onLeave(null, GameMode.ADVENTURE, GameMode.SURVIVAL));
+        assertEquals(GameMode.SURVIVAL, CaveHaven.onLeave(null, GameMode.ADVENTURE, null));
     }
 }
