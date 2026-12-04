@@ -8,8 +8,10 @@
   This is kept per player in `cave-stays.yml`, written as they come in, so it survives a quit, a stop and a crash. An
   unreadable file is moved aside and everyone gets survival, full food and full health. New permission
   `waycave.admin.keepmode` (default off) keeps an admin's own mode. Tested: unit tests (`./gradlew build`) for the mode
-  decisions and the file, passing. The `harmfree` bot checks for this were written but not yet run on 26.1.2, 26.2 or
-  26.3: the runs were paused for low disk. Not tested: a real client.
+  decisions and the file, passing. The `harmfree` bot suite passed 82 of 82 on small made-up servers on 26.1.2, 26.2 and
+  26.3 (bots joined 26.2 and 26.3 through ViaBackwards and stood still). After the crash the bot came back inside the
+  cave in every passing run, so the case where a crash puts a player back outside wasn't seen passing. Not tested: a
+  real client, and a real server copy with players' saved inventories.
 
 ## 0.12.0 (2026-12-03)
 
