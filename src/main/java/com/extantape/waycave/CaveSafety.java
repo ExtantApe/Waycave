@@ -9,7 +9,7 @@ import org.bukkit.configuration.ConfigurationSection;
  * working when the rest of config.yml can't be used.
  *
  * <p>If config.yml has a problem, Waycave stays off apart from these guards, and they fail closed: the cave is
- * harm-free whatever the file says, and every hostile mob is kept out, MobSquad's and NPCs included. Only the cave's
+ * harm-free whatever the file says, and every hostile mob is kept out, Mobbits' and NPCs included. Only the cave's
  * world name is still read from the file, because nothing else says which world the cave is.
  */
 record CaveSafety(String world, boolean harmFree, Set<String> hostileMobsFrom) {

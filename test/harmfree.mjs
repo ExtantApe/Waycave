@@ -5,7 +5,7 @@
 //     /kill; the void puts them back at the cave's spawn; their hunger doesn't drop,
 //   - Multiverse and Waycave keep them in adventure in the cave and in survival out in a survival world, a player who
 //     joins inside in survival is switched,
-//   - no hostile mob gets in, from a command or another plugin included, apart from a MobSquad critter or an NPC,
+//   - no hostile mob gets in, from a command or another plugin included, apart from a Mobbit or an NPC,
 //   - cave.harm-free: false leaves damage to the world's own rules.
 // Each rule has the same thing done outside the cave as its control.
 //
@@ -141,7 +141,7 @@ for (const [what, type, reason, flag] of [
 // spawns above are judged by whether the server spawned them at all, and the hostile mobs that should get in are
 // shulkers, which are hostile but stay in a peaceful world.
 for (const [what, type, reason, flag] of [
-  ['a MobSquad critter', 'SHULKER', 'CUSTOM', 'critter'], ['an NPC (Citizens)', 'SHULKER', 'CUSTOM', 'npc'],
+  ['a Mobbit', 'SHULKER', 'CUSTOM', 'mobbit'], ['an NPC (Citizens)', 'SHULKER', 'CUSTOM', 'npc'],
   ['a peaceful mob another plugin spawns', 'FOX', 'CUSTOM', 'plugin']]) {
   const mob = await spawnMob(CAVE, type, reason, flag)
   check(`in the cave ${what} is let in`, mob.valid === true && mob.where === 'waycave', `valid at spawn ${mob.valid}, ${mob.where}${mob.refused ? ', refused: ' + mob.refused : ''}`)
@@ -150,7 +150,7 @@ const summoned = (await s.ask(`execute in waycave run summon minecraft:zombie ${
 check('an admin\'s /summon of a zombie in the cave is stopped too', !/Summoned new/.test(summoned), summoned.slice(0, 160))
 for (const [what, type, flag, comes] of [
   ['another plugin\'s zombie', 'ZOMBIE', 'plugin', false], ['a plain zombie', 'ZOMBIE', 'plain', false],
-  ['a MobSquad critter', 'SHULKER', 'critter', true], ['an NPC (Citizens)', 'SHULKER', 'npc', true]]) {
+  ['a Mobbit', 'SHULKER', 'mobbit', true], ['an NPC (Citizens)', 'SHULKER', 'npc', true]]) {
   const mob = await spawnMob(MEADOW, type, 'CUSTOM', flag)
   await s.ask(`execute in waycave run tp ${mob.id} ${CAVE.split(' ').slice(1).join(' ')}`, 900)
   const where = await find(mob.id)
@@ -182,7 +182,7 @@ off.end(); await sleep(1000)
 await s.stop(); await sleep(1500)
 
 // A config.yml that can't be used keeps Waycave off, but the cave's world stays set up as a harm-free realm, so the
-// cave's guards must stay on and fail closed: no harm and no hostile mobs at all, MobSquad's included. The file still
+// cave's guards must stay on and fail closed: no harm and no hostile mobs at all, Mobbits' included. The file still
 // says harm-free: false from the section above, so passing here also shows a broken file can't turn the guards off.
 console.log('\n# A broken config.yml keeps the cave safe')
 writeFileSync(cfg, readFileSync(cfg, 'utf8').replace(/^  gentle-hearts: \d+/m, '  gentle-hearts: 0'))
@@ -210,8 +210,8 @@ const bControl = await spawnMob(MEADOW, 'ZOMBIE', 'COMMAND', 'plain')
 check('control (broken config): outside the cave a zombie from a command appears', bControl.where === 'meadow', bControl.where)
 const bZombie = await spawnMob(CAVE, 'ZOMBIE', 'COMMAND', 'plain')
 check('broken config: a zombie from a command never appears in the cave', bZombie.valid === false && bZombie.where === 'gone', `valid at spawn ${bZombie.valid}, ${bZombie.where}${bZombie.refused ? ', refused: ' + bZombie.refused : ''}`)
-const bCritter = await spawnMob(CAVE, 'SHULKER', 'CUSTOM', 'critter')
-check('broken config: even a MobSquad critter is kept out, since whose mobs are chosen can\'t be read', bCritter.valid === false && bCritter.where === 'gone', `valid at spawn ${bCritter.valid}, ${bCritter.where}${bCritter.refused ? ', refused: ' + bCritter.refused : ''}`)
+const bMobbit = await spawnMob(CAVE, 'SHULKER', 'CUSTOM', 'mobbit')
+check('broken config: even a Mobbit is kept out, since whose mobs are chosen can\'t be read', bMobbit.valid === false && bMobbit.where === 'gone', `valid at spawn ${bMobbit.valid}, ${bMobbit.where}${bMobbit.refused ? ', refused: ' + bMobbit.refused : ''}`)
 const bSent = await spawnMob(MEADOW, 'ZOMBIE', 'CUSTOM', 'plain')
 await s.ask(`execute in waycave run tp ${bSent.id} ${CAVE.split(' ').slice(1).join(' ')}`, 900)
 const bSentWhere = await find(bSent.id)

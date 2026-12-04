@@ -18,7 +18,7 @@ class CaveSafetyTest {
     @Test
     void aBrokenConfigKeepsEveryHostileMobOutEvenTheChosenOnes() {
         MemoryConfiguration c = new MemoryConfiguration();
-        c.set("cave.hostile-mobs-from", java.util.List.of("mobsquad", "citizens"));
+        c.set("cave.hostile-mobs-from", java.util.List.of("mobbits", "citizens"));
         assertTrue(CaveSafety.failClosed(c).hostileMobsFrom().isEmpty());
     }
 

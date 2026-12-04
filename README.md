@@ -63,19 +63,19 @@ whom in the cave).
   survival in the cave is switched to adventure, and back to survival on the way out to a survival world.
   `cave.harm-free: false` leaves all of this to the world's own settings. Difficulty is left as it is.
   If `config.yml` has a mistake Waycave can't use, gates and everything else stay off, but the cave is still kept
-  safe: no harm, no hunger and no hostile mobs at all, MobSquad's and NPCs included, whatever the file says. Only
+  safe: no harm, no hunger and no hostile mobs at all, Mobbits' and NPCs included, whatever the file says. Only
   `cave.world` is read, to know which world that is. The console says so. Fix the file and restart.
 - **The mob guard.** In the cave's world, mobs from nature, eggs, spawners and breeding don't appear, and a hostile mob,
   a stray, a named mob or a pet sent in from another world stays where it was. No hostile mob appears at all, however
   it is made: from `/summon`, another plugin or a name tag. The only hostile mobs let in carry a mark from a plugin
-  named in `cave.hostile-mobs-from` (by default `mobsquad` for MobSquad's critters and `citizens` for Citizens NPCs).
+  named in `cave.hostile-mobs-from` (by default `mobbits` for Mobbits and `citizens` for Citizens NPCs).
   Waycave only ever cancels: it never removes or kills anything, so a hostile mob already inside stays until someone
   removes it. It lets tamed and named peaceful mobs spawn, and leaves alone a peaceful mob that might be another
   plugin's (saved plugin data, scoreboard tags or an NPC mark), any other way of spawning a peaceful mob, and everything
   that isn't a mob, such as armor stands and displays. The console says once per kind what it stopped or let through.
   A cave world Waycave creates is set to peaceful, and the game itself removes most hostile mobs there (zombies,
   skeletons, creepers and the like) a moment after they appear, whatever the guard decided. A shulker stays. So a
-  MobSquad critter or a Citizens NPC that is a hostile mob of those kinds only stays if the world's difficulty is raised.
+  Mobbit or a Citizens NPC that is a hostile mob of those kinds only stays if the world's difficulty is raised.
 - **Trails are fake blocks, sent to one player.** Moss carpet edged with glow lichen from the start chamber to each gate
   that player can use. Another player on the same spot sees plain floor. Nothing is placed in the world. A gate you lose
   access to loses its trail within a second.
@@ -281,7 +281,7 @@ and nothing half-works.
 8. Other plugins that read Waystation by name (OneVoid, WelcomeWagon) release in step with this one: OneVoid compiles
    against `WaycaveHandOverEvent` and `LandingService`.
 9. Add the old `waystation` world to `exclude-worlds` in `plugins/Waycave/config.yml`. It stays on the server until you trash it, and without
-   this it gets its own chamber and gate. Other plugins' configs that name the old world or `Waystation` (Rewild, MobSquad, Packmule,
+   this it gets its own chamber and gate. Other plugins' configs that name the old world or `Waystation` (Rewild, Mobbits, Packmule,
    Posse and the like) change to `waycave`.
 10. The old `waystation` world is never used again. After a backup exists in your normal backup set, move it to the Trash.
    Waycave re-points its return gates to the new world by itself and places the cave's gates again.
@@ -407,7 +407,7 @@ Bots on throwaway servers, 127.0.0.1 only. Run `./gradlew shadowJar hookJar` and
 | `return` | the return command, and running without Multiverse-Core, on a fresh empty server | see below |
 | `surface` | return gates on the surface: buried and powder snow spawns, a cave just under the ground, no surface at all, trees, an indoor spawn, a platform in the air, a Nether world, an indoor lobby, tributes, and (with the 0.9.0 jar) upgrading and placing a gate again | see below |
 | `quickfix` | upgrading from 0.9.1 (wording, backups, no rebuild), arrival titles, `clearview` dry run, apply and undo with the server's own light, a new cave, and the mob guard, on the small made-up server | `WAYCAVE_TEST_OLD_JAR` (0.9.1), `WAYCAVE_TEST_OLD_CONFIG` (its `config.yml`), a Vault jar in `WAYCAVE_TEST_JARS/plugins` |
-| `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, hostile mobs from commands and plugins kept out, MobSquad critters and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
+| `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, hostile mobs from commands and plugins kept out, Mobbits and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
 | `handover` | `hand-over`, `LandingService`, and a death that respawns at the landing spot, on a small made-up server | see below |
 
 All but `return`, `handover` and `surface` need `WAYCAVE_TEST_BASE`, a folder holding a copy made by `test/prepare-copy.sh` from a 26.x server that
