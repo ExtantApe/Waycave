@@ -231,6 +231,32 @@ Other plugins can veto a gate by canceling `com.extantape.waycave.WaycaveAccessE
 
 The jar is `build/libs/Waycave-0.9.1.jar`. Java 25.
 
+## Works with
+
+**Requires**
+
+Requires nothing else.
+
+**Works with**
+
+None of these are needed for Waycave to work.
+
+- **Multiverse-Core**: runs the cave and the automatic waygates. Without it there's no cave, but fargates, placed gates and the return command still work.
+- **BlueMap**: shows the cave on the map.
+- **Multiverse-Inventories**: swaps inventories on travel. Put the cave's world in one of your inventory groups.
+- **LuckPerms**: permission contexts apply to world access.
+- **GriefPrevention**: keeps the gates it places out of claims.
+- **Vault**: with an economy plugin, lets gates cost money.
+- **ViaVersion**: tells Waycave each player's real client version.
+- **WelcomeWagon**: its lobby places the lobby gate.
+- **Posse**: who sees whom in the cave follows its groups. Without it nobody in the cave sees anyone.
+- **Wayport**: with 0.5.0 or newer, the start chamber has a gate to another server, for players Wayport allows.
+- **Rewild**: is told to leave the cave's world alone, once an admin respects Waycave with `/rewild plugins`.
+
+**Required by**
+
+OneVoid.
+
 ## Install
 
 With the server stopped:
