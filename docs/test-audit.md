@@ -2,11 +2,12 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
-## 2026-12-04: MobSquad renamed Mobbits (D461, K899, unreleased)
+## 2026-12-04: MobSquad renamed Mobbits (D461, K899, 0.13.0)
 
 - Promise: hostile mobs from the chosen plugins never get into the cave, and the default list names Mobbits by its new namespace `mobbits`.
 - Covered: `MobGuardTest.theDefaultChosenPluginsAreMobbitsAndCitizens` reads the shipped `config.yml`; `MobGuardTest` and `CaveSafetyTest` use a `mobbits` key for the chosen-plugin cases.
-- Gaps skipped (and why): the `harmfree` and `quickfix` bot suites weren't rerun. Their only change is the stand-in Mobbit's key and labels, and the guard code they drive didn't change.
+- Also covered: the `harmfree` (54 of 54) and `quickfix` (81 of 81) bot suites, rerun on Paper 26.3, 26.2 and 26.1.2 at 13373bd with the stand-in carrying the `mobbits` mark.
+- Gaps skipped (and why): the other bot suites, since the change doesn't touch them; the real Mobbits and Citizens plugins, whose marks the test hook imitates.
 
 ## 2026-12-02: cave rebuild command (K986, unreleased)
 

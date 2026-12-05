@@ -30,6 +30,8 @@ has seen any of it.
 
 0.11.0 adds `/gate rebuild`, which swaps the cave for a seeded one and back, with a backup, a journal and an undo. It was rehearsed twice on a copy of a live server (apply, undo and a full block compare, 31 gates before and after) and has bot tests for its failure paths. Not tested: the tick budget with players on, the fargate return check, a real client, and a bot walking through a rebuilt gate.
 
+0.13.0 makes the mob guard's default `cave.hostile-mobs-from` `[mobbits, citizens]`, for Mobbits 0.14.0 (MobSquad renamed). It passed 271 unit tests and the `harmfree` (54 of 54) and `quickfix` (81 of 81) bot suites on Paper 26.3, 26.2 and 26.1.2, with the test hook's stand-ins carrying the Mobbits and Citizens marks; the real plugins weren't used. The other suites weren't rerun, since the change doesn't touch them. A server upgrading to Mobbits 0.14.0 changes `mobsquad` to `mobbits` on that line of `plugins/Waycave/config.yml` at the same stop.
+
 Needs a real client, still untested:
 
 - How the cave looks: its shape, light, moss, plants and vines, and the glow of the fake lichen along a trail.

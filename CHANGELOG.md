@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 (2026-12-04)
 
-- **MobSquad is now Mobbits (D461).** The default `cave.hostile-mobs-from` is `[mobbits, citizens]`, since Mobbits 0.14.0 marks its mobs with the `mobbits` namespace. A server upgrading Mobbits changes `mobsquad` to `mobbits` on that line in `plugins/Waycave/config.yml` at the same stop; until it does, the cave keeps hostile Mobbits (creeper, skeleton, enderman) out, which is the safe way to be wrong. Docs, comments and the test hook's stand-in Mobbit use the new name. Tested: unit tests (`./gradlew build`). Not tested: the `harmfree` and `quickfix` bot suites, whose only change is the stand-in's mark and labels.
+- **MobSquad is now Mobbits (D461).** The default `cave.hostile-mobs-from` is `[mobbits, citizens]`, since Mobbits 0.14.0 marks its mobs with the `mobbits` namespace. A server upgrading Mobbits changes `mobsquad` to `mobbits` on that line in `plugins/Waycave/config.yml` at the same stop; until it does, the cave keeps hostile Mobbits (creeper, skeleton, enderman) out, which is the safe way to be wrong. Docs, comments and the test hook's stand-in Mobbit use the new name. Tested: 271 unit tests (`./gradlew build`), and the `harmfree` (54 of 54) and `quickfix` (81 of 81) bot suites on throwaway Paper 26.3, 26.2 and 26.1.2 at 13373bd. The real Mobbits and Citizens plugins weren't on the test server; the test hook's stand-ins carry their marks. Not tested: the other bot suites, since this change doesn't touch what they cover, and anything in a real game client.
 
 ## 0.12.0 (2026-12-03)
 
