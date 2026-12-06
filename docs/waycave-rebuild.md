@@ -45,8 +45,8 @@ Plain Java with no server calls, in `com.extantape.waycave.rebuild`:
   before it counts, with its SHA-256 recorded. Loading refuses a file whose checksum differs, a cut-short file, a
   block index it doesn't list, a box over 40 million blocks, and trailing data.
 - `Preflight`: every refusal for a rebuild and for an undo, from gathered facts. A fact left unknown is a refusal.
-  The look must be one of the six shipped looks (waywillow, waymaple, warpglow, palebloom, warpglow-full,
-  palebloom-full). Disk must hold twice the backup plus 512 MB.
+  A look must be named and must load: a shipped look or a server's own from the `palettes` folder that passed the
+  safe-block checks (K975; before that, only the six shipped looks). Disk must hold twice the backup plus 512 MB.
 - `SwapCheck`: after a swap, compares the box block for block with the plan and walks the real blocks again with
   every gate as a wall.
 - `Seeded`: what `cave.yml` records, read strictly. Any part missing or of the wrong kind makes `cave.yml` unreadable,
@@ -58,6 +58,9 @@ In the plugin:
   it: the node has to be given on its own. The console can always run it.
   - **switch** `<look>` changes the look of a rebuilt cave: undo, a dry run of the same seed in the new look, then apply.
     A refusal at any step stops it and names the step. Between the undo and the apply the old cave stands.
+- `/gate look [list|reload|<look>]` (K975), node `waycave.admin.look`, also not covered by `waycave.admin`. `<look>` is
+  the same chain as `switch`. `list` and `reload` read `palettes.yml` and every `.yml` in the `palettes` folder (class
+  `Looks`) and say what was refused.
   - **dry** lays the cave out with the preview's own generator, seals the passage, finds every gate a place, stands
     the new cave so its spawn is where the old spawn is, checks the box, reads it and works out the backup's size. It
     changes no block and no file. Any block in the box holding contents (a chest, a sign, a barrel) stops it, named

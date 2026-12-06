@@ -3,6 +3,7 @@ package com.extantape.waycave;
 import com.extantape.waycave.preview.CavePlan;
 import com.extantape.waycave.preview.CaveGen;
 import com.extantape.waycave.preview.Checks;
+import com.extantape.waycave.preview.Looks;
 import com.extantape.waycave.preview.Palette;
 import com.extantape.waycave.preview.PaletteStyle;
 import com.extantape.waycave.rebuild.BoxCheck;
@@ -137,8 +138,15 @@ final class CaveRebuild implements Listener {
         Cave cave = plugin.cave();
         Seeded.Cave seeded = cave.seeded();
         String look = lookArg == null ? null : lookArg.toLowerCase(java.util.Locale.ROOT);
-        List<String> no = switchRefusals(seeded == null ? null : seeded.look(), look, cave.journal() != null || cave.interrupted() || stuck != null);
-        if (!no.isEmpty()) return done(Outcome.no(no));
+        // Read the looks now, so a look that doesn't exist is refused before the undo. The dry run reads them again.
+        if (!PaletteStyle.IN_USE.compareAndSet(false, true)) return done(Outcome.no(List.of("Wait for the cave preview to finish laying out its cave.")));
+        Looks.Library library;
+        try { library = plugin.readLooksHeld(); } finally { PaletteStyle.IN_USE.set(false); }
+        List<String> no = new ArrayList<>(switchRefusals(seeded == null ? null : seeded.look(), look, cave.journal() != null || cave.interrupted() || stuck != null, library));
+        if (!no.isEmpty()) {
+            no.add("Nothing changed.");
+            return done(Outcome.no(no));
+        }
         long seed = seeded.seed();
         String was = seeded.look();
         progress.accept("Switching from " + was + " to " + look + ": undo, dry run, apply.");
@@ -168,12 +176,15 @@ final class CaveRebuild implements Listener {
     }
 
     /** Why a switch can't start, or an empty list. Anything unknown counts as a no. */
-    static List<String> switchRefusals(String currentLook, String newLook, boolean unfinished) {
+    static List<String> switchRefusals(String currentLook, String newLook, boolean unfinished, Looks.Library library) {
         List<String> no = new ArrayList<>();
         if (unfinished) no.add("A rebuild was cut short. Run /gate rebuild undo first.");
-        else if (currentLook == null) no.add("No rebuilt cave stands, so there is nothing to switch. Use /gate rebuild dry and apply.");
-        if (newLook == null || !Preflight.SHIPPED_LOOKS.contains(newLook)) {
-            no.add("The look must be one of " + String.join(", ", Preflight.SHIPPED_LOOKS.stream().sorted().toList()) + ".");
+        else if (currentLook == null) no.add("The cave hasn't been rebuilt from a seed yet, so it has no look to switch. Its first rebuild sets one: /gate rebuild dry <seed> <look>, then /gate rebuild apply.");
+        String missing = newLook == null ? null : lookProblem(newLook, library);
+        if (newLook == null) {
+            no.add("Name a look. " + available(library));
+        } else if (missing != null) {
+            no.add("The look " + newLook + " can't be used: " + missing);
         } else if (newLook.equals(currentLook)) {
             no.add("The cave is already in " + newLook + ".");
         }
@@ -189,6 +200,18 @@ final class CaveRebuild implements Listener {
         return new Outcome(false, why, Map.of("problems", List.copyOf(why)));
     }
 
+    /** Why a look can't be used: no such look (with what there is), or its own refusals. Null when it's there. */
+    static String lookProblem(String look, Looks.Library library) {
+        if (library.looks().containsKey(look)) return null;
+        List<String> own = library.problems().stream().filter(p -> p.contains(": " + look + ":")).toList();
+        if (!own.isEmpty()) return "its file was refused: " + String.join("; ", own);
+        return "there's no look by that name. " + available(library);
+    }
+
+    static String available(Looks.Library library) {
+        return library.looks().isEmpty() ? "No look could be read; see /gate look." : "Looks: " + String.join(", ", library.ids()) + ".";
+    }
+
     // --- dry run ---
 
     CompletableFuture<Outcome> dry(Long seedArg, String lookArg) {
@@ -201,26 +224,23 @@ final class CaveRebuild implements Listener {
         if (world == null) return done(Outcome.no(List.of("The cave's world isn't loaded: " + s.stationWorld)));
         last = null;
 
-        // Read palettes.yml here: a look the file can't give is a refusal, found before anything is laid out.
-        Map<String, Object> root = Map.of();
-        Palette palette = null;
-        String lookProblem = null;
-        File palettes = new File(plugin.getDataFolder(), "palettes.yml");
-        if (!palettes.exists()) plugin.saveResource("palettes.yml", false); // the shipped looks, as the preview writes them
-        try (FileReader r = new FileReader(palettes)) {
-            Map<String, Object> read = new org.yaml.snakeyaml.Yaml().load(r);
-            root = read == null ? Map.of() : read;
-            List<String> problems = new ArrayList<>();
-            palette = Palette.readAll(root, problems).get(look);
-            if (palette == null) lookProblem = problems.isEmpty() ? "palettes.yml has no " + look : String.join("; ", problems);
-        } catch (IOException | RuntimeException e) {
-            lookProblem = "palettes.yml can't be read: " + e.getMessage();
-        }
-        if (palette == null || !Preflight.SHIPPED_LOOKS.contains(look)) {
-            return done(Outcome.no(Preflight.rebuild(facts(seed, look, lookProblem == null ? "it isn't a shipped look" : lookProblem, null, List.of(), null, NOT_YET_FREE, NOT_YET_SIZE))));
-        }
-        // The palette style is a set of shared statics: the preview and a rebuild take turns with them.
+        // The palette style is a set of shared statics: the preview and a rebuild take turns with them. Reading the looks
+        // checks each garden through those statics too, so the read happens while holding them.
         if (!PaletteStyle.IN_USE.compareAndSet(false, true)) return done(Outcome.no(List.of("Wait for the cave preview to finish laying out its cave.")));
+        // Every look, shipped and the server's own: a look that can't be read is a refusal, found before anything is laid out.
+        Looks.Library library;
+        try {
+            library = plugin.readLooksHeld();
+        } catch (RuntimeException e) {
+            PaletteStyle.IN_USE.set(false);
+            throw e;
+        }
+        Palette palette = library.looks().get(look);
+        if (palette == null) {
+            PaletteStyle.IN_USE.set(false);
+            return done(Outcome.no(Preflight.rebuild(facts(seed, look, lookProblem(look, library), null, List.of(), null, NOT_YET_FREE, NOT_YET_SIZE))));
+        }
+        Map<String, Object> root = library.root();
         phase = "a rebuild dry run";
 
         List<GateSites.Want> wants = wants(s);

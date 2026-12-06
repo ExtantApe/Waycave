@@ -11,12 +11,14 @@ the signature feature, the color balance it aims for, and the ambient particles 
 Waywillow (cool, lush), Waymaple (warm canyon), the round 8 looks Warpglow and Palebloom with their sparse curtains as
 picked, and `warpglow-full` and `palebloom-full`, the same two with thicker curtains (`hang-cover` 0.5). The owner asked
 for both versions of each (2026-12-01) and will drop the ones not needed later. A server adds its own by adding a
-section; the comments at the top of the file explain every key. An id is lowercase letters, digits, `_` and `-`, up to
+file in `plugins/Waycave/palettes/`, in the same format (K975); the comments at the top of `palettes.yml` explain every
+key, and the README's "Your own looks" section has an example. An id is lowercase letters, digits, `_` and `-`, up to
 24 characters, and doesn't start with `-`.
 
 Every block must be on Waycave's safe list (`Palette.SAFE_SOLID`, `SAFE_LIP`, `SAFE_DECOR`, with particles and sounds on
 their own lists). Nothing that falls, burns, flows, hurts, spawns, opens a menu, teleports or is worth taking. A palette
-naming anything else is refused whole, and the console says which block and why. If every palette is refused, the
+naming anything else is refused whole, and the console says which block and why. Since K975 that includes the blocks in
+`sig:` and `gates:`, and `/gate look` lists every refusal with its file. If every palette is refused, the
 preview doesn't build at all.
 
 The cave's shape comes from its own seed. The palette only changes what it's made of, so the same seed in two palettes

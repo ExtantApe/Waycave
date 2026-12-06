@@ -180,6 +180,10 @@ can't lose anything. Each tribute is written to the server log.
 | `/buygate [world]` | everyone | Hidden fallback: buy access to a priced world. Players buy from the Trails board menu, and no text teaches this command |
 | `/return` | with `waycave.return` | To the other server after a countdown, if it's turned on. Name in config |
 | `/gate list, station, create, fargate, move, link, remove, resurface, test, addworld, relayout, clearview, reseed, reload, describe` | admins | Admin |
+| `/gate rebuild [status\|dry [seed] [look]\|apply\|undo\|switch <look>]` | with `waycave.admin.rebuild` | Swap the cave for a seeded one and back. See [the rebuild notes](docs/waycave-rebuild.md) |
+| `/gate look [list\|reload\|<look>]` | with `waycave.admin.look` | List the cave's looks, check the look files again, or change the rebuilt cave's look |
+
+`/waycave` is another name for `/gate`, so `/waycave look palebloom` works too.
 
 Every `/gate` command also takes `--json <id>` at the end, for scripts and the Leaf Juice app, and then answers with one
 `ea-result <id> {...}` line in the shared [Signalbox](https://github.com/ExtantApe/Signalbox) format. `/gate describe`
@@ -188,6 +192,50 @@ for the next page, and `/gate station` gives the gate seed and the cave. The slo
 `reseed`) answer once the cave is built, with any problems in a list. `/gate addworld` adds a world to `worlds:` in
 `config.yml` if it isn't listed, and leaves an entry that's there alone. It refuses a world set to `enabled: false` and
 changes nothing, so it never opens a world you closed.
+
+### Changing the cave's look
+
+Once the cave has been rebuilt from a seed (`/gate rebuild dry`, then `/gate rebuild apply`), `/gate look <look>` changes
+what it's made of at any time, from the console or by an admin with `waycave.admin.look`. It runs the same steps as
+`/gate rebuild switch`: it puts the old cave back, checks the new look in a dry run and builds it, with the same checks
+and backups. The cave's shape and its gates stay where the seed puts them. It takes a minute or two, and it refuses
+while anyone is in the cave, as every rebuild does. It also refuses before the first rebuild, since the cave built at
+install has no look to change; the answer says how to rebuild it.
+
+`/gate look` on its own lists the look the cave is in, every look you can pick and the file each came from, and every
+look that was refused and why. `/gate look reload` reads the files again and also writes each refusal to the console.
+
+### Your own looks
+
+Six looks ship in `plugins/Waycave/palettes.yml`: Waywillow, Waymaple, Warpglow, Palebloom, and `warpglow-full` and
+`palebloom-full`. They're the examples to copy. To add your own, put a `.yml` file in `plugins/Waycave/palettes/` in the
+same format, with a `palettes:` section and, if you like, a `gates:` section for that file's looks. The comments at the
+top of `palettes.yml` explain every key. No restart or new jar is needed: the look command and `/cavepreview` read the
+files every time. Files are read in name order, after `palettes.yml`. Waycave may replace `palettes.yml` in a later
+version, but it never touches the `palettes` folder.
+
+```yaml
+palettes:
+  mossy:
+    label: Mossy
+    strata: [stone, andesite, tuff]
+    floor: {moss_block: 3, stone: 1}
+    column: [mossy_cobblestone]
+    landmark: [andesite, calcite]
+    lip: mossy_cobblestone_wall
+    water: {shape: pool}
+```
+
+A look is refused whole, and `/gate look` names its file and the reason, when:
+
+- any block it names, in its signature tree (`sig:`) and gates (`gates:`) too, isn't on Waycave's safe lists. Nothing that
+  falls, burns, flows, hurts, spawns, opens a menu, teleports or is worth taking. A block state may only set the axis,
+  like `[axis=y]`;
+- its id is already used by `palettes.yml` or an earlier file (the first one stays), or is `list` or `reload`;
+- its file can't be read as YAML, or a `gates:` entry names a look from another file.
+
+A refused look never stops the others. Even a look that passes is only built after the rebuild's own checks: every gate
+must get a safe place and the finished cave is compared block for block, or nothing changes.
 
 ### Finding and replacing an underground return gate
 
@@ -217,7 +265,8 @@ player or a group, with contexts if you like. Nothing changes until someone sets
 
 | Node | Default | Effect when true |
 |---|---|---|
-| `waycave.admin` | false | All of `/gate` |
+| `waycave.admin` | false | All of `/gate` except `rebuild` and `look` |
+| `waycave.admin.rebuild`, `waycave.admin.look` | false | `/gate rebuild` and `/gate look`, which rebuild the cave. Given on their own, never by `waycave.admin` |
 | `waycave.admin.<subcommand>` | false | One `/gate` subcommand, for a narrower role |
 | `waycave.admin.seedead` | false | See dead gates |
 | `waycave.find`, `.move`, `.escape`, `.buy` | true | `/waygate`, `/move`, `/cave`, `/buygate` |
@@ -434,6 +483,7 @@ Bots on throwaway servers, 127.0.0.1 only. Run `./gradlew shadowJar hookJar` and
 | `buymenu` | the buying menu: choose, confirm, who is offered what, no Vault, nobody else's board | a Vault jar in `WAYCAVE_TEST_JARS/plugins` when making the small copy |
 | `return` | the return command, and running without Multiverse-Core, on a fresh empty server | see below |
 | `surface` | return gates on the surface: buried and powder snow spawns, a cave just under the ground, no surface at all, trees, an indoor spawn, a platform in the air, a Nether world, an indoor lobby, tributes, and (with the 0.9.0 jar) upgrading and placing a gate again | see below |
+| `look` | `/gate look`: who may run it, a server's own looks from the `palettes` folder, an unsafe look refused with its file, reload with no restart, refusals before a rebuild, and switching to a server's own look | |
 | `quickfix` | upgrading from 0.9.1 (wording, backups, no rebuild), arrival titles, `clearview` dry run, apply and undo with the server's own light, a new cave, and the mob guard, on the small made-up server | `WAYCAVE_TEST_OLD_JAR` (0.9.1), `WAYCAVE_TEST_OLD_CONFIG` (its `config.yml`), a Vault jar in `WAYCAVE_TEST_JARS/plugins` |
 | `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, hostile mobs from commands and plugins kept out, Mobbits and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
 | `handover` | `hand-over`, `LandingService`, and a death that respawns at the landing spot, on a small made-up server | see below |

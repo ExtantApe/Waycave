@@ -11,7 +11,11 @@ import java.util.Set;
 public final class Preflight {
     private Preflight() {}
 
-    /** The looks a rebuild may use: the ones that shipped and were walked (D358, 0.10.0). */
+    /**
+     * The looks that ship in palettes.yml (D358, 0.10.0). Since K975 a rebuild may also use a server's own look from the
+     * palettes folder, once it passes the safe-block checks; every look then goes through the same layout, gate-place and
+     * after-swap checks.
+     */
     public static final Set<String> SHIPPED_LOOKS = Set.of("waywillow", "waymaple", "warpglow", "palebloom", "warpglow-full", "palebloom-full");
 
     /** Spare disk kept free on top of the backup, so the server can still save its worlds. */
@@ -22,7 +26,7 @@ public final class Preflight {
      *
      * @param seed the seed asked for, or null if it wasn't a number
      * @param look the look asked for
-     * @param lookProblem why the look can't be read from palettes.yml, or null when it reads cleanly
+     * @param lookProblem why the look can't be used (missing, refused or unreadable), or null when it reads cleanly
      * @param caveReadable cave.yml read cleanly (an unreadable one is never overwritten)
      * @param storeReadable gates.yml read cleanly
      * @param oldCaveBuilt the cave stands as its plan says and passed its walk-through
@@ -42,7 +46,7 @@ public final class Preflight {
     public static List<String> rebuild(Facts f) {
         List<String> out = new ArrayList<>();
         if (f.seed() == null) out.add("The seed isn't a number.");
-        if (f.look() == null || !SHIPPED_LOOKS.contains(f.look())) out.add("The look must be one of " + String.join(", ", SHIPPED_LOOKS.stream().sorted().toList()) + ".");
+        if (f.look() == null) out.add("No look was named.");
         else if (f.lookProblem() != null) out.add("The look " + f.look() + " can't be used: " + f.lookProblem());
         if (!Boolean.TRUE.equals(f.caveReadable())) out.add("cave.yml couldn't be read, so the cave isn't touched.");
         if (!Boolean.TRUE.equals(f.storeReadable())) out.add("gates.yml couldn't be read, so no gate is moved.");

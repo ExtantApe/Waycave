@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.lang.reflect.Proxy;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import com.extantape.waycave.rebuild.BoxCheck.Box;
 import com.extantape.waycave.rebuild.Snapshot;
@@ -280,14 +281,45 @@ class CaveRebuildTest {
         }
     }
 
+    /** A library as Looks.load gives it, with these usable ids and these refusals. */
+    static com.extantape.waycave.preview.Looks.Library library(List<String> ids, List<String> problems) {
+        var looks = new java.util.LinkedHashMap<String, com.extantape.waycave.preview.Palette>();
+        for (String id : ids) looks.put(id, null);
+        return new com.extantape.waycave.preview.Looks.Library(looks, Map.of(), Map.of(), problems);
+    }
+
+    static final com.extantape.waycave.preview.Looks.Library LOOKS =
+        library(List.of("warpglow", "palebloom", "mossy"), List.of("palettes/boom.yml: boom: tnt isn't on the safe block list"));
+
     @Test
-    void switchNeedsARebuiltCaveAndAShippedDifferentLook() {
-        assertTrue(CaveRebuild.switchRefusals("warpglow", "palebloom", false).isEmpty());
-        assertFalse(CaveRebuild.switchRefusals(null, "palebloom", false).isEmpty(), "no rebuilt cave: nothing to switch");
-        assertFalse(CaveRebuild.switchRefusals("warpglow", "warpglow", false).isEmpty(), "same look");
-        assertFalse(CaveRebuild.switchRefusals("warpglow", "nonsense", false).isEmpty(), "unknown look");
-        assertFalse(CaveRebuild.switchRefusals("warpglow", null, false).isEmpty(), "no look named");
-        assertFalse(CaveRebuild.switchRefusals("warpglow", "palebloom", true).isEmpty(), "a cut-short rebuild must be undone first");
+    void switchNeedsARebuiltCaveAndADifferentLookThatLoaded() {
+        assertTrue(CaveRebuild.switchRefusals("warpglow", "palebloom", false, LOOKS).isEmpty());
+        assertFalse(CaveRebuild.switchRefusals(null, "palebloom", false, LOOKS).isEmpty(), "no rebuilt cave: nothing to switch");
+        assertFalse(CaveRebuild.switchRefusals("warpglow", "warpglow", false, LOOKS).isEmpty(), "same look");
+        assertFalse(CaveRebuild.switchRefusals("warpglow", "nonsense", false, LOOKS).isEmpty(), "unknown look");
+        assertFalse(CaveRebuild.switchRefusals("warpglow", null, false, LOOKS).isEmpty(), "no look named");
+        assertFalse(CaveRebuild.switchRefusals("warpglow", "palebloom", true, LOOKS).isEmpty(), "a cut-short rebuild must be undone first");
+    }
+
+    @Test
+    void aServersOwnLookCanBeSwitchedTo() {
+        assertEquals(List.of(), CaveRebuild.switchRefusals("warpglow", "mossy", false, LOOKS));
+    }
+
+    @Test
+    void aRefusedLookSaysWhyAndAnUnknownOneListsWhatThereIs() {
+        String refused = String.join(" ", CaveRebuild.switchRefusals("warpglow", "boom", false, LOOKS));
+        assertTrue(refused.contains("tnt isn't on the safe block list"), refused);
+        String unknown = String.join(" ", CaveRebuild.switchRefusals("warpglow", "nonsense", false, LOOKS));
+        assertTrue(unknown.contains("Looks: warpglow, palebloom, mossy."), unknown);
+    }
+
+    @Test
+    void waycaveAdminAloneCantChangeTheLook() {
+        assertFalse(AdminCommand.allowed(playerWith("waycave.admin"), "look"));
+        assertFalse(AdminCommand.allowed(playerWith("waycave.admin.rebuild"), "look"), "the rebuild node doesn't cover look");
+        assertTrue(AdminCommand.allowed(playerWith("waycave.admin.look"), "look"));
+        assertFalse(AdminCommand.allowed(playerWith(), "look"));
     }
 
     @Test
