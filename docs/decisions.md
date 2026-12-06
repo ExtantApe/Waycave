@@ -146,3 +146,24 @@ Dates are when the decision was made. Those marked "by" were made while the firs
   not needed are deleted in a later round. The curtain test holds a look under 0.3 cover to a strand floor scaled to its
   cover (never under 8); unevenness is checked the same way for every look, and the short droops under caps and crowns
   were made uneven to meet it.
+
+## 2026-12-05
+
+- **A look command, and a server's own looks (K975, from the Head of Games brief).** The brief decided: the command works
+  from the console and for an in-game admin with a `waycave.admin.<sub>` node, on any server running Waycave; server
+  owners add looks as plain files in the `palettes.yml` format in a `palettes` folder, picked up with no code change or new
+  jar, with validation that refuses a bad look with a clear error and a reload; the shipped six stay as the examples; the
+  existing preview and rebuild code is reused.
+- **Choices made while building K975, for the head and the owner to confirm.** The simplest option was taken each time.
+  - The look is for the whole cave, since the seeded cave is one cavern. A look per wing or chamber is not built.
+  - The command is `/gate look`, and `/waycave` became another name for `/gate`.
+  - Its node, `waycave.admin.look`, is not covered by `waycave.admin`, the same as `waycave.admin.rebuild`, because it
+    rebuilds the cave.
+  - Before the cave's first rebuild, `/gate look <look>` refuses and says how to rebuild, rather than rebuilding on its own.
+  - Files are read fresh on every command. `/gate look reload` checks them, lists what it refused and logs each refusal.
+  - When two files use one id, the first one read stays (`palettes.yml`, then the folder in name order) and the later one
+    is refused. `list` and `reload` can't be ids.
+  - A rebuild may use any look that loads, which lifts the six-look limit from 0.10.0. D358 set when the cave is rebuilt,
+    not which looks; a server's own look still goes through every gate-place, box and after-swap check.
+  - The blocks in `sig:` and `gates:` are now checked against the safe lists too, for every look, shipped ones included
+    (they all pass). Before, they were used as written.

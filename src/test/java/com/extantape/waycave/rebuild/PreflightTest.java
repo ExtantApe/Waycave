@@ -38,8 +38,8 @@ class PreflightTest {
     @Test
     void refusesEachBadFact() {
         refuses("no seed", v -> { v[0] = null; return v; }, "seed");
-        refuses("a look that didn't ship", v -> { v[1] = "neon"; return v; }, "must be one of");
-        refuses("no look", v -> { v[1] = null; return v; }, "must be one of");
+        refuses("a look no file gives", v -> { v[1] = "neon"; v[2] = "there's no look by that name"; return v; }, "The look neon can't be used");
+        refuses("no look", v -> { v[1] = null; return v; }, "No look was named");
         refuses("an unreadable look", v -> { v[2] = "no floor block"; return v; }, "can't be used");
         refuses("cave.yml unreadable", v -> { v[3] = false; return v; }, "cave.yml");
         refuses("gates.yml unreadable", v -> { v[4] = false; return v; }, "gates.yml");

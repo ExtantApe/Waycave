@@ -58,6 +58,23 @@ public final class WaycavePlugin extends JavaPlugin {
     Cave cave() { return cave; }
     /** The cave rebuild, or null before it starts (other parts ask whether it's busy). */
     CaveRebuild rebuild() { return rebuild; }
+
+    /** Look ids from the last read, for tab completion, which never reads files itself. */
+    private volatile java.util.List<String> lookIds = com.extantape.waycave.rebuild.Preflight.SHIPPED_LOOKS.stream().sorted().toList();
+
+    java.util.List<String> lookIds() { return lookIds; }
+
+    /**
+     * Reads every look: palettes.yml (written from the jar if missing) and the server's own files in the palettes folder.
+     * The caller holds {@link com.extantape.waycave.preview.PaletteStyle#IN_USE}, since checking a garden borrows those
+     * statics.
+     */
+    com.extantape.waycave.preview.Looks.Library readLooksHeld() {
+        if (!new java.io.File(getDataFolder(), "palettes.yml").exists()) saveResource("palettes.yml", false);
+        var library = com.extantape.waycave.preview.Looks.load(getDataFolder());
+        lookIds = library.ids();
+        return library;
+    }
     boolean storeReadable() { return storeReadable; }
 
     /** Reads gates.yml again after a rebuild undo put the old file back, and redraws. Returns whether it read cleanly. */
@@ -140,7 +157,7 @@ public final class WaycavePlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(crowd, this);
         getServer().getPluginManager().registerEvents(buyMenu, this);
 
-        registerCommand("gate", "Create, move, link, list, remove and test gates.", new AdminCommand(this));
+        registerCommand("gate", "Create, move, link, list, remove and test gates, and change the cave's look.", List.of("waycave"), new AdminCommand(this));
         // The cave preview stands apart from the real cave: its own worlds and command, and it does nothing until asked.
         preview = com.extantape.waycave.preview.CavePreview.start(this);
         registerCommand("cavepreview", "Builds and walks a throwaway preview of the new cave, in worlds of its own.", preview);

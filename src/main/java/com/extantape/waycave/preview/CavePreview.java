@@ -165,21 +165,16 @@ public final class CavePreview implements Listener, BasicCommand {
         return y.getBoolean("built", false) && y.getLong("seed") == s && pal.equals(y.getString("palette"));
     }
 
+    /** Reads every look, shipped and the server's own in the palettes folder, the same way the look command does. */
     boolean loadPalettes(CommandSender to) {
         File f = new File(plugin.getDataFolder(), "palettes.yml");
         if (!f.isFile()) plugin.saveResource("palettes.yml", false);
-        List<String> problems = new ArrayList<>();
-        try (FileReader r = new FileReader(f)) {
-            Map<String, Object> root = new org.yaml.snakeyaml.Yaml().load(r);
-            if (root == null) root = Map.of();
-            palettes = Palette.readAll(root, problems);
-            paletteRoot = root;
-            particles = !Boolean.FALSE.equals(root.get("ambient-particles"));
-            sounds = !Boolean.FALSE.equals(root.get("ambient-sounds"));
-        } catch (IOException | RuntimeException e) {
-            problems.add("palettes.yml can't be read: " + e.getMessage());
-        }
-        for (String pr : problems) { log.warning("Cave preview: " + pr); if (to != null) to.sendMessage("Palette refused: " + pr); }
+        Looks.Library library = Looks.load(plugin.getDataFolder());
+        palettes = library.looks();
+        paletteRoot = library.root();
+        particles = !Boolean.FALSE.equals(paletteRoot.get("ambient-particles"));
+        sounds = !Boolean.FALSE.equals(paletteRoot.get("ambient-sounds"));
+        for (String pr : library.problems()) { log.warning("Cave preview: " + pr); if (to != null) to.sendMessage("Palette refused: " + pr); }
         if (palettes.isEmpty()) { log.warning("Cave preview: no usable palette, so no preview."); return false; }
         return true;
     }

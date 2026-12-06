@@ -2,6 +2,25 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
+## 2026-12-05: look command and a server's own looks (K975, unreleased)
+
+| Promise | Covered by |
+| --- | --- |
+| The six shipped looks load from `palettes.yml` with no problems, with their gates and signature trees | `LooksTest.theShippedSixLoadWithNoFolderAndNoProblems` |
+| A `.yml` file in the `palettes` folder adds a look, named with its file; files load in name order; other files and hidden files are ignored | `LooksTest` (3 tests); bot: `look.mjs` list and reload |
+| A look naming a block off the safe lists is refused whole, with its file, and never stops the others | `LooksTest.anUnsafeBlockRefusesThatLookOnly`; bot: `look.mjs` (list, `rebuild dry`, `look <id>`) |
+| Unsafe or malformed `sig:` and `gates:` entries are refused; a block state may only set the axis | `LooksTest.anUnsafeSignatureTreeIsRefused`, `anUnsafeGateIsRefused`, `anAxisOnASafeBlockIsFine` |
+| A duplicate id keeps the first and names it; `list` and `reload` can't be ids; a file can't give gates to another file's look | `LooksTest` (3 tests) |
+| Broken YAML, a file that isn't a set of keys, an empty file and a missing `palettes.yml` are problems, never a crash | `LooksTest.brokenYamlRefusesTheWholeFile`, `aMissingShippedFileIsAProblemNotAThrow` |
+| `waycave.admin` and `waycave.admin.rebuild` don't grant `/gate look`; `waycave.admin.look` does; the console always can | `CaveRebuildTest.waycaveAdminAloneCantChangeTheLook`; bot: `look.mjs` |
+| The node is declared, off by default | `AdminCommandTest.everySubcommandNodeIsDeclaredOffByDefault` |
+| Switching refuses with no rebuilt cave, the same look, an unknown look (listing the looks) and a refused look (saying why) | `CaveRebuildTest` (3 tests); bot: `look.mjs`, with no file changed |
+| A rebuild needs a named look that loaded; a look no file gives refuses | `PreflightTest.refusesEachBadFact` |
+| A server's own look switches in, and every block and gate checks out | bot: `look.mjs` |
+
+- Gaps skipped (and why): the tab completion list, which only reads the last ids; switching with players on and in a real
+  client, which bots can't show; the preview's use of the folder, since it calls the same `Looks.load` the tests cover.
+
 ## 2026-12-04: MobSquad renamed Mobbits (D461, K899, 0.13.0)
 
 - Promise: hostile mobs from the chosen plugins never get into the cave, and the default list names Mobbits by its new namespace `mobbits`.
