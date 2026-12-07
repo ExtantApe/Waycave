@@ -136,13 +136,33 @@ await toSure('Visitor', 'lobby'); await keepMode('Visitor', false); await s.ask(
 /** Leaves the player hungry and hurt outside the cave, and returns what they have. */
 // Food is taken to 16 or less: at 18 and over a player heals by themselves, which would change health and saturation
 // between the snapshot and the check. Heal's saturation boost has to be used up first, which takes a few seconds.
+// A death resets food and health, so the snapshot would say nothing: the set-up fails as its own check if the player
+// dies, if a hostile mob is near them, or if their food won't come down (K1031: a slime in the lobby once did all three).
+const HOSTILE = /^(slime|magma_cube|zombie|zombie_villager|husk|drowned|skeleton|stray|bogged|parched|wither_skeleton|creeper|spider|cave_spider|witch|enderman|endermite|silverfish|phantom|pillager|vindicator|evoker|illusioner|ravager|vex|blaze|ghast|guardian|elder_guardian|hoglin|zoglin|piglin_brute|breeze|creaking|warden|wither|ender_dragon|zombie_horse|camel_husk)$/
+// Entity data has no id, so each entity is known by the name the server gives it: a mob without a custom name, as a
+// natural spawn is, goes by its type's name ("Magma Cube" is magma_cube).
+const nearby = async who => (await s.ask(`execute at ${who} as @e[type=!minecraft:player,distance=..32] run data get entity @s UUID`, 700))
+  .map(l => l.replace(/^System chat: /, '').match(/^(.+?) has the following entity data/)?.[1]?.toLowerCase().replaceAll(' ', '_')).filter(Boolean)
+const deaths = async who => {
+  await s.ask('scoreboard objectives add k1031_deaths deathCount', 200)
+  return Number((await s.ask(`scoreboard players get ${who} k1031_deaths`, 400)).join(' ').match(/has (\d+) \[/)?.[1] ?? 0)
+}
+let wornDowns = 0
 async function wornDown(who, damage = 5) {
+  const n = ++wornDowns, world = await where(who), died = await deaths(who)
+  const hostile = (await nearby(who)).filter(t => HOSTILE.test(t))
   await heal(who); await sleep(800)
   for (let i = 0; i < 20 && (await food(who)) > 16; i++) { await s.ask(`effect give ${who} minecraft:hunger 2 255`, 1300) }
   await s.ask(`effect clear ${who}`, 300)
-  if ((await food(who)) > 16) console.log(`  wornDown: ${who}'s food stayed over 16 in ${await where(who)}, so the checks after this can't count`)
+  const fedTo = await food(who)
   await s.ask(`damage ${who} ${damage} minecraft:generic`, 900)
-  return { food: await food(who), saturation: await saturation(who), health: await health(who) }
+  const got = { food: await food(who), saturation: await saturation(who), health: await health(who) }
+  const diedNow = (await deaths(who)) - died
+  const problems = [hostile.length && `hostile mobs within 32 blocks: ${hostile.join(', ')}`, diedNow && `${who} died ${diedNow} time(s)`,
+    fedTo > 16 && `food stayed at ${fedTo}`].filter(Boolean)
+  check(`set-up ${n}: ${who} is worn down in ${world} with no hostile mob near, no death and food 16 or less, so the checks after it count`,
+    problems.length === 0, problems.join('; '))
+  return got
 }
 const same = (a, b) => a && b && a.food === b.food && Math.abs(a.saturation - b.saturation) < 0.01 && Math.abs(a.health - b.health) < 0.01
 const stats = async who => ({ food: await food(who), saturation: await saturation(who), health: await health(who) })
@@ -265,7 +285,14 @@ await heal('Visitor')
 
 console.log('\n# Hostile mobs')
 await to('Visitor', 'waycave'); await s.ask('gamemode spectator Visitor', 300)
-const hook = async cmd => (await s.ask(cmd, 600)).join('\n')
+// Waits for the hook's own answer, up to 5 seconds: on a slow tick a fixed wait read an earlier command's line and
+// left this answer for the next call, which then judged the wrong mob (seen once on 26.3).
+const hook = async cmd => {
+  const from = s.log.length
+  s.send(cmd)
+  await s.waitFor(/HOOK (spawned|refused|find) /, 5000, from).catch(() => {})
+  return s.log.slice(from).join('\n')
+}
 const find = async id => (await hook(`hookfind ${id}`)).match(/HOOK find \S+ (\S+)/)?.[1]
 const CAVE = `waycave ${spawn[0]} ${spawn[1]} ${spawn[2] - 4}`
 async function spawnMob(where, type, reason, flag) {

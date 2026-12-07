@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **The harmfree bot suite no longer loses its K1031 checks to a slime (tests only).** `test/prepare-small.mjs` turned
+  natural mob spawning off with `execute in lobby`, which names no dimension, so the lobby (the overworld) kept spawning
+  slimes on its flat ground. On 26.3 one killed the test bot over and over, resetting the food and health the K1031
+  checks compare. The stand-in now sets `spawn_mobs false` in `minecraft:overworld` and in each world's lower-case
+  dimension, reads every world's rule back and stops if one is still on, and clears loaded mobs before any player
+  joins. In `harmfree`, each wear-down of the bot is now its own check, which fails if a hostile mob is within 32
+  blocks, the bot dies, or its food won't come down to 16; before, it carried on after a printed warning. The hook's
+  mob answers are now awaited, after one 26.3 run read an earlier command's answer on a slow tick and judged the wrong
+  zombie. No plugin code changed and no check was removed or loosened. Tested: `harmfree` 89 of 89 three times in a row
+  on 26.3, and 89 of 89 on 26.1.2 and on 26.2, on small made-up servers; a throwaway probe showed the new checks see a
+  summoned slime and count a death. Not tested: the other bot suites on the new stand-in, and real server copies,
+  which this script doesn't make.
+
 - **Adventure in the cave, and everything given back on the way out (K1031, D432).** Everyone in the cave plays in
   adventure with full food and no damage, and `/gamemode` can't take them out of adventure there. On the way out they
   get back their own game mode, food, saturation and health, or Multiverse's mode where it enforces one for that world.
