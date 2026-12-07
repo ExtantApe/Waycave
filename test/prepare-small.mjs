@@ -94,11 +94,32 @@ const lp = [...Object.keys(ACCESS).filter(g => g !== 'default').map(g => `lp cre
   // Admins outrank the gates-only group the suites add (weight 100), as on a real server.
   'lp group admin setweight 200',
   // The creative worlds are in creative mode, which decides where a gate lands you.
-  ...['creative', 'flatlands', 'kids_flatlands', 'friends_flatlands', 'quiet_flatlands'].map(w => `mv modify ${w} set gamemode creative`),
-  // Flat worlds spawn slimes, which the real worlds don't: no mobs anywhere, so nothing kills a bot mid-test.
-  ...['lobby', ...Object.keys(WORLDS)].flatMap(w => [`execute in ${w} run gamerule spawn_mobs false`, `execute in ${w} run gamerule doMobSpawning false`])]
+  ...['creative', 'flatlands', 'kids_flatlands', 'friends_flatlands', 'quiet_flatlands'].map(w => `mv modify ${w} set gamemode creative`)]
 for (const c of lp) { proc.stdin.write(c + '\n'); await sleep(150) }
-await sleep(2500)
+
+// Flat worlds spawn slimes, which the real worlds don't, and a slime near the lobby's spawn killed a bot mid-test
+// (K1031): no natural mobs anywhere. Natural spawning only happens near a player and none has joined yet, so this
+// comes before any mob could spawn. The lobby is the overworld dimension; "execute in lobby" names no dimension, which
+// is how the lobby kept spawning before. Other worlds' dimensions are their names in lower case. Each world's rule is
+// read back, and a world left spawning stops the set-up. The suites' own mobs (hookspawn, /summon) aren't natural
+// spawns, so they still appear.
+const DIMS = { lobby: 'minecraft:overworld', ...Object.fromEntries(Object.keys(WORLDS).map(w => [w, 'minecraft:' + w.toLowerCase()])) }
+/** Sends a console command and returns what the server said, waiting up to 5 seconds for a line matching until. */
+const ask = async (cmd, until = /System chat|Unknown|Incorrect|Expected|Killed|No entity/) => {
+  const from = log.length; proc.stdin.write(cmd + '\n')
+  for (const end = Date.now() + 5000; Date.now() < end && !log.slice(from).some(l => until.test(l));) await sleep(100)
+  return log.slice(from).join('\n')
+}
+const spawning = []
+for (const [w, dim] of Object.entries(DIMS)) {
+  await ask(`execute in ${dim} run gamerule spawn_mobs false`)
+  const said = await ask(`execute in ${dim} run gamerule spawn_mobs`, /spawn_mobs is currently|Unknown|Incorrect|Expected/)
+  if (!/spawn_mobs is currently set to:? false/.test(said)) spawning.push(`${w}: ${said.replace(/\s+/g, ' ').slice(-160) || 'no answer'}`)
+}
+if (spawning.length) throw new Error('Natural mob spawning couldn\'t be turned off in:\n' + spawning.join('\n'))
+// Nothing left over either: clear every loaded entity that isn't a player (chunk generation can leave animals).
+await ask('kill @e[type=!minecraft:player]')
+await sleep(2000)
 proc.stdin.write('stop\n')
 await Promise.race([exited, sleep(90000).then(() => proc.kill('SIGKILL'))])
 
