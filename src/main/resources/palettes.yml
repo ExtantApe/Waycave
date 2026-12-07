@@ -1,7 +1,11 @@
-# Waycave cave palettes. Only the cave preview (/cavepreview) reads this file for now. Six ship: Waywillow, Waymaple, Warpglow, Palebloom, and full-curtain copies of the last two.
+# Waycave cave looks (palettes). The cave rebuild (/gate rebuild, /gate look) and the cave preview (/cavepreview) read
+# this file. Six ship: Waywillow, Waymaple, Warpglow, Palebloom, and full-curtain copies of the last two.
+# Add your own looks as separate .yml files in the palettes folder next to this file (plugins/Waycave/palettes/), in
+# this same format. Waycave may replace this file in a later version; your files in that folder are never touched.
+# /gate look reload checks every file and says what it refused.
 # Each palette names blocks without the minecraft: prefix. Every block must be on Waycave's safe lists (nothing that
 # falls, burns forever, flows, hurts, spawns, opens a menu, teleports or is worth taking). A palette with any other
-# block is refused as a whole and the console says why. Add your own under palettes: with a new id.
+# block is refused as a whole and the console says why. Each look needs its own id.
 #
 #   strata:      rock layers, bottom to top, repeated up the walls in thick flowing bands. The seed sets their widths.
 #   layer-width: how thick the layers are (1 is broad, lower is finer).   patch-size: the same for patches.

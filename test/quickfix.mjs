@@ -4,7 +4,7 @@
 //   - /gate clearview: a dry run changes nothing, applying clears every gate's zone and keeps the server's own light at 9
 //     or more, undo puts every block back; and a cave built new needs no clearing,
 //   - the mob guard stops hostile and unowned spawns and arrivals, hostile mobs from commands and other plugins
-//     included, and never removes or blocks pets, named animals, other plugins' animals, MobSquad critters, NPCs,
+//     included, and never removes or blocks pets, named animals, other plugins' animals, Mobbits, NPCs,
 //     armor stands or displays. Each rule has the same thing done outside the cave as its control.
 // Needs WAYCAVE_TEST_BASE (made by test/prepare-small.mjs with a Vault jar), ./gradlew clean shadowJar hookJar, and
 // WAYCAVE_TEST_OLD_JAR (the Waycave 0.9.1 jar) with WAYCAVE_TEST_OLD_CONFIG (its config.yml).
@@ -266,7 +266,7 @@ const kept = []
 for (const [what, type, reason, flag] of [
   ['a tamed wolf bred', 'WOLF', 'BREEDING', 'tame'], ['a named mob from an egg', 'PIG', 'SPAWNER_EGG', 'named'],
   ['another plugin\'s companion', 'FOX', 'CUSTOM', 'plugin'], ['another plugin\'s marked mob by egg', 'PIG', 'SPAWNER_EGG', 'plugin'],
-  ['a MobSquad critter (a chosen plugin)', 'ZOMBIE', 'CUSTOM', 'critter'],
+  ['a Mobbit (a chosen plugin)', 'ZOMBIE', 'CUSTOM', 'mobbit'],
   ['an NPC', 'VILLAGER', 'SPAWNER_EGG', 'npc'], ['a mob another plugin spawns', 'ALLAY', 'CUSTOM', 'plain'],
   ['a mob spawned a way Waycave doesn\'t know', 'COW', 'DEFAULT', 'plain'], ['an armor stand', 'ARMOR_STAND', 'DEFAULT', 'plain'],
   ['an armor stand placed with an egg', 'ARMOR_STAND', 'SPAWNER_EGG', 'plain'], ['a text display', 'TEXT_DISPLAY', 'CUSTOM', 'plain'],

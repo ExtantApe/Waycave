@@ -77,7 +77,7 @@ public final class DenyHook extends JavaPlugin implements Listener {
             getLogger().info("HOOK step " + a[0] + " done");
             return true;
         });
-        // hookspawn <world> <x> <y> <z> <entity type> <spawn reason> <plain|tame|named|plugin|critter|npc>: a real spawn through the
+        // hookspawn <world> <x> <y> <z> <entity type> <spawn reason> <plain|tame|named|plugin|mobbit|npc>: a real spawn through the
         // server, announced with that reason, the way an egg, a spawner, breeding or another plugin would.
         getCommand("hookspawn").setExecutor((sender, c, l, a) -> {
             World w = Bukkit.getWorld(a[0]);
@@ -96,8 +96,8 @@ public final class DenyHook extends JavaPlugin implements Listener {
                     if (a[6].equals("named")) made.customName(net.kyori.adventure.text.Component.text("Biscuit"));
                     if (a[6].equals("plugin")) made.getPersistentDataContainer().set(new org.bukkit.NamespacedKey(this, "mine"),
                         org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
-                    // A MobSquad critter, marked the way MobSquad marks its own, so the cave's chosen-plugin rule is tested.
-                    if (a[6].equals("critter")) made.getPersistentDataContainer().set(new org.bukkit.NamespacedKey("mobsquad", "critter"),
+                    // A Mobbit, marked the way Mobbits marks its own, so the cave's chosen-plugin rule is tested.
+                    if (a[6].equals("mobbit")) made.getPersistentDataContainer().set(new org.bukkit.NamespacedKey("mobbits", "mobbit"),
                         org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
                     if (a[6].equals("npc")) made.setMetadata("NPC", new org.bukkit.metadata.FixedMetadataValue(this, true));
                 });

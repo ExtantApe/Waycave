@@ -13,6 +13,23 @@
   cave in every passing run, so the case where a crash puts a player back outside wasn't seen passing. Not tested: a
   real client, and a real server copy with players' saved inventories.
 
+- **`/gate look` changes the rebuilt cave's look at any time, and a server can add its own looks (K975).** `/gate look`
+  lists the cave's look, every look and the file it came from, and every refused look with why; `/gate look reload`
+  reads the files again and logs each refusal; `/gate look <look>` runs the same undo, dry run and apply as
+  `/gate rebuild switch`. It needs the new `waycave.admin.look` node, which `waycave.admin` doesn't cover, and the console
+  can always run it. `/waycave` is now another name for `/gate`. Server owners add looks as `.yml` files in
+  `plugins/Waycave/palettes/`, in the `palettes.yml` format, with no restart or new jar; the rebuild and `/cavepreview`
+  both read them. A rebuild may now use any look that loads, where before only the six shipped looks were allowed
+  (D358's walk-through still covers those six; a server's own look goes through the same gate-place and block checks).
+  Every look is checked more strictly than before: the blocks in `sig:` and `gates:` must now be on the safe lists too,
+  and a block state may only set the axis. Tested: 287 unit tests (`./gradlew build`), including `LooksTest` for the
+  files and refusals, the new `look` bot suite (28 of 28) and the `rebuild` suite (44 of 44) on throwaway Paper 26.1.2, 26.2 and 26.3. Not tested: with players on, a
+  real game client, and how long a switch takes on a full-size cave.
+
+## 0.13.0 (2026-12-04)
+
+- **MobSquad is now Mobbits (D461).** The default `cave.hostile-mobs-from` is `[mobbits, citizens]`, since Mobbits 0.14.0 marks its mobs with the `mobbits` namespace. A server upgrading Mobbits changes `mobsquad` to `mobbits` on that line in `plugins/Waycave/config.yml` at the same stop; until it does, the cave keeps hostile Mobbits (creeper, skeleton, enderman) out, which is the safe way to be wrong. Docs, comments and the test hook's stand-in Mobbit use the new name. Tested: 271 unit tests (`./gradlew build`), and the `harmfree` (54 of 54) and `quickfix` (81 of 81) bot suites on throwaway Paper 26.3, 26.2 and 26.1.2 at 13373bd. The real Mobbits and Citizens plugins weren't on the test server; the test hook's stand-ins carry their marks. Not tested: the other bot suites, since this change doesn't touch what they cover, and anything in a real game client.
+
 ## 0.12.0 (2026-12-03)
 
 - **`/gate rebuild switch <look>` changes the look of the rebuilt cave in one command.** It runs the undo, a dry run of

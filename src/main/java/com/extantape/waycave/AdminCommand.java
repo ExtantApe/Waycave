@@ -23,13 +23,14 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * /gate: create, move, link, list, remove, resurface, test, addworld, relayout, reload and more. Works from the console. Every
+ * /gate (also /waycave): create, move, link, list, remove, resurface, test, addworld, relayout, look, reload and more. Works
+ * from the console. Every
  * subcommand also takes {@code --json <id>} and then answers with exactly one {@code ea-result} line in the shared
  * Signalbox format; the slow ones (addworld, relayout, reseed, resurface) answer when they're done.
  */
 final class AdminCommand implements BasicCommand {
     static final List<String> SUBCOMMANDS =
-        List.of("help", "list", "station", "create", "fargate", "move", "link", "remove", "resurface", "test", "addworld", "relayout", "clearview", "rebuild", "reseed", "reload", "describe");
+        List.of("help", "list", "station", "create", "fargate", "move", "link", "remove", "resurface", "test", "addworld", "relayout", "clearview", "look", "rebuild", "reseed", "reload", "describe");
     static final List<String> FACINGS = List.of("north", "south", "east", "west");
     static final List<String> CLEARVIEW = List.of("preview", "apply", "undo");
     static final List<String> REBUILD = List.of("status", "dry", "apply", "undo", "switch");
@@ -65,6 +66,7 @@ final class AdminCommand implements BasicCommand {
             cmd("addworld", Describe.Arg.of("world", "string")),
             cmd("relayout"),
             cmd("clearview", Describe.Arg.choice("action", CLEARVIEW).asOptional()),
+            cmd("look", Describe.Arg.of("look", "string").asOptional()),
             cmd("rebuild", Describe.Arg.choice("action", REBUILD).asOptional(), Describe.Arg.of("seed", "int").asOptional(), Describe.Arg.of("look", "string").asOptional()),
             cmd("reseed", Describe.Arg.of("seed", "int").asOptional()),
             cmd("reload"),
@@ -116,6 +118,7 @@ final class AdminCommand implements BasicCommand {
             case "addworld" -> addWorld(o, a);
             case "relayout" -> { if (none(o, a)) relayout(o); }
             case "clearview" -> clearView(o, a);
+            case "look" -> look(o, a);
             case "rebuild" -> rebuild(o, a);
             case "reseed" -> reseed(o, a);
             case "reload" -> { if (none(o, a)) { String said = plugin.reload(); o.put("message", said); o.info(said); o.ok(); } }
@@ -127,8 +130,9 @@ final class AdminCommand implements BasicCommand {
     /** These nodes default to false, which would shut the console out too, so it's let in by name. */
     static boolean allowed(CommandSender sender, String sub) {
         if (sub.equals("help") || sub.equals("describe")) return !(sender instanceof Player) || sender.hasPermission("waycave.admin") || anyAdmin(sender);
-        // Rebuilding the cave is never granted by waycave.admin alone: it needs its own node, given on purpose.
-        if (sub.equals("rebuild")) return !(sender instanceof Player) || sender.hasPermission(node(sub));
+        // Rebuilding the cave, or changing its look (which rebuilds it), is never granted by waycave.admin alone: each needs
+        // its own node, given on purpose.
+        if (sub.equals("rebuild") || sub.equals("look")) return !(sender instanceof Player) || sender.hasPermission(node(sub));
         return !(sender instanceof Player) || sender.hasPermission("waycave.admin") || sender.hasPermission(node(sub));
     }
 
@@ -156,7 +160,8 @@ final class AdminCommand implements BasicCommand {
             "/gate addworld <world> [label...]",
             "/gate relayout   (checks the cave and places the gates again)",
             "/gate clearview [preview|apply|undo]   (clears vines from around gate names; preview changes nothing)",
-            "/gate rebuild [status|dry [seed] [look]|apply|undo]   (swaps the cave for a seeded one; dry changes nothing, apply needs a dry run, undo puts it back)",
+            "/gate look [list|reload|<look>]   (lists the looks, checks the palette files again, or changes the rebuilt cave's look)",
+            "/gate rebuild [status|dry [seed] [look]|apply|undo|switch <look>]   (swaps the cave for a seeded one; dry changes nothing, apply needs a dry run, undo puts it back)",
             "/gate reseed [number]   (new gate designs; the cave stays as it is)",
             "/gate reload",
             "/gate describe   (every command, for scripts; add --json <id> to any command)")) {
@@ -552,6 +557,68 @@ final class AdminCommand implements BasicCommand {
             case "switch" -> r.switchLook(look, progress);
             default -> java.util.concurrent.CompletableFuture.completedFuture(r.status());
         };
+        answer(o, result);
+    }
+
+    /**
+     * /gate look (K975). With no word or "list": the cave's look now, every look that can be used and where it comes from,
+     * and every refused one with why. "reload" reads the files again and also writes each refusal to the console. A look's
+     * id switches the rebuilt cave to it, the same way /gate rebuild switch does. Files are read fresh every time, so a new
+     * file in the palettes folder needs no restart.
+     */
+    private void look(Out o, String[] args) {
+        if (args.length > 2) {
+            o.fail(Errors.BAD_ARGUMENT, "Use /gate look [list|reload|<look>].");
+            return;
+        }
+        CaveRebuild r = plugin.rebuild();
+        if (r == null) {
+            o.fail(Errors.INTERNAL, "The cave rebuild isn't running.");
+            return;
+        }
+        String word = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "list";
+        if (word.equals("list") || word.equals("reload")) {
+            if (!com.extantape.waycave.preview.PaletteStyle.IN_USE.compareAndSet(false, true)) {
+                o.fail(Errors.BAD_ARGUMENT, "A cave is being laid out right now. Try again in a few seconds.");
+                return;
+            }
+            com.extantape.waycave.preview.Looks.Library library;
+            try { library = plugin.readLooksHeld(); } finally { com.extantape.waycave.preview.PaletteStyle.IN_USE.set(false); }
+            var seeded = plugin.cave().seeded();
+            String now = seeded == null
+                ? "The cave hasn't been rebuilt from a seed yet, so it has no look. Its first rebuild sets one: /gate rebuild dry <seed> <look>, then /gate rebuild apply."
+                : "The cave is in " + seeded.look() + ".";
+            o.put("current", seeded == null ? null : seeded.look());
+            o.info(now);
+            List<Map<String, Object>> looks = new ArrayList<>();
+            o.info(library.looks().size() + (library.looks().size() == 1 ? " look" : " looks") + " to choose from:");
+            for (var p : library.looks().values()) {
+                String from = library.sources().get(p.id());
+                looks.add(Map.of("id", p.id(), "label", p.label(), "source", from));
+                o.info("  " + p.id() + ": " + p.label() + " (" + from + ")");
+            }
+            o.put("looks", looks);
+            o.put("problems", library.problems());
+            if (!library.problems().isEmpty()) {
+                o.warn(library.problems().size() + (library.problems().size() == 1 ? " look or file was" : " looks or files were") + " refused and can't be used:");
+                library.problems().forEach(p -> o.warn("  " + p));
+                if (word.equals("reload")) library.problems().forEach(p -> plugin.getLogger().warning("Look refused: " + p));
+            }
+            if (word.equals("reload")) {
+                String said = "Read palettes.yml and the palettes folder again: " + library.looks().size() + " usable, " + library.problems().size() + " refused.";
+                plugin.getLogger().info(said);
+                o.info(said);
+            }
+            o.info("Add your own looks as .yml files in plugins/" + plugin.getName() + "/" + com.extantape.waycave.preview.Looks.FOLDER + "/. The README explains the format.");
+            o.ok();
+            return;
+        }
+        // switchLook says when it starts (undo, dry run, apply), so a refusal never follows a "working on it".
+        answer(o, r.switchLook(word, line -> o.info(line)));
+    }
+
+    /** Sends what a rebuild step found, on the main thread: its lines when it went ahead, or every reason it didn't. */
+    private void answer(Out o, java.util.concurrent.CompletableFuture<CaveRebuild.Outcome> result) {
         result.thenAccept(out -> {
             Runnable show = () -> {
                 out.facts().forEach((k, v) -> { if (v != null) o.put(k, v); });
@@ -717,7 +784,9 @@ final class AdminCommand implements BasicCommand {
         } else if (args.length == 2 && args[0].equalsIgnoreCase("rebuild")) {
             options = REBUILD.stream();
         } else if ((args.length == 4 && args[0].equalsIgnoreCase("rebuild") && args[1].equalsIgnoreCase("dry")) || (args.length == 3 && args[0].equalsIgnoreCase("rebuild") && args[1].equalsIgnoreCase("switch"))) {
-            options = com.extantape.waycave.rebuild.Preflight.SHIPPED_LOOKS.stream().sorted();
+            options = plugin.lookIds().stream();
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("look") && allowed(sender, "look")) {
+            options = Stream.concat(Stream.of("list", "reload"), plugin.lookIds().stream());
         } else if (args.length == 3 && args[0].equalsIgnoreCase("create")) {
             options = Bukkit.getWorlds().stream().map(World::getName);
         }

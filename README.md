@@ -30,6 +30,8 @@ has seen any of it.
 
 0.11.0 adds `/gate rebuild`, which swaps the cave for a seeded one and back, with a backup, a journal and an undo. It was rehearsed twice on a copy of a live server (apply, undo and a full block compare, 31 gates before and after) and has bot tests for its failure paths. Not tested: the tick budget with players on, the fargate return check, a real client, and a bot walking through a rebuilt gate.
 
+0.13.0 makes the mob guard's default `cave.hostile-mobs-from` `[mobbits, citizens]`, for Mobbits 0.14.0 (MobSquad renamed). It passed 271 unit tests and the `harmfree` (54 of 54) and `quickfix` (81 of 81) bot suites on Paper 26.3, 26.2 and 26.1.2, with the test hook's stand-ins carrying the Mobbits and Citizens marks; the real plugins weren't used. The other suites weren't rerun, since the change doesn't touch them. A server upgrading to Mobbits 0.14.0 changes `mobsquad` to `mobbits` on that line of `plugins/Waycave/config.yml` at the same stop.
+
 Needs a real client, still untested:
 
 - How the cave looks: its shape, light, moss, plants and vines, and the glow of the fake lichen along a trail.
@@ -73,19 +75,19 @@ whom in the cave).
   with no damage and no hunger).
   `cave.harm-free: false` leaves all of this to the world's own settings. Difficulty is left as it is.
   If `config.yml` has a mistake Waycave can't use, gates and everything else stay off, but the cave is still kept
-  safe: no harm, no hunger and no hostile mobs at all, MobSquad's and NPCs included, whatever the file says. Only
+  safe: no harm, no hunger and no hostile mobs at all, Mobbits' and NPCs included, whatever the file says. Only
   `cave.world` is read, to know which world that is. The console says so. Fix the file and restart.
 - **The mob guard.** In the cave's world, mobs from nature, eggs, spawners and breeding don't appear, and a hostile mob,
   a stray, a named mob or a pet sent in from another world stays where it was. No hostile mob appears at all, however
   it is made: from `/summon`, another plugin or a name tag. The only hostile mobs let in carry a mark from a plugin
-  named in `cave.hostile-mobs-from` (by default `mobsquad` for MobSquad's critters and `citizens` for Citizens NPCs).
+  named in `cave.hostile-mobs-from` (by default `mobbits` for Mobbits and `citizens` for Citizens NPCs).
   Waycave only ever cancels: it never removes or kills anything, so a hostile mob already inside stays until someone
   removes it. It lets tamed and named peaceful mobs spawn, and leaves alone a peaceful mob that might be another
   plugin's (saved plugin data, scoreboard tags or an NPC mark), any other way of spawning a peaceful mob, and everything
   that isn't a mob, such as armor stands and displays. The console says once per kind what it stopped or let through.
   A cave world Waycave creates is set to peaceful, and the game itself removes most hostile mobs there (zombies,
   skeletons, creepers and the like) a moment after they appear, whatever the guard decided. A shulker stays. So a
-  MobSquad critter or a Citizens NPC that is a hostile mob of those kinds only stays if the world's difficulty is raised.
+  Mobbit or a Citizens NPC that is a hostile mob of those kinds only stays if the world's difficulty is raised.
 - **Trails are fake blocks, sent to one player.** Moss carpet edged with glow lichen from the start chamber to each gate
   that player can use. Another player on the same spot sees plain floor. Nothing is placed in the world. A gate you lose
   access to loses its trail within a second.
@@ -188,6 +190,10 @@ can't lose anything. Each tribute is written to the server log.
 | `/buygate [world]` | everyone | Hidden fallback: buy access to a priced world. Players buy from the Trails board menu, and no text teaches this command |
 | `/return` | with `waycave.return` | To the other server after a countdown, if it's turned on. Name in config |
 | `/gate list, station, create, fargate, move, link, remove, resurface, test, addworld, relayout, clearview, reseed, reload, describe` | admins | Admin |
+| `/gate rebuild [status\|dry [seed] [look]\|apply\|undo\|switch <look>]` | with `waycave.admin.rebuild` | Swap the cave for a seeded one and back. See [the rebuild notes](docs/waycave-rebuild.md) |
+| `/gate look [list\|reload\|<look>]` | with `waycave.admin.look` | List the cave's looks, check the look files again, or change the rebuilt cave's look |
+
+`/waycave` is another name for `/gate`, so `/waycave look palebloom` works too.
 
 Every `/gate` command also takes `--json <id>` at the end, for scripts and the Leaf Juice app, and then answers with one
 `ea-result <id> {...}` line in the shared [Signalbox](https://github.com/ExtantApe/Signalbox) format. `/gate describe`
@@ -196,6 +202,50 @@ for the next page, and `/gate station` gives the gate seed and the cave. The slo
 `reseed`) answer once the cave is built, with any problems in a list. `/gate addworld` adds a world to `worlds:` in
 `config.yml` if it isn't listed, and leaves an entry that's there alone. It refuses a world set to `enabled: false` and
 changes nothing, so it never opens a world you closed.
+
+### Changing the cave's look
+
+Once the cave has been rebuilt from a seed (`/gate rebuild dry`, then `/gate rebuild apply`), `/gate look <look>` changes
+what it's made of at any time, from the console or by an admin with `waycave.admin.look`. It runs the same steps as
+`/gate rebuild switch`: it puts the old cave back, checks the new look in a dry run and builds it, with the same checks
+and backups. The cave's shape and its gates stay where the seed puts them. It takes a minute or two, and it refuses
+while anyone is in the cave, as every rebuild does. It also refuses before the first rebuild, since the cave built at
+install has no look to change; the answer says how to rebuild it.
+
+`/gate look` on its own lists the look the cave is in, every look you can pick and the file each came from, and every
+look that was refused and why. `/gate look reload` reads the files again and also writes each refusal to the console.
+
+### Your own looks
+
+Six looks ship in `plugins/Waycave/palettes.yml`: Waywillow, Waymaple, Warpglow, Palebloom, and `warpglow-full` and
+`palebloom-full`. They're the examples to copy. To add your own, put a `.yml` file in `plugins/Waycave/palettes/` in the
+same format, with a `palettes:` section and, if you like, a `gates:` section for that file's looks. The comments at the
+top of `palettes.yml` explain every key. No restart or new jar is needed: the look command and `/cavepreview` read the
+files every time. Files are read in name order, after `palettes.yml`. Waycave may replace `palettes.yml` in a later
+version, but it never touches the `palettes` folder.
+
+```yaml
+palettes:
+  mossy:
+    label: Mossy
+    strata: [stone, andesite, tuff]
+    floor: {moss_block: 3, stone: 1}
+    column: [mossy_cobblestone]
+    landmark: [andesite, calcite]
+    lip: mossy_cobblestone_wall
+    water: {shape: pool}
+```
+
+A look is refused whole, and `/gate look` names its file and the reason, when:
+
+- any block it names, in its signature tree (`sig:`) and gates (`gates:`) too, isn't on Waycave's safe lists. Nothing that
+  falls, burns, flows, hurts, spawns, opens a menu, teleports or is worth taking. A block state may only set the axis,
+  like `[axis=y]`;
+- its id is already used by `palettes.yml` or an earlier file (the first one stays), or is `list` or `reload`;
+- its file can't be read as YAML, or a `gates:` entry names a look from another file.
+
+A refused look never stops the others. Even a look that passes is only built after the rebuild's own checks: every gate
+must get a safe place and the finished cave is compared block for block, or nothing changes.
 
 ### Finding and replacing an underground return gate
 
@@ -225,7 +275,8 @@ player or a group, with contexts if you like. Nothing changes until someone sets
 
 | Node | Default | Effect when true |
 |---|---|---|
-| `waycave.admin` | false | All of `/gate` |
+| `waycave.admin` | false | All of `/gate` except `rebuild` and `look` |
+| `waycave.admin.rebuild`, `waycave.admin.look` | false | `/gate rebuild` and `/gate look`, which rebuild the cave. Given on their own, never by `waycave.admin` |
 | `waycave.admin.<subcommand>` | false | One `/gate` subcommand, for a narrower role |
 | `waycave.admin.keepmode` | false | Keep your own game mode in the cave, where everyone else plays in adventure. `waycave.admin` doesn't grant it |
 | `waycave.admin.seedead` | false | See dead gates |
@@ -241,6 +292,32 @@ Other plugins can veto a gate by canceling `com.extantape.waycave.WaycaveAccessE
 ```
 
 The jar is `build/libs/Waycave-0.9.1.jar`. Java 25.
+
+## Works with
+
+**Requires**
+
+Requires nothing else.
+
+**Works with**
+
+None of these are needed for Waycave to work.
+
+- **Multiverse-Core**: runs the cave and the automatic waygates. Without it there's no cave, but fargates, placed gates and the return command still work.
+- **BlueMap**: shows the cave on the map.
+- **Multiverse-Inventories**: swaps inventories on travel. Put the cave's world in one of your inventory groups.
+- **LuckPerms**: permission contexts apply to world access.
+- **GriefPrevention**: keeps the gates it places out of claims.
+- **Vault**: with an economy plugin, lets gates cost money.
+- **ViaVersion**: tells Waycave each player's real client version.
+- **WelcomeWagon**: its lobby places the lobby gate.
+- **Posse**: who sees whom in the cave follows its groups. Without it nobody in the cave sees anyone.
+- **Wayport**: with 0.5.0 or newer, the start chamber has a gate to another server, for players Wayport allows.
+- **Rewild**: is told to leave the cave's world alone, once an admin respects Waycave with `/rewild plugins`.
+
+**Required by**
+
+OneVoid.
 
 ## Install
 
@@ -292,7 +369,7 @@ and nothing half-works.
 8. Other plugins that read Waystation by name (OneVoid, WelcomeWagon) release in step with this one: OneVoid compiles
    against `WaycaveHandOverEvent` and `LandingService`.
 9. Add the old `waystation` world to `exclude-worlds` in `plugins/Waycave/config.yml`. It stays on the server until you trash it, and without
-   this it gets its own chamber and gate. Other plugins' configs that name the old world or `Waystation` (Rewild, MobSquad, Packmule,
+   this it gets its own chamber and gate. Other plugins' configs that name the old world or `Waystation` (Rewild, Mobbits, Packmule,
    Posse and the like) change to `waycave`.
 10. The old `waystation` world is never used again. After a backup exists in your normal backup set, move it to the Trash.
    Waycave re-points its return gates to the new world by itself and places the cave's gates again.
@@ -417,8 +494,9 @@ Bots on throwaway servers, 127.0.0.1 only. Run `./gradlew shadowJar hookJar` and
 | `buymenu` | the buying menu: choose, confirm, who is offered what, no Vault, nobody else's board | a Vault jar in `WAYCAVE_TEST_JARS/plugins` when making the small copy |
 | `return` | the return command, and running without Multiverse-Core, on a fresh empty server | see below |
 | `surface` | return gates on the surface: buried and powder snow spawns, a cave just under the ground, no surface at all, trees, an indoor spawn, a platform in the air, a Nether world, an indoor lobby, tributes, and (with the 0.9.0 jar) upgrading and placing a gate again | see below |
+| `look` | `/gate look`: who may run it, a server's own looks from the `palettes` folder, an unsafe look refused with its file, reload with no restart, refusals before a rebuild, and switching to a server's own look | |
 | `quickfix` | upgrading from 0.9.1 (wording, backups, no rebuild), arrival titles, `clearview` dry run, apply and undo with the server's own light, a new cave, and the mob guard, on the small made-up server | `WAYCAVE_TEST_OLD_JAR` (0.9.1), `WAYCAVE_TEST_OLD_CONFIG` (its `config.yml`), a Vault jar in `WAYCAVE_TEST_JARS/plugins` |
-| `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, adventure and full food in the cave with `/gamemode` refused, `waycave.admin.keepmode`, own mode and stats given back on the way out (Multiverse's enforced mode winning), after a quit, a stop and a crash, an unreadable `cave-stays.yml`, hostile mobs from commands and plugins kept out, MobSquad critters and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
+| `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, adventure and full food in the cave with `/gamemode` refused, `waycave.admin.keepmode`, own mode and stats given back on the way out (Multiverse's enforced mode winning), after a quit, a stop and a crash, an unreadable `cave-stays.yml`, hostile mobs from commands and plugins kept out, Mobbits and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
 | `handover` | `hand-over`, `LandingService`, and a death that respawns at the landing spot, on a small made-up server | see below |
 
 All but `return`, `handover` and `surface` need `WAYCAVE_TEST_BASE`, a folder holding a copy made by `test/prepare-copy.sh` from a 26.x server that
