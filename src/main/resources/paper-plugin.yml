@@ -48,6 +48,9 @@ permissions:
   waycave.admin.look: {default: false}
   waycave.admin.reseed: {default: false}
   waycave.admin.reload: {default: false}
+  waycave.admin.keepmode:
+    description: Keep your own game mode in the cave, where everyone else plays in adventure. waycave.admin doesn't grant it. Damage and hunger are still blocked.
+    default: false
   waycave.admin.seedead:
     description: See dead gates even without access to the world they led to.
     default: false

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Adventure in the cave, and everything given back on the way out (K1031, D432).** Everyone in the cave plays in
+  adventure with full food and no damage, and `/gamemode` can't take them out of adventure there. On the way out they
+  get back their own game mode, food, saturation and health, or Multiverse's mode where it enforces one for that world.
+  This is kept per player in `cave-stays.yml`, written as they come in, so it survives a quit, a stop and a crash. An
+  unreadable file is moved aside and everyone gets survival, full food and full health. New permission
+  `waycave.admin.keepmode` (default off) keeps an admin's own mode. Tested: unit tests (`./gradlew build`) for the mode
+  decisions and the file, passing. The `harmfree` bot suite passed 82 of 82 on small made-up servers on 26.1.2, 26.2 and
+  26.3 (bots joined 26.2 and 26.3 through ViaBackwards and stood still). After the crash the bot came back inside the
+  cave in every passing run, so the case where a crash puts a player back outside wasn't seen passing. Not tested: a
+  real client, and a real server copy with players' saved inventories.
+
 - **`/gate look` changes the rebuilt cave's look at any time, and a server can add its own looks (K975).** `/gate look`
   lists the cave's look, every look and the file it came from, and every refused look with why; `/gate look reload`
   reads the files again and logs each refusal; `/gate look <look>` runs the same undo, dry run and apply as
