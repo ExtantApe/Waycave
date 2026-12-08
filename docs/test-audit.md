@@ -15,12 +15,12 @@ What Waycave (called Waystation before 0.8.0) promises, and the tests that prove
 | No mob arrives from another world: wild, hostile, tamed, Mobbit and another plugin's, each left alive where it was; a control arrives elsewhere | bot: `flatworlds.mjs` |
 | Mobs already there when a world is listed or a far chunk loads: hostile and ownerless mobs (other plugins' included) are cleared, counted, and drop what they held or wore | `FlatWorldsTest` (fate tests); bot: `flatworlds.mjs` (near and far chunks). Drops: no test, as no bot case gives a cleared mob an item yet |
 | A named mob is never deleted, hostile or not; a mob on a lead, trusting or liked stays (only a tamed owner counts) | `FlatWorldsTest.aNamedMobIsNeverDeletedEvenWhenHostile`, `aPetWhoseOwnerIsUnknownStaysAndIsNeverCleared`; bot: named pig stays |
-| A tamed pet goes only to a spot that is safe at the moment of the move, in order: beside the owner, last place, respawn point, main spawn, nudged up to three blocks; if none is safe it stays and is logged | `FlatWorldsTest.aPetGoesToTheFirstPlaceThatIsSafeNowInOrder`; bot: alice's cat to her last place, a never-seen owner's cat and wolf to the lobby spawn, alive (written for this version, not yet run) |
-| The owner is told only after the pet arrives; a failed move is retried quietly, capped at three tries | `FlatWorldsTest.aFailedMoveIsTriedAFewTimesThenLeft`; bot: alice's chat line (written, not yet run). A failed teleport isn't forced in any test |
-| Logs name the kind of mob, the world and the outcome only, no player, pet name or coordinates | bot: `flatworlds.mjs` "naming no player and no place" (written, not yet run) |
+| A tamed pet goes only to a spot that is safe at the moment of the move, in order: beside the owner, last place, respawn point, main spawn, nudged up to three blocks; if none is safe it stays and is logged | `FlatWorldsTest.aPetGoesToTheFirstPlaceThatIsSafeNowInOrder`; bot: alice's cat to her last place, a never-seen owner's cat and wolf to the lobby spawn, alive (88/88 on 26.1.2 and 26.2, 81/81 on 26.3, jar a14c901, 2026-12-07) |
+| The owner is told only after the pet arrives; a failed move is retried quietly, capped at three tries | `FlatWorldsTest.aFailedMoveIsTriedAFewTimesThenLeft`; bot: alice's chat line after the move (passing on 26.1.2, 26.2 and 26.3, jar a14c901). A failed teleport isn't forced in any test |
+| Logs name the kind of mob, the world and the outcome only, no player, pet name or coordinates | bot: `flatworlds.mjs` "naming no player and no place" (passing on 26.1.2, 26.2 and 26.3, jar a14c901) |
 | An NPC stays and is logged; a Mobbit's body goes and Mobbits returns it to the Wayhaven; nothing that might be someone's is deleted | `FlatWorldsTest`; bot: `flatworlds.mjs` |
 | A wrongly typed `flat-worlds.worlds` (one name, a number, a section, a list with a non-name) uses the default with one warning; `[]` means none; missing means the default | `SettingsFlatWorldsTest` (4 tests) |
-| A config.yml Waycave can't use still keeps flat worlds mob-free (fail-closed registration) | `FlatWorldsTest.aBrokenConfigStillKeepsTheFlatWorldsMobFree`; bot: `flatworlds.mjs` corrupt config.yml case (written, not run: disk under the 12 GB floor) |
+| A config.yml Waycave can't use still keeps flat worlds mob-free (fail-closed registration) | `FlatWorldsTest.aBrokenConfigStillKeepsTheFlatWorldsMobFree`; bot: `flatworlds.mjs` corrupt config.yml case (passing on 26.1.2, 26.2 and 26.3, jar a14c901) |
 | The Mobbits-home line isn't dropped because a different flat-world line went out in the last few seconds | `FlatWorldsTest.oneLineNeverHidesADifferentOne` |
 | Mobbits never come out in or follow anyone into a flat world, by a Waygate or a plain teleport, with one kind message; they come back outside; a control comes out elsewhere | bot: `flatworlds.mjs` with the real Mobbits jar |
 | The line to Mobbits fails closed: an old, missing or throwing Mobbits is left alone or reads as no Mobbits out | `FlatWorldsTest` (3 tests) |
@@ -31,10 +31,14 @@ What Waycave (called Waystation before 0.8.0) promises, and the tests that prove
 
 - Fixed while testing: `Server.count` in `test/harness.mjs` read only a lower-case `count:`, and 26.1.2 says `Count:`, so it
   always gave 0 there. Checks expecting none passed without looking. The `quickfix` cave-spawner check was one of them;
-  rerun on 26.1.2 on 2026-12-07, it passes.
+  rerun on 26.1.2 on 2026-12-07, it passes, and the whole `quickfix` suite passed 81 of 81 there with a 1800 second
+  limit (jar a14c901, upgrading from the v0.9.1 release jar).
+- Bot runs of this version, all on 2026-12-07 on small made-up servers, with the Waycave jar built from a14c901 (21:31)
+  and the real `Mobbits-0.14.0.jar` (15:55, a3f5f6a's sources): `flatworlds` 88/88 on Paper 26.1.2 and on 26.2, 81/81
+  on 26.3 (bots through ViaBackwards on 26.2 and 26.3, not walking; block checks skipped on 26.3).
 - Gaps skipped (and why): a real client, which bots can't show; Citizens itself, whose mark the hook imitates; the block
-  checks on 26.3, where bots can't use blocks; a world taken off the list, which only leaves the gamerules off and is logged. Every bot run of the version after the safety and QA
-  reviews (disk below the 12 GB floor; the 85 of 85 on 26.1.2 was the first version); an offline owner joining to read
+  checks on 26.3, where bots can't use blocks; a world taken off the list, which only leaves the gamerules off and is logged; a cleared mob's drops, as no bot case
+  gives a cleared mob an item yet; a failed move and its retries, as no test forces a failed teleport; an offline owner joining to read
   the queued line and a respawn point as the landing, which the unit test for the order covers but no bot does.
 
 ## 2026-12-05: look command and a server's own looks (K975, unreleased)

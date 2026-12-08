@@ -17,19 +17,19 @@
   worlds. The ground can be broken anywhere except round the Waygate, and the box round each Waygate is now worked out
   in one place (`Protection.zone`) so K1127's temples can extend it. Tested: unit tests (`./gradlew build`, 320
   passing), covering the fates, the safe-place order, the retry cap, the per-line message throttle and the
-  `flat-worlds.worlds` fallback. The `flatworlds` bot suite passed 85 of 85 on a small made-up 26.1.2 server with the
-  first version of pet rescue (chat line before the move, leash and allay owners, names and coordinates in the log).
-  The changes after the safety and QA reviews have not been run by bots yet: free disk was under the 12 GB floor. The
-  suite's pet checks and log wording were updated to match, and a new corrupt config.yml case was added; both are
-  written, not run. Before pet rescue, the suite passed 76 of 76 on 26.1.2 and 26.2 and 69 of 69 on 26.3. Not
-  tested: any bot run of this version, on any of 26.1.2, 26.2 or 26.3; a cleared mob's drops; a failed move and its
-  retries; an offline owner joining to read the queued line; a respawn point as the landing; a real server copy, a
+  `flat-worlds.worlds` fallback. The `flatworlds` bot suite, with the Waycave jar built from a14c901 (21:31 on
+  2026-12-07) and the real `Mobbits-0.14.0.jar` (built 15:55 that day from a3f5f6a's sources), passed 88 of 88 on
+  small made-up Paper 26.1.2 and 26.2 servers and 81 of 81 on 26.3, on 2026-12-07. That covers the pet checks after the
+  safety and QA reviews, the log naming no player and no place, and the corrupt config.yml case. Bots joined 26.2 and
+  26.3 through ViaBackwards and didn't walk; on 26.3 the dig, place and spawn egg checks were skipped, because bots
+  can't use blocks there. Not tested: a cleared mob's drops; a failed move and its retries (no test forces a failed
+  teleport); an offline owner joining to read the queued line; a respawn point as the landing; a real server copy, a
   real game client, Citizens itself (the hook stands in for an NPC plugin), and worlds converted from an existing save.
 - **Bot harness counts on 26.1.2 (tests only).** `Server.count` read `count: N` case-sensitively, and 26.1.2 answers
   `Count: N`, so it always returned 0 there and a check expecting zero passed without looking. Fixed. `quickfix`'s
   "a real spawner in the cave makes nothing", which relied on it, was rerun on 26.1.2 and passes with the count read
-  correctly, along with "the guard says it stopped it". That run passed 78 checks and hit the 590 second time limit in
-  its last section (a cave built new), so the rest of `quickfix` wasn't finished.
+  correctly, along with "the guard says it stopped it". With a 1800 second limit, `quickfix` passed 81 of 81 on a
+  small made-up 26.1.2 server on 2026-12-07, with the jar built from a14c901, upgrading from the v0.9.1 release jar.
 
 - **The harmfree bot suite no longer loses its K1031 checks to a slime (tests only).** `test/prepare-small.mjs` turned
   natural mob spawning off with `execute in lobby`, which names no dimension, so the lobby (the overworld) kept spawning
