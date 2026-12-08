@@ -35,7 +35,7 @@
   included (`/setblock` and `/fill` still work), and explosions, pistons, fire and mobs leave it alone. Tested: unit
   tests (`./gradlew clean build --no-watch-fs`, 327 passing, 1 opt-in probe skipped). Using the jar built at 23:09 on
   2026-12-07 from these sources on 7ae9877, the `flatworlds` bot suite passed 109 of 109 on small made-up Paper 26.1.2
-  and 26.2 servers (26.2 without walking). On 26.3 the same suite passed 99 of 100: the one miss is the control that a blow hurts a bot in a world that isn't flat, because on 26.3 (bots through ViaBackwards) the damage command never lowered the bot's health, so the no-damage protection checks there prove nothing and 26.3 is not claimed as verified for them. Not tested: fire or lava placed by a player
+  and 26.2 servers (26.2 without walking). On 26.3 the same suite passed 99 of 100: the one miss is the control that a blow hurts a bot in a world that isn't flat, because on 26.3 (bots through ViaBackwards) the server refuses every damage command on the bot, even out-of-world damage that bypasses invulnerability, and refuses it in a world that isn't flat, where Waycave cancels only blows by an entity and block explosions. So the bot can't be hurt at all on 26.3, the cause is the test bot and not Waycave, and the no-damage checks there prove nothing. Those checks are verified on 26.1.2 and 26.2 only. Not tested: fire or lava placed by a player
   (creative covers it); harmful splash, cloud and arrow effects, and being set on fire by an entity, which bots can't
   trigger (unit tests cover the effect rule); an end crystal (TNT stands in for it); burning and mob changes to the
   floor; the cave's handling of creative from a flat world (Multiverse's enforced mode hides it in the bot setup); a
