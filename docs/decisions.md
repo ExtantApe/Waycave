@@ -180,3 +180,24 @@ Dates are when the decision was made. Those marked "by" were made while the firs
     not which looks; a server's own look still goes through every gate-place, box and after-swap check.
   - The blocks in `sig:` and `gates:` are now checked against the safe lists too, for every look, shipped ones included
     (they all pass). Before, they were used as written.
+
+## 2026-12-07
+
+- **Flat worlds are for building (K1126).** The owner: "in all flatlands, there should be zero mobs and nothing other
+  than the Waygate (no Mobbits allowed, either to come out or follow in). The idea is a true creative platform." Then,
+  in answer to the head's questions: flat worlds are only dirt all the way down to bedrock, the ground is breakable, and
+  the Waygate area is protected.
+- **How that was built, for the head and the owner to confirm.**
+  - Which worlds count is a setting, `flat-worlds.worlds`, a list of name patterns. It ships as `["*flatlands"]`, so no
+    world name is written into the code. A missing or broken list falls back to that default. The cave never counts.
+  - In those worlds no mob spawns by any route, no mob arrives from another world, the spawning gamerules are turned off,
+    and wild mobs already there are cleared as their chunks load. Pets, named mobs and other plugins' mobs are left and
+    logged, following the 2026-11-28 never-delete rule, so a world may keep a few of those until an admin removes them.
+  - Armor stands and displays aren't mobs and stay allowed. Citizens NPCs are mobs, so they're refused there too.
+  - Mobbits are kept off through Mobbits' own API and sent home, with a chat line, as their player arrives. Mobbits
+    stays optional: without it, the spawn and arrival refusals still keep its mobs out.
+  - New ground comes from Waycave's own generator (`--generator Waycave`): bedrock, two dirt and a grass top at y -61,
+    with no structures, trees or caves. The grass top is the classic flat look; pure dirt is a one-line change. Existing
+    worlds keep the ground they have, and no structure is placed in their new chunks.
+  - The Waygate area uses Waycave's existing protection box. `Protection.zone` is the one place that sizes it, so the
+    planned temples (K1127) only have to widen it there.

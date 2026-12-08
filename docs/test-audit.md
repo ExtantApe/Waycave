@@ -2,6 +2,31 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
+## 2026-12-07: flat worlds for building (K1126, unreleased)
+
+| Promise | Covered by |
+| --- | --- |
+| `flat-worlds.worlds` patterns pick the worlds, case doesn't matter, the cave never counts, an empty list means none | `FlatWorldsTest` (3 tests); bot: `flatworlds.mjs` startup listing names only the four `*flatlands` worlds |
+| A missing or broken list still keeps the default flat worlds mob-free (fails closed) | `FlatWorldsTest.aBrokenConfigStillKeepsTheFlatWorldsMobFree` |
+| The shipped config lists `*flatlands` and has both player messages | `FlatWorldsTest.theShippedConfigListsFlatlandsAndTheMessagesAreThere`; `WordingTest`, `ReadabilityTest` |
+| The spawning gamerules are off in every flat world, at startup and for a world made later; a world that isn't flat keeps them | bot: `flatworlds.mjs` (7 rules in `kids_flatlands`, `spawn_mobs` in a new world, `spawner_blocks_work` control in `survival`) |
+| No mob spawns by any route (natural, egg, breeding, spawner, command, plugin, tamed, named, Mobbit, NPC, thrown egg, slime split, golem), a real spawner and `/summon` make nothing, each with a control outside | bot: `flatworlds.mjs` (13 routes, both ways, plus the real spawner and `/summon`) |
+| Armor stands and text displays are still allowed | bot: `flatworlds.mjs` |
+| No mob arrives from another world: wild, hostile, tamed, Mobbit and another plugin's, each left alive where it was; a control arrives elsewhere | bot: `flatworlds.mjs` |
+| Wild mobs already there are cleared when a world is listed and as far chunks load; pets, named and other plugins' mobs stay and are logged | `FlatWorldsTest.foundMobsThatAreSomeonesStayAndWildOnesGo`; bot: `flatworlds.mjs` (near and far chunks) |
+| Mobbits never come out in or follow anyone into a flat world, by a Waygate or a plain teleport, with one kind message; they come back outside; a control comes out elsewhere | bot: `flatworlds.mjs` with the real Mobbits jar |
+| The line to Mobbits fails closed: an old, missing or throwing Mobbits is left alone or reads as no Mobbits out | `FlatWorldsTest` (3 tests) |
+| The ground is breakable and buildable away from the Waygate, and not in front of it | bot: `flatworlds.mjs` (dig and place, both places) |
+| A spawn egg makes nothing and says why; it works in a world that isn't flat | bot: `flatworlds.mjs` |
+| Waycave's generator makes bedrock, two dirt and grass, air above, and nothing else | `FlatWorldsTest` (2 tests); bot: `flatworlds.mjs` with `mv create ... --generator Waycave` |
+| No structure generates in new ground of a flat world; the same seed outside does get a village | bot: `flatworlds.mjs` (village counted from a spectator bot) |
+
+- Fixed while testing: `Server.count` in `test/harness.mjs` read only a lower-case `count:`, and 26.1.2 says `Count:`, so it
+  always gave 0 there. Checks expecting none passed without looking; the `quickfix` cave-spawner check is one of them and
+  wasn't rerun.
+- Gaps skipped (and why): a real client, which bots can't show; Citizens itself, whose mark the hook imitates; the block
+  checks on 26.3, where bots can't use blocks; a world taken off the list, which only leaves the gamerules off and is logged.
+
 ## 2026-12-05: look command and a server's own looks (K975, unreleased)
 
 | Promise | Covered by |

@@ -142,7 +142,7 @@ export class Server {
   async count(selector, world) {
     const out = await this.ask(`execute in ${world} if entity ${selector}`, 400)
     const hit = out.find(l => /Test passed|Test failed/.test(l))
-    const m = hit && hit.match(/count: (\d+)/)
+    const m = hit && hit.match(/count: (\d+)/i) // "Count: 4" on 26.1.2
     return m ? Number(m[1]) : 0
   }
   errors() {

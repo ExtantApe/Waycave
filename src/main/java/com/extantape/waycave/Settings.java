@@ -74,6 +74,8 @@ final class Settings {
     final boolean autoWorlds, protectionEnabled, bluemapEnabled, exampleWorlds;
     final String bluemapSetLabel;
     final List<String> excludeWorlds, guardedCommands;
+    /** Flat worlds (owner, 2026-12-07): patterns from flat-worlds.worlds, where * matches anything. See {@link FlatRules}. */
+    final List<String> flatWorlds;
     final int tileDepth;
     final Map<String, List<BlockData>> themes = new LinkedHashMap<>();
     final Map<String, String> platformLabels = new LinkedHashMap<>(), platformThemes = new LinkedHashMap<>();
@@ -195,6 +197,7 @@ final class Settings {
         autoWorlds = c.getBoolean("auto-worlds", true);
         exampleWorlds = c.getBoolean("example-worlds", false);
         excludeWorlds = c.getStringList("exclude-worlds");
+        flatWorlds = c.getStringList("flat-worlds.worlds").stream().map(String::trim).filter(w -> !w.isEmpty()).toList();
         protectionEnabled = c.getBoolean("protection.enabled", true);
         guardedCommands = c.getStringList("protection.guarded-commands");
         tileDepth = Math.max(0, c.getInt("cave.tile-depth", 0));
@@ -326,7 +329,12 @@ final class Settings {
 
     /** Does a pattern in exclude-worlds, where * matches anything, cover this world? */
     boolean excluded(String world) {
-        for (String pattern : excludeWorlds) {
+        return matchesAny(excludeWorlds, world);
+    }
+
+    /** Does any of these patterns, where * matches anything, cover this world? Case doesn't matter. */
+    static boolean matchesAny(List<String> patterns, String world) {
+        for (String pattern : patterns) {
             String regex = java.util.regex.Pattern.quote(pattern).replace("*", "\\E.*\\Q");
             if (world.toLowerCase(Locale.ROOT).matches(regex.toLowerCase(Locale.ROOT).replace("\\q", "\\Q").replace("\\e", "\\E"))) return true;
         }

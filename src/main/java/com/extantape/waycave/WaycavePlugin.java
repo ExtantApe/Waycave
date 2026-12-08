@@ -29,6 +29,9 @@ public final class WaycavePlugin extends JavaPlugin {
     private Settings settings;
     /** What the cave's guards read. Set even when config.yml can't be used, so they fail closed. */
     private volatile CaveSafety safety;
+    /** Which worlds are flat worlds (owner, 2026-12-07). Set even when config.yml can't be used, so they fail closed. */
+    private volatile FlatRules flatRules;
+    private FlatWorlds flatWorlds;
     private GateStore store;
     private PlayerData data;
     private Claims claims;
@@ -122,6 +125,7 @@ public final class WaycavePlugin extends JavaPlugin {
             return;
         }
         safety = CaveSafety.of(settings);
+        flatRules = FlatRules.of(settings);
         loadStore();
         if (wordingDone) finishWordingUpdate();
         cave.load();
@@ -130,6 +134,8 @@ public final class WaycavePlugin extends JavaPlugin {
         rebuild = new CaveRebuild(this);
         getServer().getPluginManager().registerEvents(rebuild, this);
         getServer().getPluginManager().registerEvents(new MobGuard(this), this);
+        flatWorlds = new FlatWorlds(this, () -> flatRules, new MobbitsLink());
+        getServer().getPluginManager().registerEvents(flatWorlds, this);
         haven = new CaveHaven(this);
         getServer().getPluginManager().registerEvents(haven, this);
         getServer().getPluginManager().registerEvents(arrivalNotice, this);
@@ -186,6 +192,7 @@ public final class WaycavePlugin extends JavaPlugin {
         Bukkit.getScheduler().runTask(this, () -> {
             if (settings.exampleWorlds) makeExampleWorlds(firstStart);
             station.ensureWorld();
+            flatWorlds.applyAll();
             Bukkit.getWorlds().forEach(renderer::sweep);
             arrival.hookWelcomeWagon();
             arrival.refresh();
@@ -430,6 +437,8 @@ public final class WaycavePlugin extends JavaPlugin {
         reloadConfig();
         settings = fresh;
         safety = CaveSafety.of(fresh);
+        flatRules = FlatRules.of(fresh);
+        if (flatWorlds != null) flatWorlds.applyAll();
         loadStore();
         if (!storeReadable) return "gates.yml has a problem. Settings reloaded, but the gates in memory stay as they were.";
         checkEscapeCommand();
@@ -732,6 +741,16 @@ public final class WaycavePlugin extends JavaPlugin {
     Travel travel() { return travel; }
     Settings settings() { return settings; }
     CaveSafety safety() { return safety; }
+    FlatRules flatRules() { return flatRules; }
+
+    /**
+     * Waycave's flat ground, for a world made with {@code mv create <name> normal --generator Waycave} (owner,
+     * 2026-12-07: flat worlds are "only dirt all the way down to bedrock").
+     */
+    @Override
+    public org.bukkit.generator.ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
+        return new FlatGround();
+    }
 
     /**
      * config.yml can't be used. Gates, trails and everything else stay off, as before, but the cave's world is still set
@@ -740,16 +759,21 @@ public final class WaycavePlugin extends JavaPlugin {
      */
     private void stayOffButKeepTheCaveSafe(RuntimeException cause) {
         safety = CaveSafety.failClosed(getConfig());
+        flatRules = FlatRules.failClosed(getConfig(), safety.world());
+        flatWorlds = new FlatWorlds(this, () -> flatRules, new MobbitsLink());
+        getServer().getPluginManager().registerEvents(flatWorlds, this);
         getServer().getPluginManager().registerEvents(new MobGuard(this), this);
         haven = new CaveHaven(this);
         getServer().getPluginManager().registerEvents(haven, this);
         getLogger().log(Level.SEVERE, "config.yml has a problem, so Waycave is staying off. The cave (world \"" + safety.world()
             + "\") is still kept safe: nobody there is hurt or gets hungry, and no hostile mobs get in, Mobbits' included."
+            + " Flat worlds still get no mobs at all (" + flatRules.patterns() + ")."
             + " Fix the file and restart.", cause);
         // Once every plugin is up, so Multiverse has loaded the world. The guards work by world name either way.
         getServer().getScheduler().runTask(this, () -> {
             org.bukkit.World world = getServer().getWorld(safety.world());
             if (world != null) haven.apply(world);
+            flatWorlds.applyAll();
         });
     }
     GateStore store() { return store; }
