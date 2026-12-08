@@ -39,14 +39,18 @@ exclude-worlds: [TARDIS_*]   # * matches anything
 # nothing other than the Waygate (no Mobbits allowed, either to come out or follow in). The idea is
 # a true creative platform."). In every world listed here (* matches anything):
 #   - no mob ever spawns, however it's made, and none comes in from another world
-#   - wild mobs already there are cleared as their chunks load; pets, named mobs and other plugins'
-#     mobs are left alone and written to the log
+#   - mobs already there are dealt with as their chunks load: a tamed pet goes to a safe spot outside
+#     the flat worlds (by its owner, where they last stood, their respawn point or the main spawn) and
+#     the owner is told once it's there; a named mob, one on a lead or trusting a player, or a pet with
+#     nowhere safe to go stays and is logged; a Mobbit goes back to its owner's Wayhaven; another
+#     plugin's NPC stays and is logged; anything else is cleared, dropping what it held or wore
 #   - Mobbits never come out, and a player's Mobbits go home as they arrive
 #   - new ground gets no structures
 # The ground can be broken and built on. Only the area round the Waygate is protected, as in every world.
 # For ground that's only dirt down to bedrock, make the world with Waycave's generator:
 #   mv create <name> normal --generator Waycave
 # The cave's own world never counts as a flat world.
+# Leave the list empty, [], for no flat worlds. A setting that isn't a list of names uses the default.
 flat-worlds:
   worlds: ["*flatlands"]
 

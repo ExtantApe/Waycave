@@ -4,22 +4,27 @@
 
 - **Flat worlds are for building, with no mobs (K1126).** Any world whose name matches `flat-worlds.worlds` (default
   `["*flatlands"]`) gets no mob spawns of any kind, from the world, spawners, eggs, breeding, `/summon` or other
-  plugins, and no mob comes in from another world. Its spawning gamerules are turned off. Wild mobs already there are
-  cleared as their chunks load. A pet with a known owner is sent to that owner outside the flat worlds, with a chat
-  line first; a pet whose owner can't be found stays and is logged; a Mobbit goes back to the Wayhaven; another
-  plugin's NPC stays and is logged; nothing that might be someone's is deleted. With Mobbits
-  0.14.0 or newer, a player's Mobbits stay home when they arrive, by a Waygate or a teleport, with one kind line. A new
-  generator (`--generator Waycave`) makes bedrock, dirt and a grass top with no structures, and structures are kept out
-  of new chunks in existing flat worlds. The ground can be broken anywhere except round the Waygate, and the box round
-  each Waygate is now worked out in one place (`Protection.zone`) so K1127's temples can extend it. Tested: unit tests
-  (`./gradlew build`, 313 passing), and the new `flatworlds` bot suite on a small made-up 26.1.2 server: 85 of 85,
-  including the pet checks (alice's cat sent to where she last stood, with her chat line; a pet whose owner was never
-  seen sent to the lobby spawn alive; a named pig with no owner to find left and logged; an NPC left and logged; a
-  Mobbit's body gone to the Wayhaven; wild and other plugins' ownerless mobs cleared; nothing someone's deleted). Before
-  pet rescue, the suite passed 76 of 76 on 26.1.2 and 26.2 and 69 of 69 on 26.3. Not tested: pet rescue on 26.2 and
-  26.3 (free disk fell below the 12 GB floor, from causes outside the runs), an offline owner actually joining to read
-  the queued line, a respawn point as the landing, a real server copy, a real game client, Citizens itself (the hook
-  stands in for an NPC plugin), and worlds converted from an existing save.
+  plugins, and no mob comes in from another world. Its spawning gamerules are turned off. A setting that isn't a list
+  of names falls back to the default with one warning; `[]` means none. Mobs already there are dealt with as their
+  chunks load, and nothing that might be someone's is deleted: a tamed pet goes to a spot outside the flat worlds that
+  is checked as safe at the moment of the move (beside its owner, where they last stood, their respawn point or the
+  main world's spawn), and the owner is told once it has arrived; a named mob, hostile or not, one on a lead or
+  trusting a player, or a pet with nowhere safe to go stays and is logged; a Mobbit goes back to the Wayhaven; another
+  plugin's NPC stays and is logged; anything else is cleared and drops what it held or wore. Logs name no players,
+  pet names or places. With Mobbits 0.14.0 or newer, a player's Mobbits stay home when they arrive, by a Waygate or a
+  teleport, with one kind line that no other flat-world line can hold back. A new generator (`--generator Waycave`)
+  makes bedrock, dirt and a grass top with no structures, and structures are kept out of new chunks in existing flat
+  worlds. The ground can be broken anywhere except round the Waygate, and the box round each Waygate is now worked out
+  in one place (`Protection.zone`) so K1127's temples can extend it. Tested: unit tests (`./gradlew build`, 320
+  passing), covering the fates, the safe-place order, the retry cap, the per-line message throttle and the
+  `flat-worlds.worlds` fallback. The `flatworlds` bot suite passed 85 of 85 on a small made-up 26.1.2 server with the
+  first version of pet rescue (chat line before the move, leash and allay owners, names and coordinates in the log).
+  The changes after the safety and QA reviews have not been run by bots yet: free disk was under the 12 GB floor. The
+  suite's pet checks and log wording were updated to match, and a new corrupt config.yml case was added; both are
+  written, not run. Before pet rescue, the suite passed 76 of 76 on 26.1.2 and 26.2 and 69 of 69 on 26.3. Not
+  tested: any bot run of this version, on any of 26.1.2, 26.2 or 26.3; a cleared mob's drops; a failed move and its
+  retries; an offline owner joining to read the queued line; a respawn point as the landing; a real server copy, a
+  real game client, Citizens itself (the hook stands in for an NPC plugin), and worlds converted from an existing save.
 - **Bot harness counts on 26.1.2 (tests only).** `Server.count` read `count: N` case-sensitively, and 26.1.2 answers
   `Count: N`, so it always returned 0 there and a check expecting zero passed without looking. Fixed. `quickfix`'s
   "a real spawner in the cave makes nothing", which relied on it, was rerun on 26.1.2 and passes with the count read

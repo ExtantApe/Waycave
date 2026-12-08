@@ -189,11 +189,13 @@ Dates are when the decision was made. Those marked "by" were made while the firs
   the Waygate area is protected.
 - **How that was built, for the head and the owner to confirm.**
   - Which worlds count is a setting, `flat-worlds.worlds`, a list of name patterns. It ships as `["*flatlands"]`, so no
-    world name is written into the code. A missing or broken list falls back to that default. The cave never counts.
-  - In those worlds no mob spawns by any route, no mob arrives from another world, the spawning gamerules are turned off,
-    and wild mobs already there are cleared as their chunks load. Pets, named mobs and other plugins' mobs are left and
-    logged, following the 2026-11-28 never-delete rule, so a world may keep a few of those until an admin removes them.
-  - Armor stands and displays aren't mobs and stay allowed. Citizens NPCs are mobs, so they're refused there too.
+    world name is written into the code. A missing setting, or one that isn't a list of names, falls back to that
+    default with one warning; an empty list `[]` means no flat worlds. If config.yml can't be used at all, the default
+    still applies. The cave never counts.
+  - In those worlds no mob spawns by any route, no mob arrives from another world and the spawning gamerules are turned
+    off. What happens to mobs already there is in the next bullet.
+  - Armor stands and displays aren't mobs and stay allowed. New Citizens NPCs are refused there too; ones already there
+    stay.
   - Mobbits are kept off through Mobbits' own API and sent home, with a chat line, as their player arrives. Mobbits
     stays optional: without it, the spawn and arrival refusals still keep its mobs out.
   - New ground comes from Waycave's own generator (`--generator Waycave`): bedrock, two dirt and a grass top at y -61,
@@ -216,3 +218,15 @@ Dates are when the decision was made. Those marked "by" were made while the firs
   - A named mob or one on a fence's lead has no owner Waycave can find, so it has no owner's place, and stays and is
     logged. Another plugin's mob that nobody owns is cleared, as the owner's "anything unowned" says.
   - New Citizens NPCs are still refused in flat worlds, since nothing in the answer asked for them to be allowed.
+- **Pet rescue tightened after the safety and QA reviews (K1126, the head's decisions, 2026-12-07).** These replace
+  the matching choices in the bullet above.
+  - A named mob is never deleted, hostile or not: it stays and is logged like any named mob.
+  - Only a tamed owner counts as an owner. A mob on a lead, trusting a player or liked by an allay stays and is logged.
+  - A pet goes only to a spot that passes the safety check at the moment of the move, each candidate place rechecked and
+    nudged to a safe spot within three blocks if needed. If none passes, it stays and is logged. The lead comes off only
+    after the pet has arrived.
+  - The owner is told only after the move succeeds, so the chat line never says something that didn't happen. A failed
+    move is retried quietly, three tries in all, then the pet stays and is logged. This replaces "with a clear chat line
+    to the owner first" from the owner's answer; the head made the call so a line can't promise a move that failed.
+  - Logs give the kind of mob, the world and what happened, with no player names, pet names or coordinates.
+  - A cleared mob drops what it held, wore or carried where it stood.

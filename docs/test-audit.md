@@ -13,9 +13,15 @@ What Waycave (called Waystation before 0.8.0) promises, and the tests that prove
 | No mob spawns by any route (natural, egg, breeding, spawner, command, plugin, tamed, named, Mobbit, NPC, thrown egg, slime split, golem), a real spawner and `/summon` make nothing, each with a control outside | bot: `flatworlds.mjs` (13 routes, both ways, plus the real spawner and `/summon`) |
 | Armor stands and text displays are still allowed | bot: `flatworlds.mjs` |
 | No mob arrives from another world: wild, hostile, tamed, Mobbit and another plugin's, each left alive where it was; a control arrives elsewhere | bot: `flatworlds.mjs` |
-| Mobs already there when a world is listed or a far chunk loads: wild, hostile and other plugins' ownerless mobs are cleared and counted | `FlatWorldsTest` (fate tests, a named zombie included); bot: `flatworlds.mjs` (near and far chunks) |
-| A pet with a known owner is sent out, never deleted: to the owner, their last safe place outside the flat worlds, their respawn point, or the main world's spawn, in that order, with a chat line first | `FlatWorldsTest` (the order `choose` picks in; the four messages keep their placeholders); bot: `flatworlds.mjs` (alice's cat to her last place with her chat line, a never-seen owner's cat and wolf to the lobby spawn, alive) |
-| A pet whose owner can't be found (named, no owner) stays where it is and is logged; an NPC stays and is logged; a Mobbit's body goes and Mobbits returns it to the Wayhaven | `FlatWorldsTest`; bot: `flatworlds.mjs`, ending with a check that nothing that might be someone's was deleted |
+| Mobs already there when a world is listed or a far chunk loads: hostile and ownerless mobs (other plugins' included) are cleared, counted, and drop what they held or wore | `FlatWorldsTest` (fate tests); bot: `flatworlds.mjs` (near and far chunks). Drops: no test, as no bot case gives a cleared mob an item yet |
+| A named mob is never deleted, hostile or not; a mob on a lead, trusting or liked stays (only a tamed owner counts) | `FlatWorldsTest.aNamedMobIsNeverDeletedEvenWhenHostile`, `aPetWhoseOwnerIsUnknownStaysAndIsNeverCleared`; bot: named pig stays |
+| A tamed pet goes only to a spot that is safe at the moment of the move, in order: beside the owner, last place, respawn point, main spawn, nudged up to three blocks; if none is safe it stays and is logged | `FlatWorldsTest.aPetGoesToTheFirstPlaceThatIsSafeNowInOrder`; bot: alice's cat to her last place, a never-seen owner's cat and wolf to the lobby spawn, alive (written for this version, not yet run) |
+| The owner is told only after the pet arrives; a failed move is retried quietly, capped at three tries | `FlatWorldsTest.aFailedMoveIsTriedAFewTimesThenLeft`; bot: alice's chat line (written, not yet run). A failed teleport isn't forced in any test |
+| Logs name the kind of mob, the world and the outcome only, no player, pet name or coordinates | bot: `flatworlds.mjs` "naming no player and no place" (written, not yet run) |
+| An NPC stays and is logged; a Mobbit's body goes and Mobbits returns it to the Wayhaven; nothing that might be someone's is deleted | `FlatWorldsTest`; bot: `flatworlds.mjs` |
+| A wrongly typed `flat-worlds.worlds` (one name, a number, a section, a list with a non-name) uses the default with one warning; `[]` means none; missing means the default | `SettingsFlatWorldsTest` (4 tests) |
+| A config.yml Waycave can't use still keeps flat worlds mob-free (fail-closed registration) | `FlatWorldsTest.aBrokenConfigStillKeepsTheFlatWorldsMobFree`; bot: `flatworlds.mjs` corrupt config.yml case (written, not run: disk under the 12 GB floor) |
+| The Mobbits-home line isn't dropped because a different flat-world line went out in the last few seconds | `FlatWorldsTest.oneLineNeverHidesADifferentOne` |
 | Mobbits never come out in or follow anyone into a flat world, by a Waygate or a plain teleport, with one kind message; they come back outside; a control comes out elsewhere | bot: `flatworlds.mjs` with the real Mobbits jar |
 | The line to Mobbits fails closed: an old, missing or throwing Mobbits is left alone or reads as no Mobbits out | `FlatWorldsTest` (3 tests) |
 | The ground is breakable and buildable away from the Waygate, and not in front of it | bot: `flatworlds.mjs` (dig and place, both places) |
@@ -27,9 +33,9 @@ What Waycave (called Waystation before 0.8.0) promises, and the tests that prove
   always gave 0 there. Checks expecting none passed without looking. The `quickfix` cave-spawner check was one of them;
   rerun on 26.1.2 on 2026-12-07, it passes.
 - Gaps skipped (and why): a real client, which bots can't show; Citizens itself, whose mark the hook imitates; the block
-  checks on 26.3, where bots can't use blocks; a world taken off the list, which only leaves the gamerules off and is logged. Pet rescue on 26.2 and 26.3 (disk below the 12 GB
-  floor); an offline owner joining to read the queued line and a respawn point as the landing, which the unit test for
-  the order covers but no bot does.
+  checks on 26.3, where bots can't use blocks; a world taken off the list, which only leaves the gamerules off and is logged. Every bot run of the version after the safety and QA
+  reviews (disk below the 12 GB floor; the 85 of 85 on 26.1.2 was the first version); an offline owner joining to read
+  the queued line and a respawn point as the landing, which the unit test for the order covers but no bot does.
 
 ## 2026-12-05: look command and a server's own looks (K975, unreleased)
 

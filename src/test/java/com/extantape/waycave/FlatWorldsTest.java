@@ -98,13 +98,19 @@ class FlatWorldsTest {
     @Test
     void aPetWhoseOwnerIsUnknownStaysAndIsNeverCleared() {
         assertEquals(FlatFinds.Fate.KEEP_PET, fate(false, false, false, null, false, true), "a named mob with no owner");
-        assertEquals(FlatFinds.Fate.KEEP_PET, fate(false, false, false, null, true, false), "on a fence's lead");
+        assertEquals(FlatFinds.Fate.KEEP_PET, fate(false, false, false, null, true, false), "on a lead, trusting or liked: no owner Waycave trusts");
+    }
+
+    @Test
+    void aNamedMobIsNeverDeletedEvenWhenHostile() {
+        assertEquals(FlatFinds.Fate.KEEP_PET, fate(false, false, true, null, false, true), "a named zombie stays and is logged");
+        assertEquals(FlatFinds.Fate.KEEP_PET, fate(false, false, true, null, true, true), "a named zombie on a lead");
     }
 
     @Test
     void mobsNobodyOwnsAndHostileOnesAreCleared() {
         assertEquals(FlatFinds.Fate.CLEAR, fate(false, false, false, null, false, false), "a wild animal");
-        assertEquals(FlatFinds.Fate.CLEAR, fate(false, false, true, null, false, true), "a named zombie is still hostile");
+        assertEquals(FlatFinds.Fate.CLEAR, fate(false, false, true, null, false, false), "a zombie with no name");
     }
 
     @Test
@@ -114,19 +120,40 @@ class FlatWorldsTest {
     }
 
     @Test
-    void aPetGoesToTheFirstAcceptablePlaceInOrder() {
+    void aPetGoesToTheFirstPlaceThatIsSafeNowInOrder() {
         org.bukkit.Location you = new org.bukkit.Location(null, 1, 64, 1), last = new org.bukkit.Location(null, 2, 64, 2),
-            bed = new org.bukkit.Location(null, 3, 64, 3), spawn = new org.bukkit.Location(null, 4, 64, 4);
+            bed = new org.bukkit.Location(null, 3, 64, 3), spawn = new org.bukkit.Location(null, 4, 64, 4),
+            nearSpawn = new org.bukkit.Location(null, 5, 65, 4);
         java.util.Map<FlatFinds.Place, org.bukkit.Location> all = new java.util.EnumMap<>(FlatFinds.Place.class);
         all.put(FlatFinds.Place.WITH_YOU, you); all.put(FlatFinds.Place.LAST, last);
         all.put(FlatFinds.Place.RESPAWN, bed); all.put(FlatFinds.Place.SPAWN, spawn);
-        assertEquals(FlatFinds.Place.WITH_YOU, FlatFinds.choose(all, l -> true).place());
-        assertEquals(FlatFinds.Place.LAST, FlatFinds.choose(all, l -> l != you).place(), "owner standing somewhere unacceptable");
+        assertEquals(FlatFinds.Place.WITH_YOU, FlatFinds.choose(all, l -> l).place());
+        assertEquals(FlatFinds.Place.LAST, FlatFinds.choose(all, l -> l == you ? null : l).place(), "owner standing somewhere unsafe");
         all.remove(FlatFinds.Place.LAST);
-        assertEquals(FlatFinds.Place.RESPAWN, FlatFinds.choose(all, l -> l != you).place(), "never seen this run");
-        assertEquals(FlatFinds.Place.SPAWN, FlatFinds.choose(all, l -> l == spawn).place());
-        assertNull(FlatFinds.choose(all, l -> false), "nowhere acceptable: the pet stays");
-        assertNull(FlatFinds.choose(new java.util.EnumMap<>(FlatFinds.Place.class), l -> true));
+        assertEquals(FlatFinds.Place.RESPAWN, FlatFinds.choose(all, l -> l == you ? null : l).place(), "never seen this run");
+        FlatFinds.Choice moved = FlatFinds.choose(all, l -> l == spawn ? nearSpawn : null);
+        assertEquals(FlatFinds.Place.SPAWN, moved.place());
+        assertSame(nearSpawn, moved.at(), "the safe spot found near the candidate is where it goes");
+        assertNull(FlatFinds.choose(all, l -> null), "nowhere safe: the pet stays");
+        assertNull(FlatFinds.choose(new java.util.EnumMap<>(FlatFinds.Place.class), l -> l));
+    }
+
+    @Test
+    void aFailedMoveIsTriedAFewTimesThenLeft() {
+        assertTrue(FlatFinds.tryAgain(1));
+        assertTrue(FlatFinds.tryAgain(FlatFinds.MAX_TRIES - 1));
+        assertFalse(FlatFinds.tryAgain(FlatFinds.MAX_TRIES), "capped, so it never spams");
+        assertTrue(FlatFinds.MAX_TRIES >= 2 && FlatFinds.MAX_TRIES <= 5);
+    }
+
+    @Test
+    void oneLineNeverHidesADifferentOne() {
+        java.util.Map<String, Long> told = new java.util.HashMap<>();
+        long now = 100_000;
+        told.put("flat-no-mobs", now - 1000);
+        assertTrue(FlatWorlds.due(told.get("flat-mobbits-home"), now), "the Mobbits line isn't held back by another line");
+        assertFalse(FlatWorlds.due(told.get("flat-no-mobs"), now), "the same line within the gap is");
+        assertTrue(FlatWorlds.due(now - FlatWorlds.MESSAGE_GAP_MS, now));
     }
 
     // Shaped like Mobbits' API (com.extantape.mobbits.api.MobbitsApi).

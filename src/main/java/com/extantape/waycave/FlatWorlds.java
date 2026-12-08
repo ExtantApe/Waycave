@@ -62,7 +62,8 @@ final class FlatWorlds implements Listener {
     private final Supplier<FlatRules> rules;
     private final MobbitsLink mobbits;
     private final Set<String> logged = java.util.concurrent.ConcurrentHashMap.newKeySet(); // structure events come off the main thread
-    private final Map<UUID, Long> lastMessage = new HashMap<>();
+    /** When each player last got each line, so one line never hides a different one. */
+    private final Map<UUID, Map<String, Long>> lastMessage = new HashMap<>();
     private final FlatFinds finds;
 
     FlatWorlds(WaycavePlugin plugin, Supplier<FlatRules> rules, MobbitsLink mobbits) {
@@ -195,10 +196,16 @@ final class FlatWorlds implements Listener {
         lastMessage.remove(event.getPlayer().getUniqueId());
     }
 
+    /** A line goes out unless the same line went to the same player in the last few seconds. */
+    static boolean due(Long lastSameLine, long now) {
+        return lastSameLine == null || now - lastSameLine >= MESSAGE_GAP_MS;
+    }
+
     private void tell(Player player, String key) {
         long now = System.currentTimeMillis();
-        if (now - lastMessage.getOrDefault(player.getUniqueId(), 0L) < MESSAGE_GAP_MS) return;
-        lastMessage.put(player.getUniqueId(), now);
+        Map<String, Long> told = lastMessage.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>());
+        if (!due(told.get(key), now)) return;
+        told.put(key, now);
         Settings s = plugin.settings();
         var text = s == null ? null : s.message(key);
         if (text != null) player.sendMessage(text);

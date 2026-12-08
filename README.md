@@ -143,18 +143,23 @@ blocks and is never left behind when OneBlock reuses an island.
 
 Flat worlds are for building. Any world whose name matches a pattern in `flat-worlds.worlds` counts; the default is
 `["*flatlands"]`, so `kids_flatlands` and `friends_flatlands` are flat worlds and `creative` isn't. The cave never counts.
+`[]` means no flat worlds. A setting that isn't a list of names uses the default and logs a warning.
 In a flat world:
 
 - **No mobs.** Nothing spawns there, whether from the world, a spawner, an egg, breeding, `/summon` or another plugin,
   and no mob comes in from another world. Waycave also turns off the world's spawning gamerules. They stay off if the
   world is later taken off the list; `/gamerule` turns them back on. Armor stands and displays aren't mobs, so they're fine.
   New Citizens NPCs can't be put there either; ones already there stay.
-- **Mobs already there are cleared** as their chunks load. Pets are never lost: a pet with a known owner (tamed,
-  trusted or on that player's lead) goes to its owner, who is told in chat first. It goes beside them if they're
-  somewhere it can go, else to where they last stood outside the flat worlds this server run, their respawn point, or
-  the main world's spawn, in that order. An owner who is offline is told when they next join (until a restart). A pet
-  whose owner can't be found, such as a named mob, stays where it is and is logged for an admin. A Mobbit goes back
-  to its owner's Wayhaven. Another plugin's NPC, such as a Citizens one, stays and is logged.
+- **Mobs already there are cleared** as their chunks load, and each drops what it held or wore. Waycave deletes
+  nothing that might be someone's:
+  - A tamed pet goes to a safe spot outside the flat worlds: beside its owner, else where they last stood outside the
+    flat worlds this server run, their respawn point, or the main world's spawn, in that order. Each place is checked
+    for safe footing at the moment of the move. The owner is told in chat once the pet has arrived, or when they next
+    join if they're offline (until a restart). A move that fails is tried twice more, quietly.
+  - A named mob (hostile or not), one on a lead or trusting a player, or a pet with nowhere safe to go stays where it
+    is and is logged for an admin.
+  - A Mobbit goes back to its owner's Wayhaven. Another plugin's NPC, such as a Citizens one, stays and is logged.
+  - Logs name the kind of mob, the world and what happened, never a player, a pet's name or a place.
 - **No Mobbits.** With [Mobbits](https://github.com/ExtantApe/Mobbits) 0.14.0 or newer installed, a player's Mobbits go
   home as they arrive, by a Waygate or any other way, and they're told: "Your Mobbits are waiting at home. Flat worlds
   are just for building, so they can't come here." Mobbits stays optional; without it, the spawn rules above still keep
@@ -525,7 +530,7 @@ Bots on throwaway servers, 127.0.0.1 only. Run `./gradlew shadowJar hookJar` and
 | `quickfix` | upgrading from 0.9.1 (wording, backups, no rebuild), arrival titles, `clearview` dry run, apply and undo with the server's own light, a new cave, and the mob guard, on the small made-up server | `WAYCAVE_TEST_OLD_JAR` (0.9.1), `WAYCAVE_TEST_OLD_CONFIG` (its `config.yml`), a Vault jar in `WAYCAVE_TEST_JARS/plugins` |
 | `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, adventure and full food in the cave with `/gamemode` refused, `waycave.admin.keepmode`, own mode and stats given back on the way out (Multiverse's enforced mode winning), after a quit, a stop and a crash, an unreadable `cave-stays.yml`, hostile mobs from commands and plugins kept out, Mobbits and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
 | `handover` | `hand-over`, `LandingService`, and a death that respawns at the landing spot, on a small made-up server | see below |
-| `flatworlds` | flat worlds: the spawning gamerules, every spawn route and arrival refused with a control outside, wild mobs cleared and pets left, Mobbits sent home with the kind word, digging and building away from the Waygate, spawn eggs, Waycave's generator, and no village from the same seed | `WAYCAVE_TEST_MOBBITS_JAR` (0.14.0 or newer), `./gradlew hookJar`; on 26.3 also `WAYCAVE_TEST_NOBLOCKS=1` |
+| `flatworlds` | flat worlds: the spawning gamerules, every spawn route and arrival refused with a control outside, mobs already there cleared and pets sent out or left, a corrupt config.yml, Mobbits sent home with the kind word, digging and building away from the Waygate, spawn eggs, Waycave's generator, and no village from the same seed | `WAYCAVE_TEST_MOBBITS_JAR` (0.14.0 or newer), `./gradlew hookJar`; on 26.3 also `WAYCAVE_TEST_NOBLOCKS=1` |
 
 All but `return`, `handover` and `surface` need `WAYCAVE_TEST_BASE`, a folder holding a copy made by `test/prepare-copy.sh` from a 26.x server that
 isn't running. `WAYCAVE_TEST_JAVA` is the Java 25 to run it with, if `java` isn't. The bots are 26.1 clients;

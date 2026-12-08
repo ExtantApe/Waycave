@@ -126,6 +126,7 @@ public final class WaycavePlugin extends JavaPlugin {
         }
         safety = CaveSafety.of(settings);
         flatRules = FlatRules.of(settings);
+        if (settings.flatWorldsWarning != null) getLogger().warning(settings.flatWorldsWarning);
         loadStore();
         if (wordingDone) finishWordingUpdate();
         cave.load();
@@ -439,6 +440,7 @@ public final class WaycavePlugin extends JavaPlugin {
         settings = fresh;
         safety = CaveSafety.of(fresh);
         flatRules = FlatRules.of(fresh);
+        if (fresh.flatWorldsWarning != null) getLogger().warning(fresh.flatWorldsWarning);
         if (flatWorlds != null) flatWorlds.applyAll();
         loadStore();
         if (!storeReadable) return "gates.yml has a problem. Settings reloaded, but the gates in memory stay as they were.";

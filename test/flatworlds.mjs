@@ -186,8 +186,10 @@ await s.ask(`execute in friends_flatlands run forceload remove ${FAR} 0`, 600)
 await until(async () => (await find(far.wild.id)) === 'gone', 30000, 1000)
 check('control: the far chunk has unloaded', (await find(far.wild.id)) === 'gone')
 const from = s.log.length
+// A pet sent to the lobby's spawn, with nobody near, would sit alive in an unloaded chunk; keep that ground loaded to look.
+await s.ask('execute in minecraft:overworld run forceload add -16 -16 16 16', 1500)
 await setFlat(['*flatlands'])
-await sleep(3000) // pets move a tick later, and the move itself takes a moment
+await sleep(4000) // pets move a tick later, after their landing chunks load
 const logSince = () => s.log.slice(from).filter(l => /Flat world friends_flatlands/.test(l)).join(' / ')
 const full = async id => (await hook(`hookfind ${id}`)).match(/HOOK find \S+ (.*)$/m)?.[1] ?? ''
 check('listing it again clears a wild mob in a loaded chunk at once', (await find(here.wild.id)) === 'gone', await find(here.wild.id))
@@ -195,19 +197,13 @@ check('and another plugin\'s mob that nobody owns', (await find(here.plugin.id))
 const cat = await full(here.alicesCat.id), [, cx2, , cz2] = (cat.match(/^survival at (-?\d+) (-?\d+) (-?\d+)/) ?? []).map(Number)
 check('alice\'s cat is sent to where she last stood outside the flat worlds', /^survival at/.test(cat) && Math.abs(cx2 - lx) <= 1 && Math.abs(cz2 - lz) <= 1, cat)
 check('and she\'s told, in chat, where it went', /Your cat can't stay in .+ so it's waiting where you last were in /i.test(said(alice)), said(alice))
-// A pet sent to a spawn nobody is near sits in an unloaded chunk, alive; load it to look.
-const lookAt = async (re) => {
-  const m = logSince().match(re)
-  // the lobby is the overworld dimension; other worlds' dimensions are their names
-  if (m) await s.ask(`execute in ${m[1] === 'lobby' ? 'minecraft:overworld' : m[1]} run forceload add ${m[2]} ${m[3]}`, 1500)
-}
-await lookAt(/sent 00000000-0000-0000-0000-000000000001's cat to the spawn of (\S+) at (-?\d+) -?\d+ (-?\d+)/)
 await sleep(1000)
 const stray = await find(here.strayCat.id)
 check('a pet whose owner was never seen here goes to the main world\'s spawn, alive', !!stray && stray !== 'gone' && !/flatlands/.test(stray), stray)
-check('and the log says where', /sent 00000000-0000-0000-0000-000000000001's cat to the spawn of/.test(logSince()), logSince())
+check('and the log says where, naming no player and no place', /sent a tamed cat to the spawn of lobby; its owner will be told when they next join\./.test(logSince())
+  && !/00000000-0000-0000-0000-000000000001|alice|Biscuit| at -?\d+ -?\d+ -?\d+/.test(logSince()), logSince())
 check('a named mob with no owner to find stays where it is, safe', (await find(here.named.id)) === 'friends_flatlands', await find(here.named.id))
-check('and the log asks an admin to move it', /a pig Biscuit at .+ can't tell whose, so it was left where it is/.test(logSince()), logSince())
+check('and the log asks an admin to move it', /has a pig that may be someone's, but Waycave can't send it anywhere, so it was left where it is/.test(logSince()), logSince())
 check('another plugin\'s NPC stays where it is', (await find(here.npc.id)) === 'friends_flatlands', await find(here.npc.id))
 check('and is logged as an NPC, not a mob', /has another plugin's NPC \(villager\)/.test(logSince()), logSince())
 check('a Mobbit\'s body goes, back to the Wayhaven', (await find(here.mobbit.id)) === 'gone' && /sent a Mobbit \(bee\) back to its owner's Wayhaven/.test(logSince()), logSince())
@@ -217,8 +213,6 @@ await until(async () => (await find(far.named.id)) === 'friends_flatlands', 2000
 await sleep(3000)
 check('as the far chunk loads, its wild mobs are cleared', (await find(far.wild.id)) === 'gone' && (await find(far.wild2.id)) === 'gone')
 check('and another plugin\'s mob nobody owns', (await find(far.plugin.id)) === 'gone', await find(far.plugin.id))
-await lookAt(/sent 00000000-0000-0000-0000-000000000001's wolf to the spawn of (\S+) at (-?\d+) -?\d+ (-?\d+)/)
-await sleep(1000)
 const wolf = await find(far.pet.id)
 check('and the tamed wolf there is sent out, alive', !!wolf && wolf !== 'gone' && !/flatlands/.test(wolf), wolf)
 check('and the named mob stays where it is', (await find(far.named.id)) === 'friends_flatlands', await find(far.named.id))
@@ -356,6 +350,22 @@ check('no errors from Waycave in the log', s.errors().length === 0, s.errors().s
 check('no errors from Mobbits in the log', !s.log.some(l => /Mobbits/.test(l) && /(ERROR|Exception|SEVERE)/.test(l)), s.log.filter(l => /Mobbits/.test(l) && /(ERROR|Exception|SEVERE)/.test(l)).slice(0, 2).join(' | '))
 if (process.env.WAYCAVE_TEST_LOG) writeFileSync(process.env.WAYCAVE_TEST_LOG, s.log.join('\n')) // a copy of the server log, for a failed run
 alice.end()
+await s.stop()
+
+// ---------- A corrupt config.yml ----------
+console.log('\n# A config.yml Waycave can\'t use still keeps flat worlds mob-free')
+writeFileSync(cfg, readFileSync(cfg, 'utf8').replace(/^(  dead-frame: ).*$/m, '$1not_a_block'))
+const bootAt = s.log.length
+await s.start(); await sleep(8000)
+const boot = s.log.slice(bootAt)
+check('Waycave says it is staying off, and that flat worlds still get no mobs', boot.some(l => /config\.yml has a problem, so Waycave is staying off/.test(l) && /Flat worlds still get no mobs at all/.test(l)),
+  boot.filter(l => /Waycave/.test(l)).slice(0, 3).join(' | '))
+await s.ask('execute in flatlands run forceload add 0 0', 600)
+await s.ask('execute in survival run forceload add 0 0', 600)
+const broken = await spawn('flatlands 0.5 -60 0.5', 'COW', 'CUSTOM', 'plain')
+check('a mob still can\'t be put in a flat world', broken.where === 'gone', broken.where)
+const brokenControl = await spawn('survival 0.5 -60 0.5', 'COW', 'CUSTOM', 'plain')
+check('control: the same mob can be put in a world that isn\'t flat', brokenControl.where === 'survival', brokenControl.where)
 await s.stop()
 rmSync(RUN, { recursive: true, force: true })
 check('clean-up: the run folder this test made is gone', !existsSync(RUN))
