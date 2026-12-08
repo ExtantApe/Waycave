@@ -148,9 +148,13 @@ In a flat world:
 - **No mobs.** Nothing spawns there, whether from the world, a spawner, an egg, breeding, `/summon` or another plugin,
   and no mob comes in from another world. Waycave also turns off the world's spawning gamerules. They stay off if the
   world is later taken off the list; `/gamerule` turns them back on. Armor stands and displays aren't mobs, so they're fine.
-  Citizens NPCs are mobs, so they can't be put there.
-- **Wild mobs already there are cleared** as their chunks load. A pet, a named mob or another plugin's mob is left where
-  it is and named in the log, since Waycave never deletes something that might be someone's.
+  New Citizens NPCs can't be put there either; ones already there stay.
+- **Mobs already there are cleared** as their chunks load. Pets are never lost: a pet with a known owner (tamed,
+  trusted or on that player's lead) goes to its owner, who is told in chat first. It goes beside them if they're
+  somewhere it can go, else to where they last stood outside the flat worlds this server run, their respawn point, or
+  the main world's spawn, in that order. An owner who is offline is told when they next join (until a restart). A pet
+  whose owner can't be found, such as a named mob, stays where it is and is logged for an admin. A Mobbit goes back
+  to its owner's Wayhaven. Another plugin's NPC, such as a Citizens one, stays and is logged.
 - **No Mobbits.** With [Mobbits](https://github.com/ExtantApe/Mobbits) 0.14.0 or newer installed, a player's Mobbits go
   home as they arrive, by a Waygate or any other way, and they're told: "Your Mobbits are waiting at home. Flat worlds
   are just for building, so they can't come here." Mobbits stays optional; without it, the spawn rules above still keep

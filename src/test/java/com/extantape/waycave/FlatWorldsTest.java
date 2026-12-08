@@ -55,6 +55,10 @@ class FlatWorldsTest {
         assertEquals(List.of("*flatlands"), y.getStringList("flat-worlds.worlds"));
         assertFalse(y.getString("messages.flat-no-mobs", "").isBlank());
         assertFalse(y.getString("messages.flat-mobbits-home", "").isBlank());
+        for (String k : List.of("flat-pet-with-you", "flat-pet-last-place", "flat-pet-respawn", "flat-pet-spawn")) {
+            String m = y.getString("messages." + k, "");
+            assertTrue(m.contains("<pet>") && m.contains("<from>") && m.contains("<to>"), k);
+        }
     }
 
     @Test
@@ -79,13 +83,50 @@ class FlatWorldsTest {
         assertFalse(g.shouldGenerateNoise());
     }
 
+    private static final java.util.UUID OWNER = java.util.UUID.fromString("00000000-0000-0000-0000-000000000007");
+
+    private static FlatFinds.Fate fate(boolean npc, boolean mobbit, boolean hostile, java.util.UUID owner, boolean owned, boolean named) {
+        return FlatFinds.fate(new FlatFinds.Found(npc, mobbit, hostile, owner, owned, named));
+    }
+
     @Test
-    void foundMobsThatAreSomeonesStayAndWildOnesGo() {
-        assertFalse(FlatWorlds.keepFound(new MobGuard.Facts(true, false, false, false, false)));
-        assertFalse(FlatWorlds.keepFound(new MobGuard.Facts(false, false, false, false, false)));
-        assertTrue(FlatWorlds.keepFound(new MobGuard.Facts(false, true, false, false, false)), "a pet");
-        assertTrue(FlatWorlds.keepFound(new MobGuard.Facts(false, false, true, false, false)), "a named mob");
-        assertTrue(FlatWorlds.keepFound(new MobGuard.Facts(false, false, false, true, false)), "another plugin's");
+    void aPetWithAKnownOwnerIsSentToThemAndNeverCleared() {
+        assertEquals(FlatFinds.Fate.SEND_PET, fate(false, false, false, OWNER, true, false), "a tamed pet");
+        assertEquals(FlatFinds.Fate.SEND_PET, fate(false, false, false, OWNER, true, true), "a tamed pet with a name");
+    }
+
+    @Test
+    void aPetWhoseOwnerIsUnknownStaysAndIsNeverCleared() {
+        assertEquals(FlatFinds.Fate.KEEP_PET, fate(false, false, false, null, false, true), "a named mob with no owner");
+        assertEquals(FlatFinds.Fate.KEEP_PET, fate(false, false, false, null, true, false), "on a fence's lead");
+    }
+
+    @Test
+    void mobsNobodyOwnsAndHostileOnesAreCleared() {
+        assertEquals(FlatFinds.Fate.CLEAR, fate(false, false, false, null, false, false), "a wild animal");
+        assertEquals(FlatFinds.Fate.CLEAR, fate(false, false, true, null, false, true), "a named zombie is still hostile");
+    }
+
+    @Test
+    void npcsStayAndMobbitsGoToTheWayhaven() {
+        assertEquals(FlatFinds.Fate.KEEP_NPC, fate(true, false, true, null, false, true), "a Citizens NPC, even a zombie");
+        assertEquals(FlatFinds.Fate.WAYHAVEN, fate(false, true, false, OWNER, true, true), "a Mobbit");
+    }
+
+    @Test
+    void aPetGoesToTheFirstAcceptablePlaceInOrder() {
+        org.bukkit.Location you = new org.bukkit.Location(null, 1, 64, 1), last = new org.bukkit.Location(null, 2, 64, 2),
+            bed = new org.bukkit.Location(null, 3, 64, 3), spawn = new org.bukkit.Location(null, 4, 64, 4);
+        java.util.Map<FlatFinds.Place, org.bukkit.Location> all = new java.util.EnumMap<>(FlatFinds.Place.class);
+        all.put(FlatFinds.Place.WITH_YOU, you); all.put(FlatFinds.Place.LAST, last);
+        all.put(FlatFinds.Place.RESPAWN, bed); all.put(FlatFinds.Place.SPAWN, spawn);
+        assertEquals(FlatFinds.Place.WITH_YOU, FlatFinds.choose(all, l -> true).place());
+        assertEquals(FlatFinds.Place.LAST, FlatFinds.choose(all, l -> l != you).place(), "owner standing somewhere unacceptable");
+        all.remove(FlatFinds.Place.LAST);
+        assertEquals(FlatFinds.Place.RESPAWN, FlatFinds.choose(all, l -> l != you).place(), "never seen this run");
+        assertEquals(FlatFinds.Place.SPAWN, FlatFinds.choose(all, l -> l == spawn).place());
+        assertNull(FlatFinds.choose(all, l -> false), "nowhere acceptable: the pet stays");
+        assertNull(FlatFinds.choose(new java.util.EnumMap<>(FlatFinds.Place.class), l -> true));
     }
 
     // Shaped like Mobbits' API (com.extantape.mobbits.api.MobbitsApi).

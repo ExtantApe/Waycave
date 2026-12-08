@@ -201,3 +201,18 @@ Dates are when the decision was made. Those marked "by" were made while the firs
     worlds keep the ground they have, and no structure is placed in their new chunks.
   - The Waygate area uses Waycave's existing protection box. `Protection.zone` is the one place that sizes it, so the
     planned temples (K1127) only have to widen it there.
+- **Mobs already in a flat world, and pets (K1126, owner's answers, 2026-12-07, relayed by the head).** "Remove all
+  non-player mobs from flat worlds, but pets must never be lost: send a normal pet (tamed, leashed, named or otherwise
+  owned) to its owner's last acceptable place outside the flat world if possible (last safe location in another world,
+  or the world spawn), with a clear chat line to the owner first; if no acceptable place is known, keep it safe and
+  logged, never delete it. Mobbits go into the Wayhaven [...]. Anything unowned or hostile is cleared. Other plugins'
+  NPCs (Citizens) stay as they are and are logged, since they are not mobs." And: "Grass top on the dirt: keep as built."
+  This replaces the leave-and-log rule above for pets, named mobs and other plugins' mobs in flat worlds.
+  - How it was built (lead's choices, flagged to the head): a pet goes beside its owner if they're in a world it can go
+    to, else to where they last stood safely outside flat worlds this server run, their respawn point, or the main
+    world's spawn. Worlds it can go to are loaded, not flat and not the cave, which turns visiting mobs back. Where the
+    owner last stood is kept in memory only, so after a restart the respawn point or spawn is used. An offline owner's
+    chat line waits for their next join, also in memory.
+  - A named mob or one on a fence's lead has no owner Waycave can find, so it has no owner's place, and stays and is
+    logged. Another plugin's mob that nobody owns is cleared, as the owner's "anything unowned" says.
+  - New Citizens NPCs are still refused in flat worlds, since nothing in the answer asked for them to be allowed.

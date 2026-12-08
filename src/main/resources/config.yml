@@ -368,6 +368,12 @@ messages:
   protected: "<red>Nothing can be changed here."
   flat-no-mobs: "<yellow>Mobs can't come to flat worlds. They're just for building."
   flat-mobbits-home: "<yellow>Your Mobbits are waiting at home. Flat worlds are just for building, so they can't come here."
+  # A pet found in a flat world goes to its owner, who is told first. <pet> is "cat", or "cat Biscuit" with a name;
+  # <from> is the flat world and <to> where the pet went.
+  flat-pet-with-you: "<yellow>Your <pet> can't stay in <from>, since flat worlds are just for building, so it's come to you in <to>."
+  flat-pet-last-place: "<yellow>Your <pet> can't stay in <from>, since flat worlds are just for building, so it's waiting where you last were in <to>."
+  flat-pet-respawn: "<yellow>Your <pet> can't stay in <from>, since flat worlds are just for building, so it's waiting at your respawn point in <to>."
+  flat-pet-spawn: "<yellow>Your <pet> can't stay in <from>, since flat worlds are just for building, so it's waiting at the spawn of <to>."
   escape-cooldown: "<yellow>You can do that again in <seconds>s."
   escape-off: "<yellow>That is turned off on this server. Walk through a waygate, or ask an admin."
   escape-no-permission: "<red>You can't use that. Walk through a waygate, or ask an admin."

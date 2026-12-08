@@ -159,34 +159,76 @@ await s.ask('execute in meadow run forceload remove 0 0', 400)
 await s.ask(`execute in survival run kill @e[type=!player,distance=0..]`, 600)
 
 // ---------- Clearing ----------
-console.log('\n# Wild mobs already there are cleared when a world becomes flat')
+console.log('\n# Mobs already there when a world becomes flat: cleared, or for a pet, sent to its owner')
 const FAR = 400
 await setFlat(['flatlands', 'kids_flatlands', 'quiet_flatlands'])
+// alice's last place outside the flat worlds: a spot in survival, remembered as she leaves for flatlands
+const [lx, lz] = [40, 40]
+await s.ask('mvtp alice w:survival', 3000); await isIn('alice', 'survival')
+await tp('alice', 'survival', lx + 0.5, -60, lz + 0.5); await sleep(1500)
+await s.ask('mvtp alice w:flatlands', 3000); await isIn('alice', 'flatlands'); await sleep(500)
+alice.chat_log.length = 0
 await s.ask(`execute in friends_flatlands run forceload add 0 0`, 600)
 await s.ask(`execute in friends_flatlands run forceload add ${FAR} 0`, 1500)
-const near = await spawn('friends_flatlands 0.5 -60 0.5', 'COW', 'CUSTOM', 'plain') // an animal, since a peaceful world would take a zombie away itself
-const nearPet = await spawn('friends_flatlands 1.5 -60 0.5', 'CAT', 'CUSTOM', 'tame')
+const here = {}
+for (const [k, type, flag] of [['wild', 'COW', 'plain'], ['alicesCat', 'CAT', 'tameby:alice'], ['strayCat', 'CAT', 'tame'], ['named', 'PIG', 'named'],
+  ['npc', 'VILLAGER', 'npc'], ['mobbit', 'BEE', 'mobbit'], ['plugin', 'FOX', 'plugin']]) { // animals, since a peaceful world would take a zombie away itself
+  here[k] = await spawn(`friends_flatlands ${0.5 + Object.keys(here).length} -60 0.5`, type, 'CUSTOM', flag)
+}
 const far = {}
 for (const [k, type, flag] of [['wild', 'SHEEP', 'plain'], ['wild2', 'PIG', 'plain'], ['pet', 'WOLF', 'tame'], ['named', 'PIG', 'named'], ['plugin', 'FOX', 'plugin']]) {
   far[k] = await spawn(`friends_flatlands ${FAR + 0.5} -60 ${0.5 + Object.keys(far).length}`, type, 'CUSTOM', flag)
 }
-check('control: while friends_flatlands isn\'t listed, mobs can be put there', near.where === 'friends_flatlands' && Object.values(far).every(m => m.where === 'friends_flatlands'),
-  JSON.stringify({ near: near.where, ...Object.fromEntries(Object.entries(far).map(([k, m]) => [k, m.where])) }))
+const wheres = o => Object.fromEntries(Object.entries(o).map(([k, m]) => [k, m.where]))
+check('control: while friends_flatlands isn\'t listed, mobs can be put there', [...Object.values(here), ...Object.values(far)].every(m => m.where === 'friends_flatlands'),
+  JSON.stringify({ here: wheres(here), far: wheres(far) }))
 await s.ask(`execute in friends_flatlands run forceload remove ${FAR} 0`, 600)
 await until(async () => (await find(far.wild.id)) === 'gone', 30000, 1000)
 check('control: the far chunk has unloaded', (await find(far.wild.id)) === 'gone')
 const from = s.log.length
 await setFlat(['*flatlands'])
-check('listing it again clears the wild mob in a loaded chunk at once', (await find(near.id)) === 'gone', await find(near.id))
-check('and leaves the pet', (await find(nearPet.id)) === 'friends_flatlands', await find(nearPet.id))
-check('and says so in the log', s.log.slice(from).some(l => /Flat world friends_flatlands: cleared 1 wild mob\./.test(l)), s.log.slice(from).filter(l => /friends_flatlands/.test(l)).join(' / '))
-await s.ask(`execute in friends_flatlands run forceload add ${FAR} 0`, 600)
-await until(async () => (await find(far.pet.id)) === 'friends_flatlands', 20000, 500)
+await sleep(3000) // pets move a tick later, and the move itself takes a moment
+const logSince = () => s.log.slice(from).filter(l => /Flat world friends_flatlands/.test(l)).join(' / ')
+const full = async id => (await hook(`hookfind ${id}`)).match(/HOOK find \S+ (.*)$/m)?.[1] ?? ''
+check('listing it again clears a wild mob in a loaded chunk at once', (await find(here.wild.id)) === 'gone', await find(here.wild.id))
+check('and another plugin\'s mob that nobody owns', (await find(here.plugin.id)) === 'gone', await find(here.plugin.id))
+const cat = await full(here.alicesCat.id), [, cx2, , cz2] = (cat.match(/^survival at (-?\d+) (-?\d+) (-?\d+)/) ?? []).map(Number)
+check('alice\'s cat is sent to where she last stood outside the flat worlds', /^survival at/.test(cat) && Math.abs(cx2 - lx) <= 1 && Math.abs(cz2 - lz) <= 1, cat)
+check('and she\'s told, in chat, where it went', /Your cat can't stay in .+ so it's waiting where you last were in /i.test(said(alice)), said(alice))
+// A pet sent to a spawn nobody is near sits in an unloaded chunk, alive; load it to look.
+const lookAt = async (re) => {
+  const m = logSince().match(re)
+  // the lobby is the overworld dimension; other worlds' dimensions are their names
+  if (m) await s.ask(`execute in ${m[1] === 'lobby' ? 'minecraft:overworld' : m[1]} run forceload add ${m[2]} ${m[3]}`, 1500)
+}
+await lookAt(/sent 00000000-0000-0000-0000-000000000001's cat to the spawn of (\S+) at (-?\d+) -?\d+ (-?\d+)/)
 await sleep(1000)
+const stray = await find(here.strayCat.id)
+check('a pet whose owner was never seen here goes to the main world\'s spawn, alive', !!stray && stray !== 'gone' && !/flatlands/.test(stray), stray)
+check('and the log says where', /sent 00000000-0000-0000-0000-000000000001's cat to the spawn of/.test(logSince()), logSince())
+check('a named mob with no owner to find stays where it is, safe', (await find(here.named.id)) === 'friends_flatlands', await find(here.named.id))
+check('and the log asks an admin to move it', /a pig Biscuit at .+ can't tell whose, so it was left where it is/.test(logSince()), logSince())
+check('another plugin\'s NPC stays where it is', (await find(here.npc.id)) === 'friends_flatlands', await find(here.npc.id))
+check('and is logged as an NPC, not a mob', /has another plugin's NPC \(villager\)/.test(logSince()), logSince())
+check('a Mobbit\'s body goes, back to the Wayhaven', (await find(here.mobbit.id)) === 'gone' && /sent a Mobbit \(bee\) back to its owner's Wayhaven/.test(logSince()), logSince())
+check('and the log counts what was cleared', /Flat world friends_flatlands: cleared 2 mobs nobody owns\./.test(logSince()), logSince())
+await s.ask(`execute in friends_flatlands run forceload add ${FAR} 0`, 600)
+await until(async () => (await find(far.named.id)) === 'friends_flatlands', 20000, 500)
+await sleep(3000)
 check('as the far chunk loads, its wild mobs are cleared', (await find(far.wild.id)) === 'gone' && (await find(far.wild2.id)) === 'gone')
-for (const k of ['pet', 'named', 'plugin']) check(`and the ${k === 'plugin' ? 'other plugin\'s' : k} mob is left where it is`, (await find(far[k].id)) === 'friends_flatlands', await find(far[k].id))
-check('and the log names what was left for an admin', s.log.slice(from).some(l => /friends_flatlands has a (wolf|pig|fox|cat) that is a pet, named or another plugin's/.test(l)))
+check('and another plugin\'s mob nobody owns', (await find(far.plugin.id)) === 'gone', await find(far.plugin.id))
+await lookAt(/sent 00000000-0000-0000-0000-000000000001's wolf to the spawn of (\S+) at (-?\d+) -?\d+ (-?\d+)/)
+await sleep(1000)
+const wolf = await find(far.pet.id)
+check('and the tamed wolf there is sent out, alive', !!wolf && wolf !== 'gone' && !/flatlands/.test(wolf), wolf)
+check('and the named mob stays where it is', (await find(far.named.id)) === 'friends_flatlands', await find(far.named.id))
+const someones = [here.alicesCat, here.strayCat, here.named, here.npc, far.pet, far.named]
+const lost = []
+for (const m of someones) if ((await find(m.id)) === 'gone') lost.push(m.id)
+check('nothing that might be someone\'s was deleted', lost.length === 0, lost.join(' '))
+for (const m of [here.alicesCat, here.strayCat, far.pet]) await s.ask(`kill ${m.id}`, 200) // tidy, so later counts start clean
 await s.ask(`execute in friends_flatlands run forceload remove all`, 400)
+await s.ask(`execute in minecraft:overworld run forceload remove all`, 400)
 
 // ---------- Mobbits ----------
 console.log('\n# Mobbits never follow anyone into a flat world')

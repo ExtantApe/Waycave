@@ -40,8 +40,8 @@ import org.bukkit.inventory.ItemStack;
  *   <li>No mob ever spawns, however it's made: the world, a spawner, an egg, breeding, a command or another plugin,
  *       Mobbits included. The world's own spawning rules are turned off too, so the server doesn't even try.</li>
  *   <li>No mob comes in from another world, by teleport or portal.</li>
- *   <li>Wild mobs already there are cleared as their chunks load. A pet, a named mob or another plugin's mob is
- *       someone's, so it's left where it is and written to the log for an admin to deal with (the cave's rule, D9).</li>
+ *   <li>Mobs already there are dealt with as their chunks load, by {@link FlatFinds}: cleared, or for a pet, sent to its
+ *       owner outside, and never deleted.</li>
  *   <li>Mobbits never come out there and never follow anyone in: through Mobbits' API they're kept off in the world, and
  *       sent home, with a kind word, as their player arrives.</li>
  *   <li>No structure generates in new ground. Ground already generated keeps what it has.</li>
@@ -58,25 +58,22 @@ final class FlatWorlds implements Listener {
     }
     static final long MESSAGE_GAP_MS = 3000;
 
-    /**
-     * Whether a mob found in a flat world as its chunk loads stays. A pet, a named mob and another plugin's mob are
-     * someone's, and stay; anything else is wild, and goes.
-     */
-    static boolean keepFound(MobGuard.Facts mob) {
-        return mob.owned() || mob.named() || mob.foreign();
-    }
-
     private final WaycavePlugin plugin;
     private final Supplier<FlatRules> rules;
     private final MobbitsLink mobbits;
     private final Set<String> logged = java.util.concurrent.ConcurrentHashMap.newKeySet(); // structure events come off the main thread
     private final Map<UUID, Long> lastMessage = new HashMap<>();
+    private final FlatFinds finds;
 
     FlatWorlds(WaycavePlugin plugin, Supplier<FlatRules> rules, MobbitsLink mobbits) {
         this.plugin = plugin;
         this.rules = rules;
         this.mobbits = mobbits;
+        this.finds = new FlatFinds(plugin, this::flat);
     }
+
+    /** The part that deals with mobs already there, pets included. A listener of its own. */
+    FlatFinds finds() { return finds; }
 
     private boolean flat(World world) {
         FlatRules r = rules.get();
@@ -116,19 +113,8 @@ final class FlatWorlds implements Listener {
     }
 
     private void clear(String world, List<Entity> entities) {
-        int cleared = 0;
-        for (Entity e : entities) {
-            if (!(e instanceof Mob mob) || !mob.isValid()) continue;
-            if (keepFound(MobGuard.facts(mob, Set.of()))) {
-                note("LEFT " + mob.getType(), "Flat world " + world + " has a " + mob.getType().getKey().getKey()
-                    + " that is a pet, named or another plugin's, so it was left where it is. Remove it by hand if it shouldn't be there."
-                    + " (Said once per kind until restart.)");
-                continue;
-            }
-            mob.remove();
-            cleared++;
-        }
-        if (cleared > 0) plugin.getLogger().info("Flat world " + world + ": cleared " + cleared + " wild mob" + (cleared == 1 ? "" : "s") + ".");
+        int cleared = finds.handle(world, entities);
+        if (cleared > 0) plugin.getLogger().info("Flat world " + world + ": cleared " + cleared + " mob" + (cleared == 1 ? "" : "s") + " nobody owns.");
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

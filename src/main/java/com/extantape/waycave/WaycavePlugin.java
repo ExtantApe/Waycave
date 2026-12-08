@@ -136,6 +136,7 @@ public final class WaycavePlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new MobGuard(this), this);
         flatWorlds = new FlatWorlds(this, () -> flatRules, new MobbitsLink());
         getServer().getPluginManager().registerEvents(flatWorlds, this);
+        getServer().getPluginManager().registerEvents(flatWorlds.finds(), this);
         haven = new CaveHaven(this);
         getServer().getPluginManager().registerEvents(haven, this);
         getServer().getPluginManager().registerEvents(arrivalNotice, this);
@@ -762,6 +763,7 @@ public final class WaycavePlugin extends JavaPlugin {
         flatRules = FlatRules.failClosed(getConfig(), safety.world());
         flatWorlds = new FlatWorlds(this, () -> flatRules, new MobbitsLink());
         getServer().getPluginManager().registerEvents(flatWorlds, this);
+        getServer().getPluginManager().registerEvents(flatWorlds.finds(), this);
         getServer().getPluginManager().registerEvents(new MobGuard(this), this);
         haven = new CaveHaven(this);
         getServer().getPluginManager().registerEvents(haven, this);
