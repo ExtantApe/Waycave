@@ -56,6 +56,25 @@ final class Protection implements Listener {
         this.plugin = plugin;
     }
 
+    /** The blocks round a gate that nobody may change, corners included. */
+    record Zone(int x0, int y0, int z0, int x1, int y1, int z1) {}
+
+    /**
+     * The protected area round one gate outside the cave: the frame and a margin of two blocks each side, from the block
+     * under it to the block over it. Protection and Rewild both use this, so anything later built round a gate (a temple,
+     * say) only has to widen it here.
+     */
+    static Zone zone(Settings s, WaycavePlugin plugin, Gate gate) {
+        int reach = Math.max(2, s.look(plugin.lookName(gate)).width() / 2 + 1);
+        int height = s.look(plugin.lookName(gate)).height();
+        int along = gate.alongX() ? reach : 2, across = gate.alongX() ? 2 : reach;
+        return new Zone(gate.x - along, gate.y - 1, gate.z - across, gate.x + along, gate.y + height, gate.z + across);
+    }
+
+    private Zone zone(Settings s, Gate gate) {
+        return zone(s, plugin, gate);
+    }
+
     /** Recomputes the protected areas from where the gates are now. */
     void rebuild() {
         zones.clear();
@@ -63,11 +82,8 @@ final class Protection implements Listener {
         if (!s.protectionEnabled) return;
         for (Gate gate : plugin.store().all()) {
             if (gate.world.equals(s.stationWorld)) continue; // the whole world is protected
-            int reach = Math.max(2, s.look(plugin.lookName(gate)).width() / 2 + 1);
-            int height = s.look(plugin.lookName(gate)).height();
-            int along = gate.alongX() ? reach : 2, across = gate.alongX() ? 2 : reach;
-            zones.computeIfAbsent(gate.world, k -> new ArrayList<>()).add(new BoundingBox(gate.x - along, gate.y - 1, gate.z - across,
-                gate.x + along + 1, gate.y + height + 1, gate.z + across + 1));
+            Zone z = zone(s, gate);
+            zones.computeIfAbsent(gate.world, k -> new ArrayList<>()).add(new BoundingBox(z.x0(), z.y0(), z.z0(), z.x1() + 1, z.y1() + 1, z.z1() + 1));
         }
     }
 
@@ -93,11 +109,8 @@ final class Protection implements Listener {
         Settings s = plugin.settings();
         for (Gate gate : plugin.store().all()) {
             if (!gate.world.equals(w.getName()) || gate.world.equals(s.stationWorld)) continue;
-            int reach = Math.max(2, s.look(plugin.lookName(gate)).width() / 2 + 1);
-            int height = s.look(plugin.lookName(gate)).height();
-            int along = gate.alongX() ? reach : 2, across = gate.alongX() ? 2 : reach;
-            out.add(new RewildKeeps.Box(gate.x - along, gate.y - 1, gate.z - across, gate.x + along, gate.y + height, gate.z + across,
-                    "a gate (" + gate.id + ")"));
+            Zone z = zone(s, gate);
+            out.add(new RewildKeeps.Box(z.x0(), z.y0(), z.z0(), z.x1(), z.y1(), z.z1(), "a gate (" + gate.id + ")"));
         }
         return out;
     }

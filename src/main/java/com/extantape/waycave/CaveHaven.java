@@ -88,6 +88,8 @@ final class CaveHaven implements Listener {
     private final CaveStays stays;
     /** Game modes seen at the very start of a world change into the cave, before anything changes them. */
     private final Map<UUID, GameMode> arriving = new HashMap<>();
+    /** Players coming in from a flat world, whose creative was the flat world's and not their own. */
+    private final java.util.Set<UUID> fromFlat = new java.util.HashSet<>();
 
     CaveHaven(WaycavePlugin plugin) {
         this.plugin = plugin;
@@ -106,6 +108,12 @@ final class CaveHaven implements Listener {
 
     private static boolean keepsMode(Player player) {
         return player.hasPermission(KEEP_MODE);
+    }
+
+    /** A player arriving from a flat world without keep-mode has the flat world's creative, which isn't theirs to keep. */
+    private boolean cameFromFlat(World from, boolean keepMode) {
+        FlatRules rules = plugin.flatRules();
+        return !keepMode && from != null && rules != null && rules.covers(from.getName());
     }
 
     /** Ticks to wait so Multiverse's own game mode has been set first. */
@@ -215,6 +223,7 @@ final class CaveHaven implements Listener {
         boolean into = cave(player.getWorld()), from = cave(event.getFrom());
         if (into && !from) {
             arriving.put(player.getUniqueId(), player.getGameMode());
+            if (cameFromFlat(event.getFrom(), keepsMode(player))) fromFlat.add(player.getUniqueId());
         } else if (from && !into) {
             Stay stay = stays.get(player.getUniqueId());
             if (stay == null) return; // came in while harm-free was off: nothing was changed, so nothing to give back
@@ -228,8 +237,10 @@ final class CaveHaven implements Listener {
     public void onChangedWorld(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
         GameMode mode = arriving.remove(player.getUniqueId());
+        boolean flatMode = fromFlat.remove(player.getUniqueId());
         if (!cave(player.getWorld()) || cave(event.getFrom()) || !on()) return;
         if (mode == null) mode = player.getGameMode();
+        if (flatMode) mode = null; // unknown: on the way out, Multiverse's mode or survival, never the flat world's creative
         stays.put(player.getUniqueId(), new Stay(mode, player.getFoodLevel(), player.getSaturation(), player.getHealth()));
         keepFull(player);
         settleInside(player);
@@ -256,6 +267,7 @@ final class CaveHaven implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         arriving.remove(event.getPlayer().getUniqueId());
+        fromFlat.remove(event.getPlayer().getUniqueId());
     }
 
     private static void giveBackStats(Player player, Stay stay) {

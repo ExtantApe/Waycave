@@ -77,7 +77,7 @@ public final class DenyHook extends JavaPlugin implements Listener {
             getLogger().info("HOOK step " + a[0] + " done");
             return true;
         });
-        // hookspawn <world> <x> <y> <z> <entity type> <spawn reason> <plain|tame|named|plugin|mobbit|npc>: a real spawn through the
+        // hookspawn <world> <x> <y> <z> <entity type> <spawn reason> <plain|tame|tameby:<player>|named|plugin|mobbit|npc>: a real spawn through the
         // server, announced with that reason, the way an egg, a spawner, breeding or another plugin would.
         getCommand("hookspawn").setExecutor((sender, c, l, a) -> {
             World w = Bukkit.getWorld(a[0]);
@@ -92,6 +92,9 @@ public final class DenyHook extends JavaPlugin implements Listener {
                     if (made instanceof org.bukkit.entity.LivingEntity living) { living.setAI(false); living.setRemoveWhenFarAway(false); }
                     if (a[6].equals("tame") && made instanceof org.bukkit.entity.Tameable t) {
                         t.setOwner(getServer().getOfflinePlayer(UUID.fromString("00000000-0000-0000-0000-000000000001")));
+                    }
+                    if (a[6].startsWith("tameby:") && made instanceof org.bukkit.entity.Tameable t) {
+                        t.setOwner(getServer().getOfflinePlayer(a[6].substring(7)));
                     }
                     if (a[6].equals("named")) made.customName(net.kyori.adventure.text.Component.text("Biscuit"));
                     if (a[6].equals("plugin")) made.getPersistentDataContainer().set(new org.bukkit.NamespacedKey(this, "mine"),
@@ -110,7 +113,9 @@ public final class DenyHook extends JavaPlugin implements Listener {
         });
         getCommand("hookfind").setExecutor((sender, c, l, a) -> {
             org.bukkit.entity.Entity e = Bukkit.getEntity(UUID.fromString(a[0]));
-            getLogger().info("HOOK find " + a[0] + " " + (e == null || !e.isValid() ? "gone" : e.getWorld().getName()));
+            // The world, then the block it's at, for a test that cares where a mob went.
+            getLogger().info("HOOK find " + a[0] + " " + (e == null || !e.isValid() ? "gone" : e.getWorld().getName()
+                + " at " + e.getLocation().getBlockX() + " " + e.getLocation().getBlockY() + " " + e.getLocation().getBlockZ()));
             return true;
         });
         getCommand("hooklanding").setExecutor((sender, c, l, a) -> {

@@ -35,6 +35,25 @@ world-gates: varied
 auto-worlds: true
 exclude-worlds: [TARDIS_*]   # * matches anything
 
+# Flat worlds are for building (owner, 2026-12-07: "in all flatlands, there should be zero mobs and
+# nothing other than the Waygate (no Mobbits allowed, either to come out or follow in). The idea is
+# a true creative platform."). In every world listed here (* matches anything):
+#   - no mob ever spawns, however it's made, and none comes in from another world
+#   - mobs already there are dealt with as their chunks load: a tamed pet goes to a safe spot outside
+#     the flat worlds (by its owner, where they last stood, their respawn point or the main spawn) and
+#     the owner is told once it's there; a named mob, one on a lead or trusting a player, or a pet with
+#     nowhere safe to go stays and is logged; a Mobbit goes back to its owner's Wayhaven; another
+#     plugin's NPC stays and is logged; anything else is cleared, dropping what it held or wore
+#   - Mobbits never come out, and a player's Mobbits go home as they arrive
+#   - new ground gets no structures
+# The ground can be broken and built on. Only the area round the Waygate is protected, as in every world.
+# For ground that's only dirt down to bedrock, make the world with Waycave's generator:
+#   mv create <name> normal --generator Waycave
+# The cave's own world never counts as a flat world.
+# Leave the list empty, [], for no flat worlds. A setting that isn't a list of names uses the default.
+flat-worlds:
+  worlds: ["*flatlands"]
+
 # hand-over: true hands the player to that world's own plugin at the gate, for a world like OneBlock
 # where a plugin decides where each player goes. Waycave moves nobody: it fires WaycaveHandOverEvent,
 # and if no plugin takes the player, they stay and are told the world isn't open. Such a world gets no
@@ -351,6 +370,14 @@ messages:
   buy-failed: "<red>That didn't work, so you've been paid back. Please tell an admin."
   gate-dead: "<gray>This trail has closed. The world it led to is gone."
   protected: "<red>Nothing can be changed here."
+  flat-no-mobs: "<yellow>Mobs can't come to flat worlds. They're just for building."
+  flat-mobbits-home: "<yellow>Your Mobbits are waiting at home. Flat worlds are just for building, so they can't come here."
+  # A pet found in a flat world goes to its owner, who is told first. <pet> is "cat", or "cat Biscuit" with a name;
+  # <from> is the flat world and <to> where the pet went.
+  flat-pet-with-you: "<yellow>Your <pet> can't stay in <from>, since flat worlds are just for building, so it's come to you in <to>."
+  flat-pet-last-place: "<yellow>Your <pet> can't stay in <from>, since flat worlds are just for building, so it's waiting where you last were in <to>."
+  flat-pet-respawn: "<yellow>Your <pet> can't stay in <from>, since flat worlds are just for building, so it's waiting at your respawn point in <to>."
+  flat-pet-spawn: "<yellow>Your <pet> can't stay in <from>, since flat worlds are just for building, so it's waiting at the spawn of <to>."
   escape-cooldown: "<yellow>You can do that again in <seconds>s."
   escape-off: "<yellow>That is turned off on this server. Walk through a waygate, or ask an admin."
   escape-no-permission: "<red>You can't use that. Walk through a waygate, or ask an admin."

@@ -428,6 +428,31 @@ final class SafeSpots {
         return at.getWorld() != null && standable(at.getWorld(), at.getBlockX(), at.getBlockY(), at.getBlockZ());
     }
 
+    /**
+     * A spot a pet or player can stand on at or near this one, checked now: the spot itself, else the nearest within
+     * {@code reach} blocks across and three up or down, in chunks already loaded. Null when there's none.
+     */
+    static org.bukkit.Location safeNear(org.bukkit.Location at, int reach) {
+        World world = at.getWorld();
+        if (world == null) return null;
+        int bx = at.getBlockX(), by = at.getBlockY(), bz = at.getBlockZ();
+        for (int d = 0; d <= reach; d++) {
+            for (int dx = -d; dx <= d; dx++) {
+                for (int dz = -d; dz <= d; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != d) continue; // the ring at this distance only
+                    int x = bx + dx, z = bz + dz;
+                    if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
+                    for (int dy : new int[] {0, 1, -1, 2, -2, 3, -3}) {
+                        int y = by + dy;
+                        if (y <= world.getMinHeight() || y >= world.getMaxHeight() - 1) continue;
+                        if (standable(world, x, y, z)) return new org.bukkit.Location(world, x + 0.5, y, z + 0.5, at.getYaw(), at.getPitch());
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     private static boolean standable(World world, int x, int y, int z) {
         Block floor = world.getBlockAt(x, y - 1, z), feet = world.getBlockAt(x, y, z), head = world.getBlockAt(x, y + 1, z);
         return floor.getType().isSolid() && !floor.isPassable() && !BAD_GROUND.contains(floor.getType())

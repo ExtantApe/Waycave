@@ -2,6 +2,50 @@
 
 ## Unreleased
 
+- **Flat worlds are for building, with no mobs (K1126).** Any world whose name matches `flat-worlds.worlds` (default
+  `["*flatlands"]`) gets no mob spawns of any kind, from the world, spawners, eggs, breeding, `/summon` or other
+  plugins, and no mob comes in from another world. Its spawning gamerules are turned off. A setting that isn't a list
+  of names falls back to the default with one warning; `[]` means none. Mobs already there are dealt with as their
+  chunks load, and nothing that might be someone's is deleted: a tamed pet goes to a spot outside the flat worlds that
+  is checked as safe at the moment of the move (beside its owner, where they last stood, their respawn point or the
+  main world's spawn), and the owner is told once it has arrived; a named mob, hostile or not, one on a lead or
+  trusting a player, or a pet with nowhere safe to go stays and is logged; a Mobbit goes back to the Wayhaven; another
+  plugin's NPC stays and is logged; anything else is cleared and drops what it held or wore. Logs name no players,
+  pet names or places. With Mobbits 0.14.0 or newer, a player's Mobbits stay home when they arrive, by a Waygate or a
+  teleport, with one kind line that no other flat-world line can hold back. A new generator (`--generator Waycave`)
+  makes bedrock, dirt and a grass top with no structures, and structures are kept out of new chunks in existing flat
+  worlds. The ground can be broken anywhere except round the Waygate, and the box round each Waygate is now worked out
+  in one place (`Protection.zone`) so K1127's temples can extend it. Tested: unit tests (`./gradlew build`, 320
+  passing), covering the fates, the safe-place order, the retry cap, the per-line message throttle and the
+  `flat-worlds.worlds` fallback. The `flatworlds` bot suite, with the Waycave jar built from a14c901 (21:31 on
+  2026-12-07) and the real `Mobbits-0.14.0.jar` (built 15:55 that day from a3f5f6a's sources), passed 88 of 88 on
+  small made-up Paper 26.1.2 and 26.2 servers and 81 of 81 on 26.3, on 2026-12-07. That covers the pet checks after the
+  safety and QA reviews, the log naming no player and no place, and the corrupt config.yml case. Bots joined 26.2 and
+  26.3 through ViaBackwards and didn't walk; on 26.3 the dig, place and spawn egg checks were skipped, because bots
+  can't use blocks there. Not tested: a cleared mob's drops; a failed move and its retries (no test forces a failed
+  teleport); an offline owner joining to read the queued line; a respawn point as the landing; a real server copy, a
+  real game client, Citizens itself (the hook stands in for an NPC plugin), and worlds converted from an existing save.
+- **Flat worlds are always creative, nobody hurts anyone there, and the bedrock floor stays (K1126, owner's
+  answers 2026-12-07).** Players arriving or joining in a flat world are put in creative a tick after Multiverse's own
+  game mode is applied, and a change out of creative there is refused with a log line. Anyone with
+  `waycave.admin.keepmode` keeps their own mode. On leaving, the next world's own mode applies, and the cave no longer
+  gives back the creative mode a player brought from a flat world. Damage from one player to another is cancelled in
+  flat worlds, whatever Multiverse's PvP setting: blows, arrows, tridents, thrown potions, TNT, being set on fire, and
+  harmful effects from splash potions, clouds and tipped arrows. The bottom layer can't be broken by anyone, admins
+  included (`/setblock` and `/fill` still work), and explosions, pistons, fire and mobs leave it alone. Tested: unit
+  tests (`./gradlew clean build --no-watch-fs`, 327 passing, 1 opt-in probe skipped). Using the jar built at 23:09 on
+  2026-12-07 from these sources on 7ae9877, the `flatworlds` bot suite passed 109 of 109 on small made-up Paper 26.1.2
+  and 26.2 servers (26.2 without walking). On 26.3 the same suite passed 99 of 100: the one miss is the control that a blow hurts a bot in a world that isn't flat, because on 26.3 (bots through ViaBackwards) the server refuses every damage command on the bot, even out-of-world damage that bypasses invulnerability, and refuses it in a world that isn't flat, where Waycave cancels only blows by an entity and block explosions. So the bot can't be hurt at all on 26.3, the cause is the test bot and not Waycave, and the no-damage checks there prove nothing. Those checks are verified on 26.1.2 and 26.2 only. Not tested: fire or lava placed by a player
+  (creative covers it); harmful splash, cloud and arrow effects, and being set on fire by an entity, which bots can't
+  trigger (unit tests cover the effect rule); an end crystal (TNT stands in for it); burning and mob changes to the
+  floor; the cave's handling of creative from a flat world (Multiverse's enforced mode hides it in the bot setup); a
+  real client.
+- **Bot harness counts on 26.1.2 (tests only).** `Server.count` read `count: N` case-sensitively, and 26.1.2 answers
+  `Count: N`, so it always returned 0 there and a check expecting zero passed without looking. Fixed. `quickfix`'s
+  "a real spawner in the cave makes nothing", which relied on it, was rerun on 26.1.2 and passes with the count read
+  correctly, along with "the guard says it stopped it". With a 1800 second limit, `quickfix` passed 81 of 81 on a
+  small made-up 26.1.2 server on 2026-12-07, with the jar built from a14c901, upgrading from the v0.9.1 release jar.
+
 - **The harmfree bot suite no longer loses its K1031 checks to a slime (tests only).** `test/prepare-small.mjs` turned
   natural mob spawning off with `execute in lobby`, which names no dimension, so the lobby (the overworld) kept spawning
   slimes on its flat ground. On 26.3 one killed the test bot over and over, resetting the food and health the K1031

@@ -74,6 +74,28 @@ final class Settings {
     final boolean autoWorlds, protectionEnabled, bluemapEnabled, exampleWorlds;
     final String bluemapSetLabel;
     final List<String> excludeWorlds, guardedCommands;
+    /** Flat worlds (owner, 2026-12-07): patterns from flat-worlds.worlds, where * matches anything. See {@link FlatRules}. */
+    final List<String> flatWorlds;
+    /** Set when flat-worlds.worlds was the wrong shape and the default list was used instead; logged once. */
+    final String flatWorldsWarning;
+
+    record FlatList(List<String> patterns, String warning) {}
+
+    /**
+     * flat-worlds.worlds, failing closed: missing means the shipped default; a list of names is used as written, so an
+     * empty list means no flat worlds; anything else (one name on its own, a number, a section, a list holding something
+     * that isn't a name) falls back to the default, with a warning.
+     */
+    static FlatList flatWorlds(org.bukkit.configuration.ConfigurationSection c) {
+        String path = "flat-worlds.worlds";
+        if (!c.contains(path)) return new FlatList(FlatRules.DEFAULT_PATTERNS, null);
+        Object raw = c.get(path);
+        if (raw instanceof List<?> list && list.stream().allMatch(o -> o instanceof String)) {
+            return new FlatList(list.stream().map(o -> ((String) o).trim()).filter(w -> !w.isEmpty()).toList(), null);
+        }
+        return new FlatList(FlatRules.DEFAULT_PATTERNS, "flat-worlds.worlds should be a list of world names, like [\"*flatlands\"], so the default "
+            + FlatRules.DEFAULT_PATTERNS + " is used until it's fixed.");
+    }
     final int tileDepth;
     final Map<String, List<BlockData>> themes = new LinkedHashMap<>();
     final Map<String, String> platformLabels = new LinkedHashMap<>(), platformThemes = new LinkedHashMap<>();
@@ -195,6 +217,9 @@ final class Settings {
         autoWorlds = c.getBoolean("auto-worlds", true);
         exampleWorlds = c.getBoolean("example-worlds", false);
         excludeWorlds = c.getStringList("exclude-worlds");
+        FlatList flat = flatWorlds(c);
+        flatWorlds = flat.patterns();
+        flatWorldsWarning = flat.warning();
         protectionEnabled = c.getBoolean("protection.enabled", true);
         guardedCommands = c.getStringList("protection.guarded-commands");
         tileDepth = Math.max(0, c.getInt("cave.tile-depth", 0));
@@ -326,7 +351,12 @@ final class Settings {
 
     /** Does a pattern in exclude-worlds, where * matches anything, cover this world? */
     boolean excluded(String world) {
-        for (String pattern : excludeWorlds) {
+        return matchesAny(excludeWorlds, world);
+    }
+
+    /** Does any of these patterns, where * matches anything, cover this world? Case doesn't matter. */
+    static boolean matchesAny(List<String> patterns, String world) {
+        for (String pattern : patterns) {
             String regex = java.util.regex.Pattern.quote(pattern).replace("*", "\\E.*\\Q");
             if (world.toLowerCase(Locale.ROOT).matches(regex.toLowerCase(Locale.ROOT).replace("\\q", "\\Q").replace("\\e", "\\E"))) return true;
         }

@@ -180,3 +180,69 @@ Dates are when the decision was made. Those marked "by" were made while the firs
     not which looks; a server's own look still goes through every gate-place, box and after-swap check.
   - The blocks in `sig:` and `gates:` are now checked against the safe lists too, for every look, shipped ones included
     (they all pass). Before, they were used as written.
+
+## 2026-12-07
+
+- **Flat worlds are for building (K1126).** The owner: "in all flatlands, there should be zero mobs and nothing other
+  than the Waygate (no Mobbits allowed, either to come out or follow in). The idea is a true creative platform." Then,
+  in answer to the head's questions: flat worlds are only dirt all the way down to bedrock, the ground is breakable, and
+  the Waygate area is protected.
+- **How that was built, for the head and the owner to confirm.**
+  - Which worlds count is a setting, `flat-worlds.worlds`, a list of name patterns. It ships as `["*flatlands"]`, so no
+    world name is written into the code. A missing setting, or one that isn't a list of names, falls back to that
+    default with one warning; an empty list `[]` means no flat worlds. If config.yml can't be used at all, the default
+    still applies. The cave never counts.
+  - In those worlds no mob spawns by any route, no mob arrives from another world and the spawning gamerules are turned
+    off. What happens to mobs already there is in the next bullet.
+  - Armor stands and displays aren't mobs and stay allowed. New Citizens NPCs are refused there too; ones already there
+    stay.
+  - Mobbits are kept off through Mobbits' own API and sent home, with a chat line, as their player arrives. Mobbits
+    stays optional: without it, the spawn and arrival refusals still keep its mobs out.
+  - New ground comes from Waycave's own generator (`--generator Waycave`): bedrock, two dirt and a grass top at y -61,
+    with no structures, trees or caves. The grass top is the classic flat look; pure dirt is a one-line change. Existing
+    worlds keep the ground they have, and no structure is placed in their new chunks.
+  - The Waygate area uses Waycave's existing protection box. `Protection.zone` is the one place that sizes it, so the
+    planned temples (K1127) only have to widen it there.
+- **Mobs already in a flat world, and pets (K1126, owner's answers, 2026-12-07, relayed by the head).** "Remove all
+  non-player mobs from flat worlds, but pets must never be lost: send a normal pet (tamed, leashed, named or otherwise
+  owned) to its owner's last acceptable place outside the flat world if possible (last safe location in another world,
+  or the world spawn), with a clear chat line to the owner first; if no acceptable place is known, keep it safe and
+  logged, never delete it. Mobbits go into the Wayhaven [...]. Anything unowned or hostile is cleared. Other plugins'
+  NPCs (Citizens) stay as they are and are logged, since they are not mobs." And: "Grass top on the dirt: keep as built."
+  This replaces the leave-and-log rule above for pets, named mobs and other plugins' mobs in flat worlds.
+  - How it was built (lead's choices, flagged to the head): a pet goes beside its owner if they're in a world it can go
+    to, else to where they last stood safely outside flat worlds this server run, their respawn point, or the main
+    world's spawn. Worlds it can go to are loaded, not flat and not the cave, which turns visiting mobs back. Where the
+    owner last stood is kept in memory only, so after a restart the respawn point or spawn is used. An offline owner's
+    chat line waits for their next join, also in memory.
+  - A named mob or one on a fence's lead has no owner Waycave can find, so it has no owner's place, and stays and is
+    logged. Another plugin's mob that nobody owns is cleared, as the owner's "anything unowned" says.
+  - New Citizens NPCs are still refused in flat worlds, since nothing in the answer asked for them to be allowed.
+- **Pet rescue tightened after the safety and QA reviews (K1126, the head's decisions, 2026-12-07).** These replace
+  the matching choices in the bullet above.
+  - A named mob is never deleted, hostile or not: it stays and is logged like any named mob.
+  - Only a tamed owner counts as an owner. A mob on a lead, trusting a player or liked by an allay stays and is logged.
+  - A pet goes only to a spot that passes the safety check at the moment of the move, each candidate place rechecked and
+    nudged to a safe spot within three blocks if needed. If none passes, it stays and is logged. The lead comes off only
+    after the pet has arrived.
+  - The owner is told only after the move succeeds, so the chat line never says something that didn't happen. A failed
+    move is retried quietly, three tries in all, then the pet stays and is logged. This replaces "with a clear chat line
+    to the owner first" from the owner's answer; the head made the call so a line can't promise a move that failed.
+  - Logs give the kind of mob, the world and what happened, with no player names, pet names or coordinates.
+  - A cleared mob drops what it held, wore or carried where it stood.
+- **Playing in a flat world (K1126, owner's answers in a dialog, 2026-12-07, relayed by the head).** Waygate margin:
+  stays 2 blocks. Game mode: "Always creative". Player-vs-player damage: "Off -- cant break bedrock at bottom though".
+  - How it was built (lead's choices, flagged to the head): everyone in a flat world is put in creative once Multiverse
+    has set the world's own mode, on the way in, at join and after a reload, and any change to another mode is
+    refused. `waycave.admin.keepmode`, the cave's existing node, keeps a player's own mode there too; nobody has it by
+    default. On the way out nothing is given back: Multiverse's mode for the next world applies, or where it sets none,
+    that world's own mode or the server's default. A player who goes from a flat world into the cave isn't given
+    creative back when they leave it.
+  - Player-vs-player damage is off by refusing every hit to a player from an entity in a flat world, and block
+    explosions. With no mobs there, every such hit comes from a player: a blow, an arrow, a trident, a thrown potion,
+    TNT or a crystal. Being set on fire by an entity and harmful effects from a splash potion, a cloud or a tipped arrow
+    are refused too. Fire or lava a player places isn't traced to them; creative mode keeps players safe from it.
+  - The bottom layer of a flat world can't be broken by anyone, admins included, with no permission to skip it: not by
+    hand, an explosion, a piston, fire or an entity. That layer is bedrock in Waycave's ground and in the classic flat
+    world, and creative players could otherwise break bedrock. Admins can still change it with `/setblock` or `/fill`.
+    This is the simplest rule that keeps anyone from digging through to the void.
