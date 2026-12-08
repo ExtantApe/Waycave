@@ -138,6 +138,7 @@ public final class WaycavePlugin extends JavaPlugin {
         flatWorlds = new FlatWorlds(this, () -> flatRules, new MobbitsLink());
         getServer().getPluginManager().registerEvents(flatWorlds, this);
         getServer().getPluginManager().registerEvents(flatWorlds.finds(), this);
+        getServer().getPluginManager().registerEvents(flatWorlds.play(), this);
         haven = new CaveHaven(this);
         getServer().getPluginManager().registerEvents(haven, this);
         getServer().getPluginManager().registerEvents(arrivalNotice, this);
@@ -766,12 +767,13 @@ public final class WaycavePlugin extends JavaPlugin {
         flatWorlds = new FlatWorlds(this, () -> flatRules, new MobbitsLink());
         getServer().getPluginManager().registerEvents(flatWorlds, this);
         getServer().getPluginManager().registerEvents(flatWorlds.finds(), this);
+        getServer().getPluginManager().registerEvents(flatWorlds.play(), this);
         getServer().getPluginManager().registerEvents(new MobGuard(this), this);
         haven = new CaveHaven(this);
         getServer().getPluginManager().registerEvents(haven, this);
         getLogger().log(Level.SEVERE, "config.yml has a problem, so Waycave is staying off. The cave (world \"" + safety.world()
             + "\") is still kept safe: nobody there is hurt or gets hungry, and no hostile mobs get in, Mobbits' included."
-            + " Flat worlds still get no mobs at all (" + flatRules.patterns() + ")."
+            + " Flat worlds still get no mobs at all, and stay creative with no player hurting another (" + flatRules.patterns() + ")."
             + " Fix the file and restart.", cause);
         // Once every plugin is up, so Multiverse has loaded the world. The guards work by world name either way.
         getServer().getScheduler().runTask(this, () -> {

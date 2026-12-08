@@ -8,6 +8,8 @@
 //   - a sidekick Mobbit never follows a player into a flat world, by a Waygate or a plain teleport, the player is told
 //     kindly, and the sidekick is back when they leave,
 //   - the ground is breakable and buildable, except round the Waygate, and a spawn egg is refused with a word,
+//   - everyone plays in creative there (waycave.admin.keepmode keeps a player's own mode), no player is hurt by another
+//     or by what another set off, and the bottom layer can't be broken by hand, an explosion or a piston,
 //   - Waycave's generator makes bedrock, dirt and grass and nothing else, and new ground gets no structures.
 // Needs WAYCAVE_TEST_BASE (made by test/prepare-small.mjs), ./gradlew build hookJar, and WAYCAVE_TEST_MOBBITS_JAR (a
 // Mobbits 0.14.0 or later jar). Spawns come from the test hook, which asks the server to spawn with a given reason; one
@@ -256,6 +258,81 @@ await s.ask('mvtp alice w:survival', 3000); await isIn('alice', 'survival')
 check('control: in a world that isn\'t flat the sidekick comes out', await until(async () => await count('@e[type=bee]', 'survival') === 1, 12000, 500))
 await s.ask('mobbits sidekick alice none', 400)
 
+// ---------- Playing ----------
+// Owner, 2026-12-07: flat worlds are "Always creative", and player-vs-player damage is "Off -- cant break bedrock at
+// bottom though". Console-driven, so it runs on every version.
+console.log('\n# Flat worlds are always creative, nobody is hurt by anyone, and the bedrock floor stays')
+const mode = async (who, m) => (await s.ask(`execute if entity @a[name=${who},gamemode=${m}]`, 400)).some(l => /Test passed/.test(l))
+const health = async who => +((await s.ask(`data get entity ${who} Health`, 600)).join(' ').match(/entity data: ([\d.]+)/)?.[1] ?? NaN)
+const keepMode = (who, on) => s.ask(`lp user ${who} permission ${on ? 'set' : 'unset'} waycave.admin.keepmode${on ? ' true' : ''}`, 1500)
+// Multiverse would put players in survival and let them fight here, so whatever stops that is Waycave
+for (const c of ['flatlands set gamemode survival', 'flatlands set pvp true', 'survival set pvp true']) await s.ask(`mv modify ${c}`, 800)
+check('control: in a survival world she plays in survival', await until(() => mode('alice', 'survival'), 6000))
+await s.ask('mvtp alice w:flatlands', 3000); await isIn('alice', 'flatlands')
+check('arriving in a flat world set to survival, she plays in creative', await until(() => mode('alice', 'creative'), 8000))
+await s.ask('gamemode survival alice', 800)
+check('/gamemode can\'t take her out of creative there', await mode('alice', 'creative'))
+check('and the log says why', s.log.some(l => /alice stays in creative mode: flat worlds are always creative/.test(l)))
+await s.ask('mvtp alice w:survival', 3000); await isIn('alice', 'survival')
+check('leaving for a survival world, she plays in survival again', await until(() => mode('alice', 'survival'), 8000))
+await s.ask('gamemode creative alice', 600)
+check('control: outside the flat worlds /gamemode works', await mode('alice', 'creative'))
+await s.ask('gamemode survival alice', 600)
+
+const bob = await joinBot('bob', { physics: false })
+await s.ask('lp user bob parent add family', 500)
+await keepMode('bob', true)
+const [px, pz] = [Math.floor(fx) + 30, Math.floor(fz) + 30]
+await s.ask(`execute in flatlands run forceload add ${px - 16} ${pz - 16} ${px + 56} ${pz + 56}`, 1500)
+await s.ask('mvtp bob w:flatlands', 3000); await isIn('bob', 'flatlands'); await sleep(1500)
+await s.ask('gamemode survival bob', 800)
+check('a player with waycave.admin.keepmode keeps survival there', await mode('bob', 'survival'))
+await s.ask('mvtp alice w:flatlands', 3000); await isIn('alice', 'flatlands')
+await tp('bob', 'flatlands', px + 0.5, fy, pz + 0.5); await tp('alice', 'flatlands', px + 2.5, fy, pz + 0.5); await sleep(1500)
+const hits = [['a blow from another player', 'damage bob 4 minecraft:player_attack by alice'], ['an arrow she shot', 'damage bob 4 minecraft:arrow by alice'],
+  ['a trident she threw', 'damage bob 4 minecraft:trident by alice'], ['a potion she threw', 'damage bob 4 minecraft:indirect_magic by alice'],
+  ['TNT', `execute in flatlands run summon tnt ${px + 0.5} ${fy} ${pz + 0.5} {fuse:0}`]]
+for (const [what, cmd] of hits) {
+  await s.ask(cmd, 1500)
+  const h = await health('bob')
+  check(`in a flat world ${what} doesn't hurt him, even in survival with PvP on in Multiverse`, h === 20, `health ${h}`)
+}
+await s.ask('mvtp bob w:survival', 3000); await isIn('bob', 'survival'); await sleep(1500)
+await s.ask('damage bob 4 minecraft:player_attack by alice', 800)
+const hurt = await health('bob')
+check('control: the same blow hurts him in a world that isn\'t flat', hurt < 20, `health ${hurt}`)
+await s.ask('effect give bob minecraft:instant_health 1 5', 400)
+await s.ask('mvtp bob w:flatlands', 3000); await isIn('bob', 'flatlands'); await sleep(1500)
+await s.ask('gamemode survival bob', 800)
+bob.end(); await sleep(2000)
+await keepMode('bob', false)
+const bob2 = await joinBot('bob', { physics: false })
+await isIn('bob', 'flatlands')
+check('joining inside a flat world, a player without keep-mode is put in creative', await until(() => mode('bob', 'creative'), 8000))
+bob2.end(); await sleep(1000)
+
+// The bottom layer: made dirt for these checks, so it's Waycave and not bedrock's own hardness that keeps it
+const MINY = -64
+check('control: flatlands has bedrock at the bottom', await isBlock('flatlands', px + 20, MINY, pz, 'bedrock'))
+const [ex, ez] = [px + 20, pz + 20]
+await s.ask(`execute in flatlands run setblock ${ex} ${MINY} ${ez} dirt`, 400)
+await s.ask(`execute in flatlands run setblock ${ex} ${MINY + 1} ${ez} air`, 400)
+await s.ask(`execute in flatlands run summon tnt ${ex + 0.5} ${MINY + 1} ${ez + 0.5} {fuse:0}`, 2500)
+check('control: an explosion breaks the ground just above the floor', await isBlock('flatlands', ex + 1, MINY + 1, ez, 'air'))
+check('but not the floor itself', await isBlock('flatlands', ex, MINY, ez, 'dirt'))
+const pistonTry = async (x, y, z) => {
+  await s.ask(`execute in flatlands run setblock ${x + 1} ${y} ${z} dirt`, 300)
+  await s.ask(`execute in flatlands run setblock ${x + 2} ${y} ${z} air`, 300)
+  await s.ask(`execute in flatlands run setblock ${x} ${y} ${z} piston[facing=east]`, 300)
+  await s.ask(`execute in flatlands run setblock ${x} ${y + 1} ${z} redstone_block`, 1500)
+  return isBlock('flatlands', x + 2, y, z, 'dirt')
+}
+check('control: a piston pushes the ground above the floor', await pistonTry(px + 20, MINY + 1, pz + 40))
+check('but can\'t push the floor', !(await pistonTry(px + 30, MINY, pz + 40)) && await isBlock('flatlands', px + 31, MINY, pz + 40, 'dirt'))
+for (const [x, z] of [[ex, ez], [px + 30, pz + 40], [px + 31, pz + 40], [px + 32, pz + 40]]) await s.ask(`execute in flatlands run setblock ${x} ${MINY} ${z} bedrock`, 300)
+await s.ask('execute in flatlands run forceload remove all', 400)
+await s.ask('mv modify flatlands set gamemode creative', 800)
+
 // ---------- Building ----------
 console.log('\n# The ground is the players\' to build on, apart from round the Waygate')
 if (NOBLOCKS) console.log('  skipped on this version: bots can\'t break, place or use items on blocks')
@@ -274,6 +351,14 @@ else {
   check('the ground right in front of the Waygate can\'t be broken', !(await isBlock('flatlands', gx, gy, gz, 'air')))
   await tryDig(ox, gy, oz)
   check('ground away from the Waygate can be broken', await isBlock('flatlands', ox, gy, oz, 'air'))
+  const digFloor = async (world, x, z, top) => {
+    await s.ask(`execute in ${world} run fill ${x} ${MINY + 1} ${z} ${x} ${top} ${z} air`, 500)
+    await tp('alice', world, x + 0.5, MINY + 1, z + 0.5); await sleep(2500)
+    try { await Promise.race([alice.dig(alice.blockAt(new Vec3(x, MINY, z)), true), sleep(5000)]) } catch { /* refused */ }
+    await sleep(800)
+    return isBlock(world, x, MINY, z, 'bedrock')
+  }
+  check('in creative, she can\'t break the bedrock floor of a flat world', await mode('alice', 'creative') && await digFloor('flatlands', ox + 9, oz, gy))
   await s.ask('give alice dirt 8', 400); await sleep(500)
   const tryPlace = async (x, y, z) => {
     const [dx, dz] = dir[g.facing]
@@ -307,6 +392,9 @@ else {
   const how = await useEgg('survival', Math.floor(cx) + 20, Math.floor(cy) - 1, Math.floor(cz) + 20) // away from that world's Waygate, which is protected
   check('control: the same egg works in a world that isn\'t flat', await count('@e[type=pig]', 'survival') === 1, how + '; ' + s.log.slice(-6).join(' / '))
   await s.ask(`execute in survival run kill @e[type=pig,distance=0..]`, 400)
+  const [sx, sz] = [Math.floor(cx) + 30, Math.floor(cz) + 30]
+  if (!(await isBlock('survival', sx, MINY, sz, 'bedrock'))) console.log('  skipped: the made-up survival world has no bedrock floor to compare with')
+  else check('control: in creative in a world that isn\'t flat, the same bedrock breaks', !(await digFloor('survival', sx, sz, Math.floor(cy) - 1)))
 }
 
 // ---------- Ground and structures ----------

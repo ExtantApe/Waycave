@@ -28,6 +28,9 @@ What Waycave (called Waystation before 0.8.0) promises, and the tests that prove
 | A spawn egg makes nothing and says why; it works in a world that isn't flat | bot: `flatworlds.mjs` |
 | Waycave's generator makes bedrock, two dirt and grass, air above, and nothing else | `FlatWorldsTest` (2 tests); bot: `flatworlds.mjs` with `mv create ... --generator Waycave` |
 | No structure generates in new ground of a flat world; the same seed outside does get a village | bot: `flatworlds.mjs` (village counted from a spectator bot) |
+| Always creative in a flat world: on arrival, on joining, a change out refused, keepmode holders keep theirs, and the next world's own mode applies on leaving | `FlatPlayTest` (modes, refusals, leaving); bot: `flatworlds.mjs` Playing section, with a control outside |
+| No player hurts another in a flat world: blow, arrow, trident, thrown potion, TNT, even with PvP on in Multiverse; a control blow hurts outside | `FlatPlayTest` (hits, effects); bot: 5 hits at health 20 plus the control. Set on fire by an entity, splash, cloud and tipped arrow effects: unit only, as bots can't trigger them |
+| The bedrock floor stays: no break in creative, no explosion, no piston; the same bedrock breaks outside | `FlatPlayTest` (floor, generator's bedrock at the bottom); bot: break, TNT, piston, each with a control. Burning and mob changes: no bot test |
 
 - Fixed while testing: `Server.count` in `test/harness.mjs` read only a lower-case `count:`, and 26.1.2 says `Count:`, so it
   always gave 0 there. Checks expecting none passed without looking. The `quickfix` cave-spawner check was one of them;
@@ -36,6 +39,9 @@ What Waycave (called Waystation before 0.8.0) promises, and the tests that prove
 - Bot runs of this version, all on 2026-12-07 on small made-up servers, with the Waycave jar built from a14c901 (21:31)
   and the real `Mobbits-0.14.0.jar` (15:55, a3f5f6a's sources): `flatworlds` 88/88 on Paper 26.1.2 and on 26.2, 81/81
   on 26.3 (bots through ViaBackwards on 26.2 and 26.3, not walking; block checks skipped on 26.3).
+- Playing rules (creative, no PvP, bedrock floor), jar built 23:09 from these sources on 7ae9877: 327 unit tests,
+  `flatworlds` 109/109 on 26.1.2 and on 26.2 (not walking) on 2026-12-07. 26.3 not run yet. The cave's handling of
+  creative from a flat world has no bot test, because Multiverse's enforced mode hides it there.
 - Gaps skipped (and why): a real client, which bots can't show; Citizens itself, whose mark the hook imitates; the block
   checks on 26.3, where bots can't use blocks; a world taken off the list, which only leaves the gamerules off and is logged; a cleared mob's drops, as no bot case
   gives a cleared mob an item yet; a failed move and its retries, as no test forces a failed teleport; an offline owner joining to read

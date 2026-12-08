@@ -165,8 +165,17 @@ In a flat world:
   are just for building, so they can't come here." Mobbits stays optional; without it, the spawn rules above still keep
   its mobs out.
 - **A spawn egg does nothing**, and says "Mobs can't come to flat worlds. They're just for building."
+- **Always creative.** Everyone plays in creative there, set just after Multiverse sets the world's own mode, on the way
+  in and at join. `/gamemode` and other plugins can't change it. `waycave.admin.keepmode` (nobody has it by default)
+  keeps a player's own mode. On the way out, the next world's own mode applies; Waycave gives nothing back.
+- **Nobody can hurt anyone.** A player takes no damage from another player, or from anything a player shot, threw or
+  set off: arrows, tridents, potions, TNT and crystals included. With no mobs there, Waycave does this by refusing every
+  hit from an entity and every block explosion, plus being set on fire by an entity and harmful splash, cloud and arrow
+  effects. Fire or lava a player places isn't traced back to them; creative mode keeps players safe from it.
 - **The ground is the players'.** Anyone who may build there can break and place blocks. Only the area round the Waygate
-  is protected, the same as in every other world.
+  is protected: its frame and two blocks round it, the same as in every other world.
+- **The bedrock floor stays.** Nobody can break the world's bottom layer, admins included: not by hand in creative, an
+  explosion, a piston, fire or an entity. `/setblock` and `/fill` still work for an admin.
 - **New ground has no structures.** A world made with Waycave's generator is bedrock, two layers of dirt and a grass
   top at y -61, with no villages, trees or caves: `mv create <name> normal --generator Waycave`. An existing world keeps
   the ground it has, and gets no structures in chunks generated from now on.
@@ -530,7 +539,7 @@ Bots on throwaway servers, 127.0.0.1 only. Run `./gradlew shadowJar hookJar` and
 | `quickfix` | upgrading from 0.9.1 (wording, backups, no rebuild), arrival titles, `clearview` dry run, apply and undo with the server's own light, a new cave, and the mob guard, on the small made-up server | `WAYCAVE_TEST_OLD_JAR` (0.9.1), `WAYCAVE_TEST_OLD_CONFIG` (its `config.yml`), a Vault jar in `WAYCAVE_TEST_JARS/plugins` |
 | `harmfree` | the harm-free cave: start-up settings, no damage or hunger, the void, game modes in and out, adventure and full food in the cave with `/gamemode` refused, `waycave.admin.keepmode`, own mode and stats given back on the way out (Multiverse's enforced mode winning), after a quit, a stop and a crash, an unreadable `cave-stays.yml`, hostile mobs from commands and plugins kept out, Mobbits and NPCs let in, `harm-free: false`, and a broken `config.yml` still keeping the cave safe, each with a control outside the cave | `./gradlew hookJar` |
 | `handover` | `hand-over`, `LandingService`, and a death that respawns at the landing spot, on a small made-up server | see below |
-| `flatworlds` | flat worlds: the spawning gamerules, every spawn route and arrival refused with a control outside, mobs already there cleared and pets sent out or left, a corrupt config.yml, Mobbits sent home with the kind word, digging and building away from the Waygate, spawn eggs, Waycave's generator, and no village from the same seed | `WAYCAVE_TEST_MOBBITS_JAR` (0.14.0 or newer), `./gradlew hookJar`; on 26.3 also `WAYCAVE_TEST_NOBLOCKS=1` |
+| `flatworlds` | flat worlds: the spawning gamerules, every spawn route and arrival refused with a control outside, mobs already there cleared and pets sent out or left, a corrupt config.yml, Mobbits sent home with the kind word, creative only, no player hurt by another, the bedrock floor, digging and building away from the Waygate, spawn eggs, Waycave's generator, and no village from the same seed | `WAYCAVE_TEST_MOBBITS_JAR` (0.14.0 or newer), `./gradlew hookJar`; on 26.3 also `WAYCAVE_TEST_NOBLOCKS=1` |
 
 All but `return`, `handover` and `surface` need `WAYCAVE_TEST_BASE`, a folder holding a copy made by `test/prepare-copy.sh` from a 26.x server that
 isn't running. `WAYCAVE_TEST_JAVA` is the Java 25 to run it with, if `java` isn't. The bots are 26.1 clients;

@@ -230,3 +230,19 @@ Dates are when the decision was made. Those marked "by" were made while the firs
     to the owner first" from the owner's answer; the head made the call so a line can't promise a move that failed.
   - Logs give the kind of mob, the world and what happened, with no player names, pet names or coordinates.
   - A cleared mob drops what it held, wore or carried where it stood.
+- **Playing in a flat world (K1126, owner's answers in a dialog, 2026-12-07, relayed by the head).** Waygate margin:
+  stays 2 blocks. Game mode: "Always creative". Player-vs-player damage: "Off -- cant break bedrock at bottom though".
+  - How it was built (lead's choices, flagged to the head): everyone in a flat world is put in creative once Multiverse
+    has set the world's own mode, on the way in, at join and after a reload, and any change to another mode is
+    refused. `waycave.admin.keepmode`, the cave's existing node, keeps a player's own mode there too; nobody has it by
+    default. On the way out nothing is given back: Multiverse's mode for the next world applies, or where it sets none,
+    that world's own mode or the server's default. A player who goes from a flat world into the cave isn't given
+    creative back when they leave it.
+  - Player-vs-player damage is off by refusing every hit to a player from an entity in a flat world, and block
+    explosions. With no mobs there, every such hit comes from a player: a blow, an arrow, a trident, a thrown potion,
+    TNT or a crystal. Being set on fire by an entity and harmful effects from a splash potion, a cloud or a tipped arrow
+    are refused too. Fire or lava a player places isn't traced to them; creative mode keeps players safe from it.
+  - The bottom layer of a flat world can't be broken by anyone, admins included, with no permission to skip it: not by
+    hand, an explosion, a piston, fire or an entity. That layer is bedrock in Waycave's ground and in the classic flat
+    world, and creative players could otherwise break bedrock. Admins can still change it with `/setblock` or `/fill`.
+    This is the simplest rule that keeps anyone from digging through to the void.

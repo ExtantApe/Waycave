@@ -25,6 +25,21 @@
   can't use blocks there. Not tested: a cleared mob's drops; a failed move and its retries (no test forces a failed
   teleport); an offline owner joining to read the queued line; a respawn point as the landing; a real server copy, a
   real game client, Citizens itself (the hook stands in for an NPC plugin), and worlds converted from an existing save.
+- **Flat worlds are always creative, nobody hurts anyone there, and the bedrock floor stays (K1126, owner's
+  answers 2026-12-07).** Players arriving or joining in a flat world are put in creative a tick after Multiverse's own
+  game mode is applied, and a change out of creative there is refused with a log line. Anyone with
+  `waycave.admin.keepmode` keeps their own mode. On leaving, the next world's own mode applies, and the cave no longer
+  gives back the creative mode a player brought from a flat world. Damage from one player to another is cancelled in
+  flat worlds, whatever Multiverse's PvP setting: blows, arrows, tridents, thrown potions, TNT, being set on fire, and
+  harmful effects from splash potions, clouds and tipped arrows. The bottom layer can't be broken by anyone, admins
+  included (`/setblock` and `/fill` still work), and explosions, pistons, fire and mobs leave it alone. Tested: unit
+  tests (`./gradlew clean build --no-watch-fs`, 327 passing, 1 opt-in probe skipped). Using the jar built at 23:09 on
+  2026-12-07 from these sources on 7ae9877, the `flatworlds` bot suite passed 109 of 109 on small made-up Paper 26.1.2
+  and 26.2 servers (26.2 without walking). **Not run yet: 26.3.** Not tested: fire or lava placed by a player
+  (creative covers it); harmful splash, cloud and arrow effects, and being set on fire by an entity, which bots can't
+  trigger (unit tests cover the effect rule); an end crystal (TNT stands in for it); burning and mob changes to the
+  floor; the cave's handling of creative from a flat world (Multiverse's enforced mode hides it in the bot setup); a
+  real client.
 - **Bot harness counts on 26.1.2 (tests only).** `Server.count` read `count: N` case-sensitively, and 26.1.2 answers
   `Count: N`, so it always returned 0 there and a check expecting zero passed without looking. Fixed. `quickfix`'s
   "a real spawner in the cave makes nothing", which relied on it, was rerun on 26.1.2 and passes with the count read

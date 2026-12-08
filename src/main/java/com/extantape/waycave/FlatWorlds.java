@@ -45,6 +45,7 @@ import org.bukkit.inventory.ItemStack;
  *   <li>Mobbits never come out there and never follow anyone in: through Mobbits' API they're kept off in the world, and
  *       sent home, with a kind word, as their player arrives.</li>
  *   <li>No structure generates in new ground. Ground already generated keeps what it has.</li>
+ *   <li>Everyone plays in creative, no player can hurt another, and the bedrock floor can't be broken: {@link FlatPlay}.</li>
  * </ul>
  *
  * The ground itself is the players' to break and build on. Only the area around the Waygate is protected, by
@@ -65,16 +66,21 @@ final class FlatWorlds implements Listener {
     /** When each player last got each line, so one line never hides a different one. */
     private final Map<UUID, Map<String, Long>> lastMessage = new HashMap<>();
     private final FlatFinds finds;
+    private final FlatPlay play;
 
     FlatWorlds(WaycavePlugin plugin, Supplier<FlatRules> rules, MobbitsLink mobbits) {
         this.plugin = plugin;
         this.rules = rules;
         this.mobbits = mobbits;
         this.finds = new FlatFinds(plugin, this::flat);
+        this.play = new FlatPlay(plugin, this::flat);
     }
 
     /** The part that deals with mobs already there, pets included. A listener of its own. */
     FlatFinds finds() { return finds; }
+
+    /** Creative only, no player hurting another, and a floor nobody breaks. A listener of its own. */
+    FlatPlay play() { return play; }
 
     private boolean flat(World world) {
         FlatRules r = rules.get();
@@ -111,6 +117,7 @@ final class FlatWorlds implements Listener {
         clear(world.getName(), world.getEntities());
         MobbitsLink.Api api = mobbits.api();
         if (api != null) api.keepOff(world.getName());
+        play.apply(world);
     }
 
     private void clear(String world, List<Entity> entities) {
