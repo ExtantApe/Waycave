@@ -195,11 +195,14 @@
   experience and effects, so nothing crossed between groups, before or after a restart, and that Multiverse doesn't
   import the preview worlds by itself. New unit tests `PreviewFlagsTest` and `PreviewIsolationTest`. The owner's
   preview launcher must write the marker file before this reaches the branch it builds, or its autostart is ignored.
-  Tested: 186 unit tests, 184 passing (the two known art tests fail); `test/preview-multiverse.mjs` 26/26 on 26.1.2;
-  `test/preview.mjs` with the looks file 136/137 on 26.2, where the miss was a fault in the first gamemode restore
-  (a mode set during the visit was undone on leaving), fixed after that run so the latest mode is kept. Not tested:
-  that fix on a server, either suite on 26.3, and the Multiverse suite on 26.2 (stopped at the Mac's 31 GB free-disk
-  floor).
+  Tested, after rebasing on main with the flat-worlds work (2026-12-08): unit tests (`./gradlew clean build`, 339
+  run, none failing, 1 opt-in probe skipped); `test/preview-multiverse.mjs` 26/26 on small made-up Paper 26.3 and
+  26.1.2 servers; `test/preview.mjs` without the looks file 56/56 on 26.3 (walking into the gate skipped, since bots
+  can't move there) and 57/57 on 26.1.2. With the marker and loopback check taken out on purpose, 4 of the 7
+  `PreviewFlagsTest` tests and the 3 no-marker checks in `test/preview-multiverse.mjs` failed on 26.3, so both catch
+  its loss. Not tested: either suite on 26.2; a server-ip that isn't loopback on a server (unit tests only); a
+  destination world whose own gamemode is adventure, or one where Multiverse doesn't enforce gamemodes; a real
+  game client.
 - **Two round 8 looks ship with the preview, Warpglow and Palebloom** (named Wartwood A and Amberhive B while they were concepts; Wartwood B and Amberhive A were dropped on the owner's choice, 2026-12-01) from a `palettes.yml` in the
   plugin's folder, with their `sig:`, `garden:` and `gates:` settings, through the new `PaletteStyle`. The looks are
   in `src/test/resources/palettes-v8-plugin.yml`, which the owner's preview launcher copies in. Their colors and light
