@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -95,6 +96,9 @@ public final class CavePreview implements Listener, BasicCommand {
 
     final JavaPlugin plugin;
     final Logger log;
+    private final PreviewFlags flags;
+    private final Function<World, GameMode> worldMode;
+    private boolean loggedRefusal;
     final NamespacedKey tag;
     Map<String, Palette> palettes = Map.of();
     /** The whole palettes.yml as last read, for each palette's garden:, sig: and gates: style (round 8). */
@@ -118,26 +122,35 @@ public final class CavePreview implements Listener, BasicCommand {
     final List<double[]> drips = new ArrayList<>(), glows = new ArrayList<>(), water = new ArrayList<>();
     int breathTick;
 
-    private CavePreview(JavaPlugin plugin) {
+    private CavePreview(JavaPlugin plugin, PreviewFlags flags, Function<World, GameMode> worldMode) {
         this.plugin = plugin;
         this.log = plugin.getLogger();
+        this.flags = flags;
+        this.worldMode = worldMode;
         this.tag = new NamespacedKey(plugin, "cave_preview");
         this.modeKey = new NamespacedKey(plugin, "cave_preview_mode");
     }
 
     /** Called from onEnable. Does nothing to any world unless the preview is asked for, by command or at start. */
-    public static CavePreview start(JavaPlugin plugin) {
-        CavePreview p = new CavePreview(plugin);
-        plugin.getServer().getPluginManager().registerEvents(p, plugin);
-        // The test flags count only on a throwaway server; see PreviewFlags.
+    public static CavePreview start(JavaPlugin plugin, Function<World, GameMode> worldMode) {
         PreviewFlags flags = PreviewFlags.read(Bukkit.getIp(), plugin.getDataFolder().getAbsoluteFile().getParentFile().getParentFile());
-        if (flags.refused != null) p.log.warning(flags.refused);
+        CavePreview p = new CavePreview(plugin, flags, worldMode);
+        plugin.getServer().getPluginManager().registerEvents(p, plugin);
         p.admins.addAll(flags.admins);
         p.autostart = flags.autostarts();
-        String auto = flags.autostart;
         File saved = new File(plugin.getDataFolder(), "preview.yml");
-        if (auto != null || saved.isFile()) Bukkit.getScheduler().runTask(plugin, () -> p.resume(auto, saved));
+        boolean savedFile = saved.isFile();
+        if (flags.shouldResume(savedFile)) Bukkit.getScheduler().runTask(plugin, () -> p.resume(flags.autostart, saved));
+        else if (savedFile || flags.refused != null) p.logRefusal(savedFile);
         return p;
+    }
+
+    private void logRefusal(boolean savedFile) {
+        if (loggedRefusal) return;
+        loggedRefusal = true;
+        if (flags.refused != null) log.warning(flags.refused + (savedFile ? " The saved preview stays closed too." : ""));
+        else if (savedFile) log.warning("Cave preview: leaving the saved preview closed because " + flags.deniedReason + ".");
+        else log.warning("Cave preview: disabled because " + flags.deniedReason + ".");
     }
 
     public void stop() {
@@ -608,6 +621,10 @@ public final class CavePreview implements Listener, BasicCommand {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent e) {
+        if (!flags.allowed() && preview(e.getTo().getWorld()) && !preview(e.getFrom().getWorld())) {
+            e.setCancelled(true);
+            return;
+        }
         // Closed while its blocks are being placed, whatever command or plugin is doing the teleporting.
         if (building && !ready) {
             if (preview(e.getTo().getWorld()) && !preview(e.getFrom().getWorld())) {
@@ -677,24 +694,37 @@ public final class CavePreview implements Listener, BasicCommand {
     /**
      * The preview worlds aren't Multiverse's, so nothing there sets a gamemode, and a visitor would keep whatever their
      * last world gave them, creative included. Anyone without the preview permission is put in adventure mode for the
-     * visit, and gets their own mode back when they leave (the latest one set for them, unless something else changed it on the way out). Preview admins
-     * keep theirs, so they can fly about the cave.
+     * visit. On leaving, the destination's mode guides the restore. Preview admins keep their mode in the preview.
      */
     void fitMode(Player p) {
-        boolean in = preview(p.getWorld());
+        World destination = p.getWorld();
+        boolean in = preview(destination);
         var data = p.getPersistentDataContainer();
         GameMode saved = modeNamed(data.get(modeKey, org.bukkit.persistence.PersistentDataType.STRING));
-        GameMode to = fit(in, visits(p), p.getGameMode(), saved);
+        GameMode destinationMode = !in && saved != null ? worldMode.apply(destination) : null;
+        GameMode to = fit(in, visits(p), p.getGameMode(), saved, destinationMode);
         // Keeps the latest mode they were given on purpose, so a /gamemode during the visit is what they leave with.
         if (in && to != null) data.set(modeKey, org.bukkit.persistence.PersistentDataType.STRING, p.getGameMode().name());
         if (!in) data.remove(modeKey);
-        if (to != null) p.setGameMode(to);
+        if (to == null) return;
+        if (p.getGameMode() != to) p.setGameMode(to);
+        if (!in) Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            // A world manager can set the mode after the world-change event.
+            if (!p.isOnline() || p.getWorld() != destination || p.getGameMode() != to) return;
+            GameMode checked = gamemodeOnLeave(saved, worldMode.apply(destination));
+            if (checked != to) p.setGameMode(checked);
+        }, 1L);
     }
 
     /** The gamemode someone should be put in now, or null to leave theirs as it is. */
-    static GameMode fit(boolean inPreview, boolean admin, GameMode now, GameMode saved) {
+    static GameMode fit(boolean inPreview, boolean admin, GameMode now, GameMode saved, GameMode destinationMode) {
         if (inPreview) return admin || now == GameMode.ADVENTURE ? null : GameMode.ADVENTURE;
-        return saved != null && now == GameMode.ADVENTURE ? saved : null;
+        return saved != null && now == GameMode.ADVENTURE ? gamemodeOnLeave(saved, destinationMode) : null;
+    }
+
+    static GameMode gamemodeOnLeave(GameMode saved, GameMode destinationMode) {
+        if (destinationMode != null) return destinationMode;
+        return saved == GameMode.CREATIVE ? GameMode.ADVENTURE : saved;
     }
 
     static GameMode modeNamed(String name) {
@@ -835,6 +865,11 @@ public final class CavePreview implements Listener, BasicCommand {
     public void execute(CommandSourceStack source, String[] args) {
         CommandSender s = source.getSender();
         if (!(s instanceof org.bukkit.command.ConsoleCommandSender) && !s.hasPermission(ADMIN)) { s.sendMessage("You can't use the cave preview."); return; }
+        if (!flags.allowed()) {
+            logRefusal(false);
+            s.sendMessage("To enable the cave preview, create the " + PreviewFlags.MARKER + " file in the server folder, set server-ip to a loopback address such as 127.0.0.1, and restart the server.");
+            return;
+        }
         String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "build" -> {

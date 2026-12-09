@@ -10,7 +10,7 @@ import java.util.Set;
  * the preview at start, move its admins in and give named accounts its permissions. They are for throwaway servers
  * only, so they count only when two things are both true: the server listens on a loopback address, and its folder
  * holds the marker file {@value #MARKER}, which the test suites and the preview launcher write and no live server has.
- * A flag copied onto a live start line by mistake is ignored, and the log says why.
+ * The same check gates reopening a saved preview and the preview command.
  */
 final class PreviewFlags {
     static final String MARKER = "waycave-throwaway-server";
@@ -22,9 +22,12 @@ final class PreviewFlags {
     final Set<String> admins;
     /** Why the flags were ignored, or null when they weren't (or none were set). */
     final String refused;
+    /** Why preview use is disabled, even if no flags were set. */
+    final String deniedReason;
 
-    private PreviewFlags(String autostart, Set<String> admins, String refused) {
+    private PreviewFlags(String autostart, Set<String> admins, String refused, String deniedReason) {
         this.autostart = autostart; this.admins = Set.copyOf(admins); this.refused = refused;
+        this.deniedReason = deniedReason;
     }
 
     static PreviewFlags read(String serverIp, File serverFolder) {
@@ -34,12 +37,13 @@ final class PreviewFlags {
     static PreviewFlags of(String autostart, String adminNames, String serverIp, boolean marker) {
         Set<String> names = new LinkedHashSet<>();
         if (adminNames != null) for (String n : adminNames.split(",")) if (n.trim().matches("[A-Za-z0-9_]{3,16}")) names.add(n.trim().toLowerCase(Locale.ROOT));
-        if (autostart == null && names.isEmpty()) return new PreviewFlags(null, Set.of(), null);
         String why = !loopback(serverIp) ? "the server doesn't listen on 127.0.0.1 only (server-ip is " + (serverIp == null || serverIp.isBlank() ? "empty, so every address" : serverIp) + ")"
                 : !marker ? "the server folder has no " + MARKER + " file"
                 : null;
-        if (why != null) return new PreviewFlags(null, Set.of(), "Cave preview: ignoring the test flags " + AUTOSTART + " and " + ADMINS + ", because " + why + ". They are for throwaway test servers only.");
-        return new PreviewFlags(autostart, names, null);
+        if (why == null) return new PreviewFlags(autostart, names, null, null);
+        String refused = autostart == null && names.isEmpty() ? null
+                : "Cave preview: ignoring the test flags " + AUTOSTART + " and " + ADMINS + ", because " + why + ". They are for throwaway test servers only.";
+        return new PreviewFlags(null, Set.of(), refused, why);
     }
 
     /** True for a loopback address only. An empty server-ip means every address, so it isn't. */
@@ -50,4 +54,8 @@ final class PreviewFlags {
     }
 
     boolean autostarts() { return autostart != null; }
+
+    boolean allowed() { return deniedReason == null; }
+
+    boolean shouldResume(boolean savedFile) { return allowed() && (autostarts() || savedFile); }
 }

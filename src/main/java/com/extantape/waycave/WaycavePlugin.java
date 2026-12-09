@@ -168,7 +168,7 @@ public final class WaycavePlugin extends JavaPlugin {
 
         registerCommand("gate", "Create, move, link, list, remove and test gates, and change the cave's look.", List.of("waycave"), new AdminCommand(this));
         // The cave preview stands apart from the real cave: its own worlds and command, and it does nothing until asked.
-        preview = com.extantape.waycave.preview.CavePreview.start(this);
+        preview = com.extantape.waycave.preview.CavePreview.start(this, world -> worlds.worldMode(world));
         registerCommand("cavepreview", "Builds and walks a throwaway preview of the new cave, in worlds of its own.", preview);
         registerCommand("waygate", "Shows the coordinates of the closest gate you can use.", List.of("nearestgate", "findgate"), playerCommand("waycave.find",
             "Only players can ask for the nearest gate.", (player, args) -> nearest(player)));

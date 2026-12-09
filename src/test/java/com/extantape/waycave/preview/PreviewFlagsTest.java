@@ -12,12 +12,47 @@ import java.nio.file.Path;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The preview's test flags (autostart and admins) can't turn on by accident on a live server: they need a loopback
  * server-ip and the throwaway marker file, and anything less ignores both flags and says why.
  */
 class PreviewFlagsTest {
+    @ParameterizedTest
+    @CsvSource({
+        "127.0.0.1, true, true",
+        "127.0.0.1, false, false",
+        "192.168.1.20, true, false",
+        "192.168.1.20, false, false",
+        "'', true, false",
+        "'', false, false",
+        "0.0.0.0, true, false",
+        "0.0.0.0, false, false"
+    })
+    void everyPreviewEntryPointNeedsTheSameGuard(String ip, boolean marker, boolean allowed) {
+        PreviewFlags flags = PreviewFlags.of("true", "TestAdmin", ip, marker);
+        assertEquals(allowed, flags.shouldResume(false), "autostart alone");
+        assertEquals(allowed, flags.admins.contains("testadmin"));
+
+        PreviewFlags noFlags = PreviewFlags.of(null, null, ip, marker);
+        assertEquals(allowed, noFlags.shouldResume(true), "saved file alone");
+        assertFalse(noFlags.shouldResume(false), "nothing to resume");
+        assertEquals(allowed, noFlags.allowed(), "command alone");
+        assertEquals(!allowed, noFlags.deniedReason != null, "reason for the log");
+    }
+
+    @Test
+    void aMarkerDirectoryCannotAllowAnyPreviewEntryPoint(@TempDir Path dir) throws Exception {
+        Files.createDirectory(dir.resolve(PreviewFlags.MARKER));
+        PreviewFlags flags = PreviewFlags.read("127.0.0.1", dir.toFile());
+        assertFalse(flags.shouldResume(false));
+        assertFalse(flags.shouldResume(true));
+        assertFalse(flags.allowed());
+        assertTrue(flags.deniedReason.contains(PreviewFlags.MARKER));
+    }
+
     @Test
     void throwawayServerKeepsBothFlags() {
         PreviewFlags f = PreviewFlags.of("20261129:wartwood_a", "TestAdmin,Other_1", "127.0.0.1", true);

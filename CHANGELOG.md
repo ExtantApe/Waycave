@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Cave previews require the throwaway server marker and a loopback address.** This applies to saved previews,
+  `/cavepreview` and the test flags. When the guard refuses a saved preview, it leaves the file alone and logs the
+  reason once. On leaving the preview, the destination world's mode takes priority. If the mode is unknown, a saved
+  creative mode becomes adventure. Waycave checks again one tick later and keeps any mode the world manager has
+  already applied. The direct JUnit run with Java 25 had 362 passes, including all 29 new cases, one skipped, and
+  five status ping tests that failed because the sandbox blocked loopback sockets. The sandbox also blocked Gradle
+  cache locking. No Minecraft server or bot suite was run.
+
 - **Flat worlds are for building, with no mobs (K1126).** Any world whose name matches `flat-worlds.worlds` (default
   `["*flatlands"]`) gets no mob spawns of any kind, from the world, spawners, eggs, breeding, `/summon` or other
   plugins, and no mob comes in from another world. Its spawning gamerules are turned off. A setting that isn't a list
