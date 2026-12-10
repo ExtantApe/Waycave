@@ -2,11 +2,11 @@
 
 ## Unreleased
 
+- Cave preview exits respect Multiverse gamemode enforcement and bypass permissions, restore saved creative or spectator as adventure when no mode is enforced, and no longer recheck a tick later (K1175).
+
 - **Cave previews require the throwaway server marker and a loopback address.** This applies to saved previews,
   `/cavepreview` and the test flags. When the guard refuses a saved preview, it leaves the file alone and logs the
-  reason once. On leaving the preview, the destination world's mode takes priority. If the mode is unknown, a saved
-  creative mode becomes adventure. Waycave checks again one tick later and keeps any mode the world manager has
-  already applied. The direct JUnit run with Java 25 had 362 passes, including all 29 new cases, one skipped, and
+  reason once. The direct JUnit run with Java 25 had 362 passes, including all 29 new cases, one skipped, and
   five status ping tests that failed because the sandbox blocked loopback sockets. The sandbox also blocked Gradle
   cache locking. No Minecraft server or bot suite was run.
 

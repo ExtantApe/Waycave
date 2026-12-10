@@ -38,7 +38,7 @@ class PreviewIsolationTest {
         "SPECTATOR, CREATIVE, CREATIVE",
         "SPECTATOR, ADVENTURE, ADVENTURE",
         "SPECTATOR, SPECTATOR, SPECTATOR",
-        "SPECTATOR, unknown, SPECTATOR"
+        "SPECTATOR, unknown, ADVENTURE"
     })
     void leavingUsesTheDestinationModeOrASafeFallback(GameMode saved, GameMode destination, GameMode expected) {
         assertEquals(expected, CavePreview.gamemodeOnLeave(saved, destination));
