@@ -8,12 +8,39 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.bukkit.GameMode;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
 /** The preview cave's promises, over several seeds and every shipped palette. */
 class CavePreviewTest {
     static final long[] SEEDS = {1, 2, 3, 42, 777, -9001};
+
+    @Test
+    void leavingWithEnforcementOffFallsBackFromSavedCreativeToAdventure() {
+        // Multiverse reports no enforced mode even when the world is configured for creative.
+        assertEquals(GameMode.ADVENTURE,
+                CavePreview.fit(false, false, GameMode.ADVENTURE, GameMode.CREATIVE, null));
+    }
+
+    @Test
+    void leavingWithBypassRestoresTheSavedMode() {
+        // Multiverse reports no enforced mode for a player with bypass.
+        assertEquals(GameMode.SURVIVAL,
+                CavePreview.fit(false, false, GameMode.ADVENTURE, GameMode.SURVIVAL, null));
+    }
+
+    @Test
+    void leavingWithoutAnEnforcedModeFallsBackFromSavedSpectatorToAdventure() {
+        assertEquals(GameMode.ADVENTURE,
+                CavePreview.fit(false, false, GameMode.ADVENTURE, GameMode.SPECTATOR, null));
+    }
+
+    @Test
+    void leavingWithoutAnEnforcedModeRestoresSavedSurvival() {
+        assertEquals(GameMode.SURVIVAL,
+                CavePreview.gamemodeOnLeave(GameMode.SURVIVAL, null));
+    }
 
     @SuppressWarnings("unchecked")
     static Map<String, Palette> palettes(List<String> problems) {

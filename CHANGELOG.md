@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Cave preview exits respect Multiverse gamemode enforcement and bypass permissions, restore saved creative or spectator as adventure when no mode is enforced, and no longer recheck a tick later (K1175).
+
+- **Cave previews require the throwaway server marker and a loopback address.** This applies to saved previews,
+  `/cavepreview` and the test flags. When the guard refuses a saved preview, it leaves the file alone and logs the
+  reason once. The direct JUnit run with Java 25 had 362 passes, including all 29 new cases, one skipped, and
+  five status ping tests that failed because the sandbox blocked loopback sockets. The sandbox also blocked Gradle
+  cache locking. No Minecraft server or bot suite was run.
+
 - **Flat worlds are for building, with no mobs (K1126).** Any world whose name matches `flat-worlds.worlds` (default
   `["*flatlands"]`) gets no mob spawns of any kind, from the world, spawners, eggs, breeding, `/summon` or other
   plugins, and no mob comes in from another world. Its spawning gamerules are turned off. A setting that isn't a list
@@ -182,6 +190,27 @@
   seeds against the test's floor of 150 (their `hang-cover` is 0.18 and 0.14, against 0.55 and 0.5), and Warpglow's
   seed 42 lengths are too even (sd/mean 0.28 against 0.4). The ragged cut doesn't change either look. Both are
   settled in the entry above.
+- **The preview stays apart from a live server's worlds.** Its test flags (`waycave.preview.autostart` and
+  `waycave.preview.admins`) now count only when `server-ip` is a loopback address and the server folder holds a
+  `waycave-throwaway-server` file, which the test suites write and a live server never has; otherwise both are ignored
+  and the log says why. Loopback alone wasn't enough, since a server reached through a tunnel listens on 127.0.0.1
+  too. Anyone without the preview permission is put in adventure mode in the preview worlds and gets their own mode
+  back on leaving (the worlds aren't Multiverse's, so nothing else sets one, and a visitor from a creative group stayed
+  creative). If another plugin, usually Multiverse after an `mv import`, loads a preview world with its own generator,
+  the preview stays closed and the log names the fix. A reopened saved build is now logged. New suite
+  `test/preview-multiverse.mjs`: Multiverse-Core 5.8.2 and Multiverse-Inventories 5.3.6 with two made-up groups, every
+  share on. It found that Multiverse-Inventories already gives each preview world its own inventory, ender chest,
+  experience and effects, so nothing crossed between groups, before or after a restart, and that Multiverse doesn't
+  import the preview worlds by itself. New unit tests `PreviewFlagsTest` and `PreviewIsolationTest`. The owner's
+  preview launcher must write the marker file before this reaches the branch it builds, or its autostart is ignored.
+  Tested, after rebasing on main with the flat-worlds work (2026-12-08): unit tests (`./gradlew clean build`, 339
+  run, none failing, 1 opt-in probe skipped); `test/preview-multiverse.mjs` 26/26 on small made-up Paper 26.3 and
+  26.1.2 servers; `test/preview.mjs` without the looks file 56/56 on 26.3 (walking into the gate skipped, since bots
+  can't move there) and 57/57 on 26.1.2. With the marker and loopback check taken out on purpose, 4 of the 7
+  `PreviewFlagsTest` tests and the 3 no-marker checks in `test/preview-multiverse.mjs` failed on 26.3, so both catch
+  its loss. Not tested: either suite on 26.2; a server-ip that isn't loopback on a server (unit tests only); a
+  destination world whose own gamemode is adventure, or one where Multiverse doesn't enforce gamemodes; a real
+  game client.
 - **Two round 8 looks ship with the preview, Warpglow and Palebloom** (named Wartwood A and Amberhive B while they were concepts; Wartwood B and Amberhive A were dropped on the owner's choice, 2026-12-01) from a `palettes.yml` in the
   plugin's folder, with their `sig:`, `garden:` and `gates:` settings, through the new `PaletteStyle`. The looks are
   in `src/test/resources/palettes-v8-plugin.yml`, which the owner's preview launcher copies in. Their colors and light

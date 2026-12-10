@@ -59,6 +59,8 @@ copyFileSync(PLUGIN_JAR, path.join(DIR, 'plugins/Waycave.jar'))
 if (LOOKS) { mkdirSync(path.join(DIR, 'plugins/Waycave'), { recursive: true }); copyFileSync(LOOKS, path.join(DIR, 'plugins/Waycave/palettes.yml')) }
 if (NOWALK) for (const f of readdirSync(path.join(JARS, 'plugins')).filter(f => /^Via(Version|Backwards)-.*\.jar$/.test(f))) copyFileSync(path.join(JARS, 'plugins', f), path.join(DIR, 'plugins', f))
 writeFileSync(path.join(DIR, 'eula.txt'), 'eula=true\n')
+// The preview's test flags count only where this marker is (and the server listens on 127.0.0.1 only).
+writeFileSync(path.join(DIR, 'waycave-throwaway-server'), 'A throwaway test server: the cave preview test flags may run here.\n')
 writeFileSync(path.join(DIR, 'server.properties'), ['server-ip=127.0.0.1', `server-port=${PORT}`, 'online-mode=false', 'level-type=minecraft\\:flat',
   'spawn-protection=0', 'allow-flight=true', 'enable-query=false', 'enable-rcon=false', 'view-distance=8', 'simulation-distance=6', 'difficulty=peaceful', 'white-list=false', 'enforce-whitelist=false'].join('\n') + '\n')
 
