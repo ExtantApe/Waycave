@@ -33,7 +33,8 @@ world-gates: varied
 # and a new group grows a chamber of its own. A deleted world's gate goes dark ("dies") and stays
 # until an admin runs /gate remove. Nether and End worlds never get gates, unless listed below.
 auto-worlds: true
-exclude-worlds: [TARDIS_*]   # * matches anything
+# MobbitMoshpit sends players to its hidden arena itself.
+exclude-worlds: [TARDIS_*, mobbitmoshpit_arena]   # * matches anything
 
 # Flat worlds are for building (owner, 2026-12-07: "in all flatlands, there should be zero mobs and
 # nothing other than the Waygate (no Mobbits allowed, either to come out or follow in). The idea is

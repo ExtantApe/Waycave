@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -167,6 +168,10 @@ final class Settings {
     private final Map<String, String> messages = new LinkedHashMap<>();
 
     Settings(FileConfiguration c) {
+        this(c, Bukkit::createBlockData);
+    }
+
+    Settings(FileConfiguration c, Function<String, BlockData> createBlockData) {
         ConfigurationSection looksSection = c.getConfigurationSection("looks");
         if (looksSection == null) throw new IllegalArgumentException("looks: section is missing");
         for (String name : looksSection.getKeys(false)) {
@@ -175,8 +180,8 @@ final class Settings {
             looks.put(name, new Look(
                 positive(s.getInt("width", 3), "looks." + name + ".width"),
                 positive(s.getInt("height", 4), "looks." + name + ".height"),
-                Bukkit.createBlockData(s.getString("frame", "crying_obsidian")),
-                Bukkit.createBlockData(s.getString("fill", "light_blue_stained_glass")),
+                createBlockData.apply(s.getString("frame", "crying_obsidian")),
+                createBlockData.apply(s.getString("fill", "light_blue_stained_glass")),
                 (float) s.getDouble("label-scale", 1.4)));
         }
         if (!looks.containsKey("default")) throw new IllegalArgumentException("looks.default is required");
@@ -211,12 +216,15 @@ final class Settings {
         returnLabel = c.getString("cave.return-label", WordingUpdate.RETURN_LABEL);
         stationLabel = c.getString("cave.station-label", "");
         deadLabel = c.getString("cave.dead-label", "<white><name></white> <gray>(trail closed)");
-        deadFrame = Bukkit.createBlockData(c.getString("cave.dead-frame", "cracked_deepslate_bricks"));
+        deadFrame = createBlockData.apply(c.getString("cave.dead-frame", "cracked_deepslate_bricks"));
         bluemapEnabled = c.getBoolean("bluemap.enabled", true);
         bluemapSetLabel = c.getString("bluemap.set-label", "Gates");
         autoWorlds = c.getBoolean("auto-worlds", true);
         exampleWorlds = c.getBoolean("example-worlds", false);
-        excludeWorlds = c.getStringList("exclude-worlds");
+        List<String> exclusions = new ArrayList<>(c.getStringList("exclude-worlds"));
+        // MobbitMoshpit sends players to its hidden arena itself.
+        if (!exclusions.contains("mobbitmoshpit_arena")) exclusions.add("mobbitmoshpit_arena");
+        excludeWorlds = List.copyOf(exclusions);
         FlatList flat = flatWorlds(c);
         flatWorlds = flat.patterns();
         flatWorldsWarning = flat.warning();
@@ -227,7 +235,7 @@ final class Settings {
         if (themeSection != null) {
             for (String name : themeSection.getKeys(false)) {
                 List<BlockData> blocks = new ArrayList<>();
-                for (String block : themeSection.getStringList(name)) blocks.add(Bukkit.createBlockData(block));
+                for (String block : themeSection.getStringList(name)) blocks.add(createBlockData.apply(block));
                 if (blocks.isEmpty()) throw new IllegalArgumentException("cave.themes." + name + " has no blocks");
                 themes.put(name, blocks);
             }

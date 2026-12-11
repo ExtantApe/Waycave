@@ -412,6 +412,8 @@ and nothing half-works.
 9. Add the old `waystation` world to `exclude-worlds` in `plugins/Waycave/config.yml`. It stays on the server until you trash it, and without
    this it gets its own chamber and gate. Other plugins' configs that name the old world or `Waystation` (Rewild, Mobbits, Packmule,
    Posse and the like) change to `waycave`.
+   Waycave skips `mobbitmoshpit_arena` even if it is missing from `exclude-worlds`, because MobbitMoshpit sends players
+   there itself. Listing it under `worlds:` enables its gates.
 10. The old `waystation` world is never used again. After a backup exists in your normal backup set, move it to the Trash.
    Waycave re-points its return gates to the new world by itself and places the cave's gates again.
 
