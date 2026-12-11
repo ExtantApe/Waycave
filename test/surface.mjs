@@ -5,6 +5,7 @@
 //   hill     the case seen in real use: spawn is powder snow on top of thick ground with a big cave under it
 //   strip    spawn on a 1-wide path over powder snow, with a cave 11 blocks below (inside the old search's 12)
 //   sealed   powder snow over the whole top, a cave under it: there is no surface spot
+//   mobbitmoshpit_arena   the same terrain as sealed, excluded from gate generation
 //   canopy   flat ground under a tree's leaves and branches (leaves that decay): still the surface
 //   pergola  spawn under a built roof, half logs and half leaves a player placed: that's cover, so the gate goes outside
 //   house    spawn inside a small roofed house with a doorway
@@ -34,11 +35,13 @@ const PORT = Number(process.env.WAYCAVE_SURFACE_PORT ?? 25652)
 const OLD = process.env.WAYCAVE_SURFACE_OLD_JAR
 if (OLD && !existsSync(OLD)) throw new Error('No jar at WAYCAVE_SURFACE_OLD_JAR')
 
+const ARENA = 'mobbitmoshpit_arena'
 const G = -61 // the top block of a flat world's own ground
 const TOP = -30 // the top block of the built-up ground in hill, strip and sealed
 const SPAWNS = {
   hill: [0, TOP, 0], strip: [0, TOP + 1, 0], sealed: [0, TOP, 0], canopy: [0, G + 1, 0], pergola: [0, G + 1, 0], house: [0, G + 1, 0],
   roof: [0, G + 2, 0], yard: [0, G + 1, 0], claimed: [0, G + 1, 0], fenced: [0, G + 1, 0], island: [0, 6, 0], under: [0, 100, 0], hall: [0, G + 1, 0],
+  [ARENA]: [0, TOP, 0],
 }
 const CLAIM = 20, FENCE = 70 // claim radii around spawn in claimed and fenced
 const WORLDS = Object.keys(SPAWNS)
@@ -80,7 +83,7 @@ async function isBlock(w, x, y, z, block) {
 
 async function build(w) {
   await run(w, 'forceload add -80 -80 79 79', 6000)
-  if (w === 'hill' || w === 'strip' || w === 'sealed') {
+  if (w === 'hill' || w === 'strip' || w === 'sealed' || w === ARENA) {
     await slab(w, 72, G + 1, TOP - 1, 'stone')
     await slab(w, 72, TOP, TOP, w === 'hill' ? 'grass_block' : 'powder_snow')
     const [floor, roof] = w === 'strip' ? [TOP - 10, TOP - 6] : [TOP - 20, TOP - 16] // 5 high: room for a gate
@@ -356,8 +359,15 @@ try {
   console.log('\n# A first install of this build')
   if (s.proc && s.proc.exitCode === null) await s.stop()
   rmSync(path.join(data, 'gates.yml'), { force: true })
+  // Leave the arena out of the list as it would be in an older config.
+  const configPath = path.join(data, 'config.yml')
+  writeFileSync(configPath, readFileSync(configPath, 'utf8').replace(/^exclude-worlds: .*$/m, 'exclude-worlds: [TARDIS_*]'))
   await restart(JAR)
   let g = await placed(0)
+  check('Multiverse knows the arena', (await s.ask('mv list', 1000)).some(l => l.includes(ARENA)))
+  check('the excluded arena gets neither gate', !g['station-' + ARENA] && !g['return-' + ARENA])
+  check('the excluded arena emits no gate placement warnings', logged(0,
+    /(?:The rebuilt cave has no place for|No place left in its chamber for|No good spot for a return gate near spawn in) mobbitmoshpit_arena/).length === 0)
   await surfaceRules(g, 0)
 
   console.log('\n# A world an admin switched off')

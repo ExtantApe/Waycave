@@ -127,13 +127,16 @@ final class Station implements Listener {
 
     /** Worlds that should have gates now: listed ones first, then what Multiverse knows about. */
     List<String> liveWorlds() {
-        Settings s = plugin.settings();
+        return liveWorlds(plugin.settings(), plugin.worlds());
+    }
+
+    static List<String> liveWorlds(Settings s, Worlds worlds) {
         Set<String> found = new LinkedHashSet<>();
-        if (!plugin.worlds().managesWorlds()) return new ArrayList<>(); // no station, so no automatic waygates
-        for (String world : s.worlds.keySet()) if (known(world)) found.add(world);
+        if (!worlds.managesWorlds()) return new ArrayList<>(); // no station, so no automatic waygates
+        for (String world : s.worlds.keySet()) if (worlds.known(world)) found.add(world);
         if (s.autoWorlds) {
             Set<String> discovered = new TreeSet<>();
-            for (String w : plugin.worlds().normalWorlds()) if (!s.excluded(w)) discovered.add(w);
+            for (String w : worlds.normalWorlds()) if (!s.excluded(w)) discovered.add(w);
             found.addAll(discovered);
         }
         found.remove(s.stationWorld);

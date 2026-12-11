@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The MobbitMoshpit arena world (`mobbitmoshpit_arena`) gets no gate, no return gate and no startup warnings, on new and existing installs. List it under `worlds:` to give it one anyway (K1181).
+
 - Cave preview exits respect Multiverse gamemode enforcement and bypass permissions, restore saved creative or spectator as adventure when no mode is enforced, and no longer recheck a tick later (K1175).
 
 - **Cave previews require the throwaway server marker and a loopback address.** This applies to saved previews,
