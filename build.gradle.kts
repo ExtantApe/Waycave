@@ -71,6 +71,7 @@ tasks.shadowJar {
     archiveBaseName.set("Waycave")
     archiveClassifier.set("")
     from("LICENSE")
+    from("NOTICE")
     relocate("com.extantape.signalbox", "com.extantape.waycave.libs.signalbox")
 }
 tasks.jar { enabled = false }
