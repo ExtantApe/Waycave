@@ -341,6 +341,7 @@ messages:
   move-answered: "<green>Your tribute is accepted. The waygate moved to <white><x> <y> <z></white>."
   move-announce: "<light_purple>The waygate has moved. Nobody is saying where."
   station-blocked: "<gold>Waycave:</gold> <red>no room for <white><gates></white>.</red> <gray>Its chamber has no free place. Move a gate by hand with <white>/gate move</white>, or remove one that isn't used.</gray>"
+  station-changed: "<gold>Waycave:</gold> <gray>Multiverse changed: <white><what></white>. The gates are laid out for it. When your changes are done, run <white>/gate relayout</white> to check again. Nobody has to leave the cave.</gray>"
   island-post-confirm: "<gold>Click the post again to go to the Waycave."
   gate-locked: "<yellow>This trail costs <white><cost></white>. You can buy it at the Trails board in the start chamber. Click the board."
   buy-none: "<gray>There's nothing for sale right now."

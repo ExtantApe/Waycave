@@ -244,6 +244,10 @@ for the next page, and `/gate station` gives the gate seed and the cave. The slo
 `config.yml` if it isn't listed, and leaves an entry that's there alone. It refuses a world set to `enabled: false` and
 changes nothing, so it never opens a world you closed.
 
+When Multiverse adds, removes or regroups a world, the console and every online admin are told what changed. The gates
+are laid out within 30 seconds. When your Multiverse changes are done, `/gate relayout` reads the groups again and checks
+the layout. It moves gates and never a player, so nobody has to leave the cave. Only `/gate rebuild` needs the cave empty.
+
 ### Changing the cave's look
 
 Once the cave has been rebuilt from a seed (`/gate rebuild dry`, then `/gate rebuild apply`), `/gate look <look>` changes
