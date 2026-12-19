@@ -635,6 +635,7 @@ final class AdminCommand implements BasicCommand {
     }
 
     private void relayout(Out o) {
+        plugin.station().loadGroups(); // Multiverse-Inventories may have saved groups since the last 30-second look
         plugin.station().generate(true).thenAccept(problems -> report(o, problems));
     }
 

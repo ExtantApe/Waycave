@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Admins are told when Multiverse changes the worlds (K1179).** When a world comes, goes or moves to another inventory group, the console says which, and so does a chat line to every online admin (`waycave.admin` or `waycave.admin.relayout`). The gates are still laid out by themselves within 30 seconds. The line says to run `/gate relayout` once the Multiverse changes are done, and that nobody has to leave the cave: a layout moves gates and never a player. `/gate relayout` now reads Multiverse-Inventories' groups from disk first, so it no longer works from a list up to 30 seconds old. New message `station-changed`. Tested with a bot run on Paper 26.1.2 (console line, one line per change, `/gate relayout` answering Done). The chat line to a live admin was not tested.
+
 - The MobbitMoshpit arena world (`mobbitmoshpit_arena`) gets no gate, no return gate and no startup warnings, on new and existing installs. List it under `worlds:` to give it one anyway (K1181).
 
 - Cave preview exits respect Multiverse gamemode enforcement and bypass permissions, restore saved creative or spectator as adventure when no mode is enforced, and no longer recheck a tick later (K1175).

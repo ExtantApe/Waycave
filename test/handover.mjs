@@ -57,6 +57,14 @@ check('and no return gate in it: its own plugin brings players back', !g[`return
 check('positive control: an ordinary world still gets its return gate', !!g['return-world'], Object.keys(g).join(', '))
 if (!gate) { await s.stop(); summary(); process.exit(1) }
 
+console.log('\n# Multiverse changes are announced (K1179)')
+const said = re => s.since(0).filter(l => re.test(l))
+check('the console says which world is new and its group', said(new RegExp(`Multiverse changed \\(new: ${W} \\(group Skyblock\\)\\)`)).length === 1, said(/Multiverse changed/)[0])
+check('and that /gate relayout checks again', /\/gate relayout checks again/.test(said(/Multiverse changed/)[0] ?? ''))
+const relaid = (await s.ask('gate relayout', 15000)).join(' ')
+check('/gate relayout works once the changes are done', /Done\./.test(relaid), relaid.slice(0, 160))
+check('and says nothing more when nothing changed', said(/Multiverse changed/).length === 1)
+
 const inWorld = async (who, world, ms = 6000) => {
   const end = Date.now() + ms
   while (Date.now() < end) {

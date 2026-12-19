@@ -207,6 +207,7 @@ final class Station implements Listener {
             caveFailed = false;
         }
         loadGroups();
+        noticeChanges();
         boolean changed = repointStale();
 
         // A return gate goes with its world. If the world comes back, its terrain is new, so it gets a new one.
@@ -251,6 +252,33 @@ final class Station implements Listener {
             || (plugin.wayportReady() != (plugin.store().get(Gate.WAYPORT_ID) != null) && plugin.cave().exists())) {
             generate(false).thenAccept(problems -> problems.forEach(plugin.getLogger()::warning));
         }
+    }
+
+    /** Each live world and its group as of the last look, or null before the first one. */
+    private Map<String, String> seenGroups;
+
+    /**
+     * Tells admins when Multiverse's worlds or groups differ from the last look (K1179). The station lays the gates out
+     * by itself, but an admin halfway through several changes can end up with a world in the wrong chamber, so the
+     * message says what was seen and that /gate relayout checks everything again once the changes are done. A layout
+     * never moves players or blocks anything they stand in, so there is nothing to wait for.
+     */
+    private void noticeChanges() {
+        Map<String, String> now = new java.util.TreeMap<>();
+        for (String world : liveWorlds()) now.put(world, groupOf(world));
+        Map<String, String> before = seenGroups;
+        seenGroups = now;
+        if (before == null || before.equals(now)) return;
+        String what = StationChanges.describe(before, now);
+        if (what.isEmpty()) return;
+        plugin.getLogger().info("Multiverse changed (" + what + "). Gates are laid out for it. When your changes are done, /gate relayout checks again.");
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (isAdmin(player)) player.sendMessage(plugin.settings().message("station-changed", "what", what));
+        }
+    }
+
+    private static boolean isAdmin(Player player) {
+        return player.hasPermission("waycave.admin") || player.hasPermission("waycave.admin.relayout");
     }
 
     /**
@@ -433,7 +461,7 @@ final class Station implements Listener {
     /** Tells an admin that a gate couldn't be placed, and what they can do about it. */
     void askAdmin(Player player) {
         if (blockedSlots.isEmpty()) return;
-        if (!player.hasPermission("waycave.admin") && !player.hasPermission("waycave.admin.relayout")) return;
+        if (!isAdmin(player)) return;
         player.sendMessage(plugin.settings().message("station-blocked", "gates", String.join(", ", blockedSlots)));
     }
 
