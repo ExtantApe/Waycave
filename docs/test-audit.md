@@ -2,7 +2,13 @@
 
 What Waycave (called Waystation before 0.8.0) promises, and the tests that prove it. Newest first.
 
-## 2026-12-07: flat worlds for building (K1126, unreleased)
+## 2026-12-17: Multiverse change notice (K1179, 0.14.0)
+
+- Promise: when Multiverse adds, removes or regroups a world, the console and every online admin are told what changed and that `/gate relayout` checks again; `/gate relayout` reads the groups from disk first.
+- Covered: `StationChangesTest` (5 tests) for the wording; bot: `handover.mjs` (console line for a world made mid-run, one line per change, `/gate relayout` answers Done), 32 of 32 on Paper 26.1.2.
+- Gaps skipped (and why): the chat line to an online admin (the bot isn't an admin; a one-line loop over permissions); Paper 26.2 and 26.3.
+
+## 2026-12-07: flat worlds for building (K1126, 0.14.0)
 
 | Promise | Covered by |
 | --- | --- |

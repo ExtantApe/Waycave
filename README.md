@@ -32,6 +32,8 @@ has seen any of it.
 
 0.13.0 makes the mob guard's default `cave.hostile-mobs-from` `[mobbits, citizens]`, for Mobbits 0.14.0 (MobSquad renamed). It passed 271 unit tests and the `harmfree` (54 of 54) and `quickfix` (81 of 81) bot suites on Paper 26.3, 26.2 and 26.1.2, with the test hook's stand-ins carrying the Mobbits and Citizens marks; the real plugins weren't used. The other suites weren't rerun, since the change doesn't touch them. A server upgrading to Mobbits 0.14.0 changes `mobsquad` to `mobbits` on that line of `plugins/Waycave/config.yml` at the same stop.
 
+0.14.0 adds flat worlds for building (no mobs, K1126), the cave preview guard, a gate-free MobbitMoshpit arena (K1181) and a notice to admins when Multiverse changes the worlds (K1179). It passed 379 unit tests. The `handover` bot suite passed 32 of 32 on Paper 26.1.2 and the three arena checks of the `surface` suite passed there; the rest of `surface` didn't finish. The other bot suites weren't rerun for this release, and Paper 26.2 and 26.3 weren't run for the K1179 notice. The chat line to a live admin hasn't been seen, and no real game client has seen any of it.
+
 Needs a real client, still untested:
 
 - How the cave looks: its shape, light, moss, plants and vines, and the glow of the fake lichen along a trail.
