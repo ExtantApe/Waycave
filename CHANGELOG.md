@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Shorter player messages, most now fit on one chat line. The buy screen's yes square reads "Buy for <cost>", the tribute message is two lines, and the return countdown's cancel lines say "Canceled" in US spelling. Servers upgrading keep the wording already saved in their `config.yml`; only new installs and keys an admin removes get the new text. The unit build ran once with 1 of 379 tests failing (the pet lines must still name the flat world); that was fixed, but the build wasn't run again because Mac builds are on hold. The bot suites' expected wording was updated but not run, and nothing was seen in a real game client.
+- Shorter player messages, most now fit on one chat line. The buy screen's yes square reads "Buy for <cost>", the tribute message is two lines, and the return countdown's cancel lines say "Canceled" in US spelling. Lines that said nothing changed still do. Servers upgrading keep the wording already saved in their `config.yml`; only new installs and keys an admin removes get the new text. The unit build ran once with 1 of 379 tests failing (the pet lines must still name the flat world); that was fixed, but the build wasn't run again because Mac builds are on hold. The bot suites' expected wording was updated but not run, and nothing was seen in a real game client.
 
 ## 0.14.0 (2026-12-20)
 

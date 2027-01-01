@@ -139,7 +139,7 @@ check('and makes no station world', !(await src.ask('gate list', 800)).some(l =>
   if (PHYS) { b.setControlState('forward', true); await sleep(600); b.setControlState('forward', false) } else pistonPush(b)
   await sleep(AFTER)
   check(PHYS ? 'walking cancels it' : 'being moved a block by a piston cancels it', said(b, /Canceled \(moved\)/) && b.transfers.length === 0, b.chat_log.join(' | '))
-  check('the cancel message says how to try again, with the configured command', said(b, /Stand still and run \/wayport again/))
+  check('the cancel message says how to try again, with the configured command', said(b, /Stand still, then \/wayport\./))
   b.quit()
 }
 if (PHYS) {
