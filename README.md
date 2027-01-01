@@ -163,8 +163,8 @@ In a flat world:
   - A Mobbit goes back to its owner's Wayhaven. Another plugin's NPC, such as a Citizens one, stays and is logged.
   - Logs name the kind of mob, the world and what happened, never a player, a pet's name or a place.
 - **No Mobbits.** With [Mobbits](https://github.com/ExtantApe/Mobbits) 0.14.0 or newer installed, a player's Mobbits go
-  home as they arrive, by a Waygate or any other way, and they're told: "Your Mobbits are waiting at home. Flat worlds
-  are just for building, so they can't come here." Mobbits stays optional; without it, the spawn rules above still keep
+  home as they arrive, by a Waygate or any other way, and they're told: "Flat world: your Mobbits wait at home."
+  Mobbits stays optional; without it, the spawn rules above still keep
   its mobs out.
 - **A spawn egg does nothing**, and says "Mobs can't come to flat worlds. They're just for building."
 - **Always creative.** Everyone plays in creative there, set just after Multiverse sets the world's own mode, on the way
@@ -197,7 +197,7 @@ In a flat world:
   shown to nobody else. It changes within a second when their access does.
 - **Buying menu.** A world with a price reads **(for sale)** on the board, and the foot of the board says to click it. Right-clicking the board (or
   left-clicking it) opens a menu of the gates that player could buy, each with its price and what they have. Clicking one
-  asks "Buy it?" on a screen with a **Yes** and a **No** square, and only a second click on Yes buys. The same offers are
+  asks "Buy it?" on a screen with a **Buy for** (the price) and a **No** square, and only a second click, on Buy, buys. The same offers are
   also written in chat, with the price and balance spelled out and a name to click, so a screen reader or narrator can
   follow it. Locked gates say where to go. Nothing is offered for a world the player can't see a gate to (a child sees only
   their own group's), for a price in money without Vault and an economy plugin, or without `waycave.buy`; each click

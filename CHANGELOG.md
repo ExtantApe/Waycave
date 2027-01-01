@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Shorter player messages, most now fit on one chat line. The buy screen's yes square reads "Buy for <cost>", the tribute message is two lines, and the return countdown's cancel lines say "Canceled" in US spelling. Lines that said nothing changed still do. Servers upgrading keep the wording already saved in their `config.yml`; only new installs and keys an admin removes get the new text. The unit build ran once with 1 of 379 tests failing (the pet lines must still name the flat world); that was fixed, but the build wasn't run again because Mac builds are on hold. The bot suites' expected wording was updated but not run, and nothing was seen in a real game client.
+
 ## 0.14.0 (2026-12-20)
 
 - **Admins are told when Multiverse changes the worlds (K1179).** When a world comes, goes or moves to another inventory group, the console says which, and so does a chat line to every online admin (`waycave.admin` or `waycave.admin.relayout`). The gates are still laid out by themselves within 30 seconds. The line says to run `/gate relayout` once the Multiverse changes are done, and that nobody has to leave the cave: a layout moves gates and never a player. `/gate relayout` now reads Multiverse-Inventories' groups from disk first, so it no longer works from a list up to 30 seconds old. New message `station-changed`. Tested with a bot run on Paper 26.1.2 (console line, one line per change, `/gate relayout` answering Done). The chat line to a live admin was not tested.

@@ -105,7 +105,7 @@ const w3 = await bot('walker', { port: A_PORT, cookies: new Map() })
 await a.ask(`tp walker ${g.x + .5} ${g.y} ${g.z + 3.5} 180 0`, 1200)
 w3.setControlState('forward', true); await sleep(1600); w3.setControlState('forward', false); await sleep(3500)
 check('with B down, nobody is transferred', w3.transfers.length === 0, JSON.stringify(w3.transfers))
-check('and they are told, kindly', said(w3, /Test Second isn't answering right now/), w3.chat_log.join(' | '))
+check('and they are told, kindly', said(w3, /Test Second isn't answering/), w3.chat_log.join(' | '))
 w3.quit()
 
 check('no Waycave errors on A', a.errors().length === 0, a.errors()[0]?.slice(0, 200))

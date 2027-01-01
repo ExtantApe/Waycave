@@ -37,7 +37,8 @@ final class WordingUpdate {
             "<white><name></white> <gray>(line closed)", "<dark_gray><name> <gray>(line closed)");
         add("island-posts.label", "<gold>To the Waycave", "<gold>To the station");
         add("arrival.lobby-label", "<gold><bold>The Waycave</bold>", "<gold><bold>Central Station</bold>");
-        add("messages.gate-locked", "<yellow>This trail costs <white><cost></white>. You can buy it at the Trails board in the start chamber. Click the board.",
+        add("messages.gate-locked", "<yellow>Costs <white><cost></white>. Buy at the start chamber's Trails board.",
+            "<yellow>This trail costs <white><cost></white>. You can buy it at the Trails board in the start chamber. Click the board.",
             "<yellow>This line costs <white><cost></white>. You can buy it at the Trails board in the start chamber. Click the board.",
             "<yellow>This line costs <white><cost></white>. Buy it with <white>/buygate <world></white>.");
         add("messages.buy-done", "<green>The trail to <world> is open for you. Spent: <white><cost></white>.",

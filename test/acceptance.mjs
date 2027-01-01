@@ -341,7 +341,7 @@ for (const w of ['meadow', 'kids_survival']) await s.ask(`execute in ${w} run ga
 await setMove()
 await heal(a); clearChat(a)
 const nobed = await clickChest(a); await sleep(500)
-check('no bed in this world: told, and no chest opens', !nobed && has(a, /Sleep somewhere in this world/), a.chat_log.at(-1))
+check('no bed in this world: told, and no chest opens', !nobed && has(a, /Sleep in this world first/), a.chat_log.at(-1))
 
 const bad = [cx + 3, cz + 3], bx = bad[0] << 4, bz = bad[1] << 4
 await s.ask(`execute in meadow run forceload add ${bx} ${bz}`, 700)
@@ -712,7 +712,7 @@ await s.ask('mvtp buyer w:waycave', 2500); await sleep(2000)
 const sl = (await gates())['station-legacy']
 check('priced gate shows as locked to someone without access', await sees(buyer, sl))
 clearChat(buyer); await walkThrough(buyer, sl); await sleep(1000)
-check('walking in says the price and how to buy', has(buyer, /costs .*Trails board/) && await isIn(buyer, 'waycave', 800), buyer.chat_log.at(-1))
+check('walking in says the price and how to buy', has(buyer, /Costs .*Trails board/) && await isIn(buyer, 'waycave', 800), buyer.chat_log.at(-1))
 clearChat(buyer); buyer.chat('/buygate legacy'); await sleep(1500)
 check("can't afford: refused, nothing charged", has(buyer, /don't have enough/) && (await s.ask('fakebalance buyer', 400)).join(' ').includes('100.0'))
 // waycave.buy false: no buying, nothing charged; then the positive control below.

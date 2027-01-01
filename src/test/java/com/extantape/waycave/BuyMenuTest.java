@@ -68,12 +68,13 @@ class BuyMenuTest {
         String line = say("buy-menu-line", "world", "Legacy", "cost", "$40", "have", "$100");
         assertTrue(line.contains("Legacy") && line.contains("costs $40") && line.contains("You have $100"), line);
         assertTrue(line.contains("[Choose Legacy]"), "a name to click comes with it");
-        assertTrue(say("buy-menu-confirm", "world", "Legacy", "cost", "$40", "have", "$100").contains("Click Yes"));
-        assertTrue(say("buy-menu-cant", "world", "Legacy", "cost", "$40", "have", "$5").contains("Nothing was charged"));
+        String confirm = say("buy-menu-confirm", "world", "Legacy", "cost", "$40", "have", "$100");
+        assertTrue(confirm.contains("Buy Legacy for $40") && confirm.contains("You have $100"), confirm);
+        assertTrue(say("buy-menu-cant", "world", "Legacy", "cost", "$40", "have", "$5").contains("Nothing charged"));
     }
 
     @Test void yesAndNoAreWordsNotJustColours() {
-        assertTrue(say("buy-menu-yes", "world", "Legacy", "cost", "$40").startsWith("Yes"));
+        assertEquals("Buy for $40", say("buy-menu-yes", "world", "Legacy", "cost", "$40"));
         assertTrue(say("buy-menu-no").startsWith("No"));
         assertTrue(say("buy-menu-short").contains("Not enough"), "the grey square says why, in words");
     }
