@@ -15,7 +15,7 @@ No, after this review. Each state has a word, and gates also differ in shape or 
 | Closed line (world deleted) | grey | Cracked frame, nothing inside, no light, "(line closed)" |
 | Fargate | yellow, black and red | Striped frame, its own shape, "Leaving this server" |
 | Platforms | glass colour per platform | "Platform 1", "Platform 2" and so on, with the group's name |
-| Chat messages | red, yellow, green | Every one says what happened in words: "Cancelled: you moved", "Nothing was taken" |
+| Chat messages | red, yellow, green | Every one says what happened in words: "Canceled (moved)", "Nothing taken" |
 
 The stripes of a fargate are yellow on black, which differ in brightness as well as hue, so they read for every
 common type of colour blindness (red-green and blue-yellow) and in greyscale.
