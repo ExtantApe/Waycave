@@ -122,8 +122,11 @@ public final class CavePreview implements Listener, BasicCommand {
     final List<double[]> drips = new ArrayList<>(), glows = new ArrayList<>(), water = new ArrayList<>();
     int breathTick;
 
+    private final RunePreview rune;
+
     private CavePreview(JavaPlugin plugin, PreviewFlags flags, BiFunction<Player, World, GameMode> enforcedMode) {
         this.plugin = plugin;
+        this.rune = new RunePreview(plugin);
         this.log = plugin.getLogger();
         this.flags = flags;
         this.enforcedMode = enforcedMode;
@@ -154,6 +157,7 @@ public final class CavePreview implements Listener, BasicCommand {
     }
 
     public void stop() {
+        rune.remove();
         for (BukkitTask t : new BukkitTask[] {guardTask, lifeTask, rockTask, buildTask}) if (t != null) t.cancel();
         for (Player pl : Bukkit.getOnlinePlayers()) for (Player other : Bukkit.getOnlinePlayers()) pl.showPlayer(plugin, other);
     }
@@ -894,6 +898,19 @@ public final class CavePreview implements Listener, BasicCommand {
                 s.sendMessage(p.getName() + (args[2].equalsIgnoreCase("on") ? " can now use the hidden passage." : " now sees the crevice as a dead end."));
                 log.info("Cave preview: passage access for " + p.getName() + " set " + args[2].toLowerCase(Locale.ROOT));
             }
+            case "rune" -> {
+                if (args.length > 1 && args[1].equalsIgnoreCase("off")) { rune.remove(); s.sendMessage("Rune ring removed."); return; }
+                if (args.length > 1 && args[1].equalsIgnoreCase("calm")) {
+                    rune.setCalm(args.length < 3 || !args[2].equalsIgnoreCase("off"));
+                    s.sendMessage(rune.calm() ? "Rune ring: particles off." : "Rune ring: particles on.");
+                    return;
+                }
+                if (!(s instanceof Player p)) { s.sendMessage("Only players can place it."); return; }
+                Location at = p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(14));
+                at.setY(p.getLocation().getY());
+                rune.place(at, args.length > 1 ? args[1] : "moon");
+                s.sendMessage("Rune ring placed 14 blocks ahead, look '" + (args.length > 1 ? args[1] : "moon") + "'. Walk toward it. Looks: moon, ember, moss. /cavepreview rune calm | off");
+            }
             case "palettes" -> {
                 loadPalettes(s);
                 for (Palette p : palettes.values()) s.sendMessage(p.id() + ": " + p.label());
@@ -908,7 +925,7 @@ public final class CavePreview implements Listener, BasicCommand {
                     + ",\"rockfallTop\":" + plan.rockfallTop + ",\"meadowGate\":[0," + MEADOW_Y + ",0],\"labels\":" + plan.labels.size() + "}");
             }
             case "status" -> s.sendMessage(ready ? "Built: seed " + seed + ", palette " + paletteId + ". " + plan.facts : building ? "Building..." : "Not built.");
-            default -> s.sendMessage("/cavepreview build [seed] [palette] | tp | gallery | meadow | access <player> on|off | palettes | check | status");
+            default -> s.sendMessage("/cavepreview build [seed] [palette] | rune [moon|ember|moss|calm|off] | tp | gallery | meadow | access <player> on|off | palettes | check | status");
         }
     }
 
