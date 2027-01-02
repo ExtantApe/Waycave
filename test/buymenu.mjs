@@ -100,7 +100,7 @@ await click(dora, slotsOf(dora.currentWindow).findIndex(i => i && /Creative/.tes
 check('with 0 levels the confirm screen says "Not enough yet" and tells her in chat', /Not enough yet/.test(JSON.stringify(short?.slots?.[11] ?? '')) && has(dora, /Creative costs .*; you have/), JSON.stringify(short?.slots?.[11]).slice(0, 120))
 dora.chat_log.length = 0
 await click(dora, 11)
-check('clicking it buys nothing, and says so: no levels taken, nothing granted', has(dora, /Nothing charged/) && dora.experience.level === 0 && !(await granted('dora', 'creative')))
+check('clicking it buys nothing, and says so: no levels taken, nothing granted', has(dora, /don't have enough\. Nothing was charged/) && dora.experience.level === 0 && !(await granted('dora', 'creative')))
 if (dora.currentWindow) dora.closeWindow(dora.currentWindow)
 await sleep(500)
 await s.ask('xp set dora 5 levels', 500); await sleep(500)
